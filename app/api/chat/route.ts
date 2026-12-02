@@ -1,0 +1,148 @@
+import {
+  convertToModelMessages,
+  createUIMessageStream,
+  createUIMessageStreamResponse,
+  isStepCount,
+  streamText,
+  toUIMessageStream,
+} from "ai";
+import { countMessage } from "@/lib/api/endpoints/chat";
+import { CHAT } from "@/lib/chat/config";
+import { admit, Refusal } from "@/lib/chat/guard";
+import { loadHistory, saveHistory, trimHistory } from "@/lib/chat/history";
+import { getChatModel } from "@/lib/chat/model";
+import { SYSTEM_PROMPT } from "@/lib/chat/system-prompt";
+import { buildTools } from "@/lib/chat/tools";
+import type { ChatUIMessage } from "@/lib/chat/types";
+
+export const maxDuration = 60;
+
+const HEADERS = { "cache-control": "no-store" } as const;
+
+const refusalResponse = (r: Refusal, requestId: string) =>
+  Response.json(
+    { error: { code: r.code, message: r.message, requestId, details: r.details } },
+    { status: r.status, headers: { ...HEADERS, "x-request-id": requestId, ...r.headers } },
+  );
+
+/** Never leak provider errors, prompts or keys to the browser. */
+const friendly = (e: unknown): string => {
+  const status =
+    (e as { statusCode?: number; status?: number } | null)?.statusCode ??
+    (e as { status?: number } | null)?.status;
+  if (status === 429) return "The assistant is busy right now. Please try again in a moment.";
+  return "Something went wrong with the assistant. Please try again.";
+};
+
+const stepTokens = (s: { usage?: { totalTokens?: number } }) => s.usage?.totalTokens ?? 0;
+
+export async function POST(req: Request): Promise<Response> {
+  const requestId = req.headers.get("x-request-id") ?? crypto.randomUUID();
+  let admitted: Awaited<ReturnType<typeof admit>>;
+  try {
+    admitted = await admit(req, requestId);
+  } catch (e) {
+    if (e instanceof Refusal) return refusalResponse(e, requestId);
+    console.error("[chat] admit failed", {
+      requestId,
+      error: e instanceof Error ? e.name : "unknown",
+    });
+    return Response.json(
+      { error: { code: "internal_error", message: "Internal error", requestId } },
+      { status: 500, headers: { ...HEADERS, "x-request-id": requestId } },
+    );
+  }
+  const { ip, sid, store, message, reservation } = admitted;
+
+  try {
+    await countMessage(store, sid);
+    const history = await loadHistory(store, sid);
+    const userMessage: ChatUIMessage = {
+      id: crypto.randomUUID(),
+      role: "user",
+      parts: [{ type: "text", text: message }],
+    };
+    const all = trimHistory([...history, userMessage]);
+    // Only the recent window is replayed to the model; it always starts with a user turn.
+    let windowed = all.slice(-CHAT.historyWindow);
+    while (windowed.length && windowed[0]!.role !== "user") windowed = windowed.slice(1);
+
+    const model = await getChatModel();
+    let used = 0;
+    let toolCalls = 0;
+    const settle = () => reservation.settle(Math.max(used, 1));
+    // A client that disconnects mid-stream must not keep its reservation counted against the budget.
+    req.signal.addEventListener("abort", () => void settle().catch(() => undefined), {
+      once: true,
+    });
+
+    const stream = createUIMessageStream<ChatUIMessage>({
+      originalMessages: all,
+      onError: friendly,
+      onEnd: async ({ messages }) => {
+        await saveHistory(store, sid, messages as ChatUIMessage[]);
+        await settle();
+        // Metadata only: never the prompt, the messages or any record text.
+        console.info("[chat] turn", { requestId, tokens: used, toolCalls });
+      },
+      execute: async ({ writer }) => {
+        const counter = { n: 0 };
+        const tools = buildTools(
+          {
+            sid,
+            ip,
+            store,
+            emit: (e) => writer.write({ type: "data-apilog", data: e, transient: true }),
+          },
+          counter,
+        );
+        const result = streamText({
+          model,
+          instructions: SYSTEM_PROMPT,
+          messages: await convertToModelMessages(windowed, { tools }),
+          tools,
+          // At most 8 tool calls (each is a step) plus one step to write the answer.
+          stopWhen: [
+            isStepCount(CHAT.maxToolCallsPerTurn + 1),
+            ({ steps }) =>
+              steps.reduce((a, s) => a + stepTokens(s as never), 0) >= CHAT.turnTokenCap,
+          ],
+          maxOutputTokens: CHAT.maxOutputTokens,
+          temperature: 0.2,
+          abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(CHAT.requestTimeoutMs)]),
+          onStepEnd: (step) => {
+            used += stepTokens(step as never);
+            toolCalls = counter.n;
+          },
+          // Replace the SDK's default error logging: only the status, never provider text or prompts.
+          onError: ({ error }) => {
+            console.error("[chat] provider error", {
+              requestId,
+              status: (error as { statusCode?: number })?.statusCode ?? null,
+            });
+          },
+          onEnd: async () => {
+            toolCalls = counter.n;
+            await settle();
+          },
+        });
+        writer.merge(toUIMessageStream({ stream: result.stream, onError: friendly }));
+      },
+    });
+
+    return createUIMessageStreamResponse({
+      stream,
+      headers: { ...HEADERS, "x-request-id": requestId },
+    });
+  } catch (e) {
+    await reservation.settle(0).catch(() => undefined);
+    console.error("[chat] failed before streaming", {
+      requestId,
+      error: e instanceof Error ? e.name : "unknown",
+    });
+    return Response.json(
+      { error: { code: "chat_failed", message: friendly(e), requestId } },
+      { status: 500, headers: { ...HEADERS, "x-request-id": requestId } },
+    );
+  }
+}

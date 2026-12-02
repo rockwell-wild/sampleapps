@@ -62,7 +62,7 @@ export function clientIp(req: Request): string {
   return "unknown";
 }
 
-async function readBodyLimited(req: Request, max: number): Promise<string | null> {
+export async function readBodyLimited(req: Request, max: number): Promise<string | null> {
   const declared = req.headers.get("content-length");
   if (declared && Number(declared) > max)
     throw new ApiError(413, "payload_too_large", "Request body too large");

@@ -17,7 +17,7 @@ const now = () => new Date().toISOString();
 const iso = z.string().refine(isIsoDate, "Use a valid date (YYYY-MM-DD)");
 const assetId = z.string().regex(/^ast_[a-z0-9]{8}$/);
 
-const opSchema = z.discriminatedUnion("op", [
+export const opSchema = z.discriminatedUnion("op", [
   z.strictObject({
     op: z.literal("add"),
     productId: z.string().regex(/^[a-z0-9_-]{1,40}$/),

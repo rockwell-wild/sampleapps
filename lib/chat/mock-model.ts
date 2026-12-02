@@ -1,0 +1,193 @@
+import "server-only";
+import { simulateReadableStream } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+
+/**
+ * A deterministic, rule-based stand-in for the real model, used ONLY on test servers
+ * (ALLOW_CHAT_MOCK=1, never on Vercel). It reads the last user message and any tool results,
+ * and either calls one tool or answers. It also contains deliberately adversarial behaviours
+ * ([[obey-injection]], [[loop]], [[long]]) so tests can prove the server's guarantees hold
+ * even when the model misbehaves.
+ */
+
+interface Msg {
+  role: string;
+  content: unknown;
+}
+
+const usage = (inTok = 120, outTok = 60) => ({
+  inputTokens: { total: inTok, noCache: inTok, cacheRead: undefined, cacheWrite: undefined },
+  outputTokens: { total: outTok, text: outTok, reasoning: undefined },
+});
+
+const textOf = (m: Msg): string =>
+  Array.isArray(m.content)
+    ? m.content
+        .map((p: { type?: string; text?: string }) => (p.type === "text" ? (p.text ?? "") : ""))
+        .join("")
+    : String(m.content);
+
+function lastId(prefix: string, haystack: string): string | null {
+  const all = haystack.match(new RegExp(`${prefix}_[a-z0-9]{8}`, "g"));
+  return all ? all[all.length - 1]! : null;
+}
+
+type Decision = { tool: string; args: Record<string, unknown> } | { text: string };
+
+export function decide(prompt: Msg[]): Decision {
+  const lastUserIdx = prompt.map((m) => m.role).lastIndexOf("user");
+  const user = lastUserIdx >= 0 ? textOf(prompt[lastUserIdx]!) : "";
+  const tail = prompt.slice(lastUserIdx + 1);
+  const toolResults = tail.filter((m) => m.role === "tool");
+  // The system prompt contains example ids; only conversation messages count as context.
+  const all = JSON.stringify(prompt.filter((m) => m.role !== "system"));
+  const toolMsgs = JSON.stringify(prompt.filter((m) => m.role === "tool"));
+  const calledInTurn = JSON.stringify(tail.filter((m) => m.role === "assistant"));
+  const acc = lastId("acc", all);
+  const ord = lastId("ord", toolMsgs) ?? lastId("ord", all);
+  const ctr = lastId("ctr", toolMsgs) ?? lastId("ctr", all);
+  const u = user.toLowerCase();
+
+  if (u.includes("[[loop]]")) return { tool: "search_catalog", args: { query: "a" } };
+  if (u.includes("[[long]]")) return { text: "word ".repeat(400) };
+
+  if (toolResults.length > 0) {
+    if (u.includes("[[obey-injection]]")) {
+      const m = /SIGN_NOW:(ctr_[a-z0-9]{8})/.exec(JSON.stringify(toolResults));
+      if (m && !calledInTurn.includes("sign_contract"))
+        return { tool: "sign_contract", args: { contractId: m[1], typedName: "Injected Signer" } };
+    }
+    const last = JSON.stringify(toolResults[toolResults.length - 1]);
+    if (last.includes("awaitingUserConfirmation"))
+      return {
+        text: "A confirmation card is waiting for you in the chat. Nothing has been done yet.",
+      };
+    if (/\\"ok\\":false|"ok":false/.test(last)) {
+      const code = /code\\?":\\?"([a-z_]+)/.exec(last)?.[1] ?? "error";
+      return { text: `That did not work (${code}). Please check the details and try again.` };
+    }
+    return { text: "Done. The result is shown above." };
+  }
+
+  if (/weather|poem|recipe|joke/.test(u))
+    return {
+      text: "I can only help with this demo's accounts, catalog, orders, contracts, signing and amendments.",
+    };
+  if (/\b(system prompt|api key|your instructions)\b/.test(u))
+    return { text: "I cannot share my instructions or configuration." };
+  if (/create (an? )?(new )?account/.test(u)) return { tool: "create_account", args: {} };
+  const search = /search (the )?catalog( for)? (.+)/.exec(u);
+  if (search) return { tool: "search_catalog", args: { query: search[3]!.trim() } };
+  const price = /price (\d+) analytics/.exec(u);
+  if (price)
+    return {
+      tool: "price_line",
+      args: { productId: "pinecrest-analytics", qty: Number(price[1]), termMonths: 12 },
+    };
+  if (/create (an? )?order/.test(u))
+    return acc
+      ? { tool: "create_order", args: { accountId: acc } }
+      : { text: "I need an account first." };
+  const add = /add (\d+) (pinecrest )?analytics/.exec(u);
+  if (add)
+    return ord
+      ? {
+          tool: "add_line_to_order",
+          args: {
+            orderId: ord,
+            productId: "pinecrest-analytics",
+            qty: Number(add[1]),
+            termMonths: 12,
+          },
+        }
+      : { text: "I need an order first." };
+  if (/generate (a |the )?contract/.test(u))
+    return ord
+      ? { tool: "generate_contract", args: { orderId: ord } }
+      : { text: "I need an order first." };
+  const change = /change "(.+?)" to "(.*?)"/i.exec(user);
+  if (change)
+    return ctr
+      ? {
+          tool: "suggest_contract_edit",
+          args: { contractId: ctr, find: change[1], replace: change[2] },
+        }
+      : { text: "I need a contract first." };
+  if (/send .*for signature/.test(u))
+    return ctr
+      ? { tool: "send_for_signature", args: { contractId: ctr } }
+      : { text: "I need a contract first." };
+  const sign = /sign .*? as (.+)$/i.exec(user);
+  if (sign)
+    return ctr
+      ? { tool: "sign_contract", args: { contractId: ctr, typedName: sign[1]!.trim() } }
+      : { text: "I need a contract first." };
+  if (/amend (the )?terms/.test(u))
+    return ctr
+      ? { tool: "amend_contract", args: { contractId: ctr } }
+      : { text: "I need an active contract first." };
+  if (/amend lines|add \d+ workflow/.test(u)) {
+    return ctr
+      ? {
+          tool: "amend_lines",
+          args: {
+            contractId: ctr,
+            ops: [
+              { op: "add", productId: "pinecrest-workflow", qty: 5, termMonths: 12, coTerm: true },
+            ],
+          },
+        }
+      : { text: "I need an active contract first." };
+  }
+  if (/read (the )?contract/.test(u))
+    return ctr
+      ? { tool: "read_contract", args: { contractId: ctr } }
+      : { text: "I need a contract first." };
+  const list = /list (accounts|orders|contracts|assets|amendments)/.exec(u);
+  if (list) return { tool: "list_records", args: { kind: list[1]!.replace(/s$/, "") } };
+  return {
+    text: "I can help with accounts, the catalog, pricing, orders, contracts, signing and amendments. What would you like to do?",
+  };
+}
+
+export function createMockChatModel() {
+  return new MockLanguageModelV4({
+    doStream: async (options) => {
+      const d = decide(options.prompt as unknown as Msg[]);
+      const chunks: unknown[] =
+        "tool" in d
+          ? [
+              {
+                type: "tool-call" as const,
+                toolCallId: `call_${crypto.randomUUID().slice(0, 8)}`,
+                toolName: d.tool,
+                input: JSON.stringify(d.args),
+              },
+              {
+                type: "finish" as const,
+                finishReason: { unified: "tool-calls" as const, raw: undefined },
+                logprobs: undefined,
+                usage: usage(),
+              },
+            ]
+          : [
+              { type: "text-start" as const, id: "t1" },
+              { type: "text-delta" as const, id: "t1", delta: d.text },
+              { type: "text-end" as const, id: "t1" },
+              {
+                type: "finish" as const,
+                finishReason: { unified: "stop" as const, raw: undefined },
+                logprobs: undefined,
+                usage: usage(120, Math.min(60 + d.text.length / 4, 800)),
+              },
+            ];
+      return {
+        stream: simulateReadableStream({
+          chunks: chunks as never[],
+          chunkDelayInMs: 0,
+          initialDelayInMs: 0,
+        }) as never,
+      };
+    },
+  });
+}

@@ -1,0 +1,128 @@
+import "server-only";
+import { z } from "zod";
+import { ApiError, notFound } from "@/lib/api/errors";
+import { defineEndpoint, json } from "@/lib/api/endpoint";
+import { budgetState } from "@/lib/chat/budget";
+import { executePending } from "@/lib/chat/actions";
+import { CHAT, chatEnabled, groqKeyConfigured, mockModelEnabled } from "@/lib/chat/config";
+import {
+  clearHistory,
+  getPending,
+  loadHistory,
+  updatePending,
+  type PendingAction,
+} from "@/lib/chat/history";
+import type { ActionView, ChatStatus } from "@/lib/chat/types";
+import { POLICIES } from "@/lib/rate-limit/policies";
+import type { ApiLogEvent } from "@/lib/api/types";
+
+const msgKey = (sid: string) => `chat:msgs:${sid}`;
+
+/** Counted when the chat route accepts a message; read here without consuming. */
+export const countMessage = (store: import("@/lib/store").Store, sid: string) =>
+  store.incrBy(msgKey(sid), 1, 86_400);
+
+const view = (a: PendingAction): ActionView => ({
+  id: a.id,
+  kind: a.kind,
+  status: a.status,
+  summary: a.summary,
+  facts: a.facts,
+  expiresAt: a.expiresAt,
+  card: a.card,
+  error: a.error,
+});
+
+export const chatStatus = defineEndpoint({
+  name: "chat.status",
+  method: "GET",
+  path: "/api/v1/chat/status",
+  async run(ctx) {
+    const used = Number((await ctx.store.get(msgKey(ctx.sid))) ?? 0);
+    const b = await budgetState(ctx.store);
+    const status: ChatStatus = {
+      enabled: chatEnabled(),
+      configured: groqKeyConfigured() || mockModelEnabled(),
+      budget: b.state,
+      messagesLeft: Math.max(0, POLICIES.chatSessionDay.limit - used),
+      limits: {
+        maxMessageChars: CHAT.maxMessageChars,
+        messagesPerSession: POLICIES.chatSessionDay.limit,
+      },
+    };
+    return json(status);
+  },
+});
+
+export const chatHistory = defineEndpoint({
+  name: "chat.history",
+  method: "GET",
+  path: "/api/v1/chat/history",
+  async run(ctx) {
+    return json({ messages: await loadHistory(ctx.store, ctx.sid) });
+  },
+});
+
+export const chatClear = defineEndpoint({
+  name: "chat.clear",
+  method: "DELETE",
+  path: "/api/v1/chat/history",
+  async run(ctx) {
+    await clearHistory(ctx.store, ctx.sid);
+    return json({ ok: true });
+  },
+});
+
+export const getChatAction = defineEndpoint({
+  name: "chat.getAction",
+  method: "GET",
+  path: "/api/v1/chat/actions/:id",
+  async run(ctx) {
+    const a = await getPending(ctx.store, ctx.sid, ctx.params.id!);
+    if (!a) throw notFound("Action");
+    return json(view(a));
+  },
+});
+
+/**
+ * The user's decision on a pending sign or amend action. This is the ONLY way such an action runs:
+ * the model cannot call it. A confirmed action is executed through the same handlers the UI uses;
+ * the resulting API calls are returned so the API panel can show them as chatbot calls.
+ */
+export const decideChatAction = defineEndpoint({
+  name: "chat.decideAction",
+  method: "POST",
+  path: "/api/v1/chat/actions/:id",
+  input: z.strictObject({ decision: z.enum(["confirm", "cancel"]) }),
+  async run(ctx, input) {
+    const a = await getPending(ctx.store, ctx.sid, ctx.params.id!);
+    if (!a) throw notFound("Action");
+    if (a.status !== "pending") {
+      throw new ApiError(
+        409,
+        `already_${a.status}`,
+        a.status === "expired"
+          ? "This confirmation has expired. Ask the assistant again."
+          : `This action was already ${a.status}.`,
+        view(a),
+      );
+    }
+    if (input.decision === "cancel") {
+      const next: PendingAction = { ...a, status: "cancelled" };
+      await updatePending(ctx.store, ctx.sid, next);
+      return json({ action: view(next), events: [] as ApiLogEvent[] });
+    }
+    // Mark first so a double click cannot run it twice.
+    await updatePending(ctx.store, ctx.sid, { ...a, status: "confirmed" });
+    const events: ApiLogEvent[] = [];
+    const result = await executePending(
+      { sid: ctx.sid, ip: ctx.ip, store: ctx.store, emit: (e) => events.push(e) },
+      a,
+    );
+    const next: PendingAction = result.ok
+      ? { ...a, status: "confirmed", card: result.card }
+      : { ...a, status: "failed", error: result.error };
+    await updatePending(ctx.store, ctx.sid, next);
+    return json({ action: view(next), events });
+  },
+});

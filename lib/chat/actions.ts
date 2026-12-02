@@ -1,0 +1,106 @@
+import "server-only";
+import {
+  createAmendment,
+  createAmendmentContract,
+  patchAmendment,
+} from "@/lib/api/endpoints/amendments";
+import { getContract, signContractEndpoint } from "@/lib/api/endpoints/contracts";
+import type { Amendment, AmendmentOp } from "@/lib/amendments/types";
+import type { Contract } from "@/lib/contracts/types";
+import { getRecord } from "@/lib/data/records";
+import { parseDoc } from "@/lib/editor/changes";
+import { hashDocument } from "@/lib/hash";
+import { amendmentCard, contractCard } from "./summarize";
+import { hctx, isError, runEndpoint, type RunCtx } from "./run";
+import type { PendingAction } from "./history";
+import type { ChatCard } from "./types";
+
+export type ActionResult =
+  { ok: true; card: ChatCard } | { ok: false; error: { code: string; message: string } };
+
+const fail = (code: string, message: string): ActionResult => ({
+  ok: false,
+  error: { code, message },
+});
+
+async function loadContract(rc: RunCtx, id: string): Promise<Contract | null> {
+  return getRecord<Contract>({ ...hctx(rc), source: "chatbot" }, "contract", id);
+}
+
+/** Hash of the document exactly as the signer is shown it. */
+export async function currentDocHash(rc: RunCtx, contractId: string): Promise<string | null> {
+  const c = await loadContract(rc, contractId);
+  return c ? hashDocument(parseDoc(c.doc).toJSON()) : null;
+}
+
+/**
+ * Runs a confirmed action through the same handlers the UI uses. Called only from the confirmation
+ * endpoint, i.e. after the user clicked Confirm. The model never reaches this code.
+ */
+export async function executePending(rc: RunCtx, a: PendingAction): Promise<ActionResult> {
+  if (a.kind === "sign") {
+    const contractId = String(a.args.contractId);
+    const hash = await currentDocHash(rc, contractId);
+    if (!hash) return fail("not_found", "The contract no longer exists.");
+    if (hash !== a.docHash)
+      return fail(
+        "hash_mismatch",
+        "The document changed after you were asked to confirm. Ask the assistant to start the signature again.",
+      );
+    const r = await runEndpoint(
+      rc,
+      signContractEndpoint,
+      { typedName: a.args.typedName, consent: true, documentHash: hash },
+      { id: contractId },
+    );
+    if (isError(r)) return fail(r.body.error.code, r.body.error.message);
+    return { ok: true, card: contractCard(r.body as Contract) };
+  }
+
+  if (a.kind === "amend_terms") {
+    const r = await runEndpoint(
+      rc,
+      createAmendment,
+      { mode: "terms" },
+      { id: String(a.args.contractId) },
+    );
+    if (isError(r)) return fail(r.body.error.code, r.body.error.message);
+    const am = r.body as Amendment;
+    const own = am.contractId ? await loadContract(rc, am.contractId) : null;
+    return { ok: true, card: own ? contractCard(own) : amendmentCard(am) };
+  }
+
+  // amend_lines: create the amendment, set the changes (the server prices them), generate its document
+  const contractId = String(a.args.contractId);
+  const created = await runEndpoint(
+    rc,
+    createAmendment,
+    { mode: "lines", effectiveDate: a.args.effectiveDate },
+    { id: contractId },
+  );
+  if (isError(created)) return fail(created.body.error.code, created.body.error.message);
+  const am = created.body as Amendment;
+  const patched = await runEndpoint(
+    rc,
+    patchAmendment,
+    { ops: a.args.ops as AmendmentOp[], effectiveDate: a.args.effectiveDate },
+    { id: am.id },
+  );
+  if (isError(patched)) return fail(patched.body.error.code, patched.body.error.message);
+  const gen = await runEndpoint(rc, createAmendmentContract, undefined, { id: am.id });
+  if (isError(gen)) return fail(gen.body.error.code, gen.body.error.message);
+  const out = gen.body as { amendment: Amendment; contract: Contract };
+  return {
+    ok: true,
+    card: {
+      ...contractCard(out.contract),
+      subtitle: `${out.amendment.number}: amendment document`,
+      facts: [
+        ...(contractCard(out.contract).facts ?? []),
+        ...(amendmentCard(out.amendment).facts ?? []),
+      ],
+    },
+  };
+}
+
+export { getContract };

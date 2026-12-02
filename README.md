@@ -138,3 +138,39 @@ A developer panel that shows every API call as it happens: method, path, status 
 **Float on top.** Where `documentPictureInPicture` exists (Chromium), a second button renders the panel into a Document Picture-in-Picture window that stays above other windows. It is feature-detected, so other browsers simply do not see the button. The PiP window shares the page's JavaScript context, so it needs no channel; the app's styles are copied into it.
 
 **Copy as cURL** builds a runnable command with the method, URL, headers and body, single-quote-escaped. The session cookie is `httpOnly` and unreadable by script, so it is a placeholder to fill in.
+
+## Assistant (`app/api/chat`, `lib/chat`, `components/q2c/chat`)
+
+A tool-calling chatbot built with the Vercel AI SDK (v7) and the direct `@ai-sdk/groq` provider, authenticated with `GROQ_API_KEY`. The key is read in one server-only function (`lib/chat/model.ts`), never logged, never sent to the browser, and never included in a response.
+
+**Model.** `GROQ_MODEL`, default `openai/gpt-oss-120b`. Groq's tool-use documentation lists it as supporting local tool calling, and third-party price listings put it around $0.15 per million input and $0.60 per million output tokens, the best quality per cost among the listed tool-capable models. I could not read Groq's own pricing page from the build environment, so treat those prices as unverified and check Groq's pricing page before relying on a dollar figure; the hard cap below is in tokens, not dollars. The gpt-oss models do not do parallel tool calls, which suits the 8-call cap. Any other tool-capable Groq model works by changing the env var.
+
+**Tools** map one-to-one to the handlers the UI uses (`runEndpoint` calls the same `defineEndpoint` handlers in-process, with the same validation, and reports each call to the API panel as a chatbot call): create and update account, create order, search catalog, configure product (rules), price line, add line, generate contract, read contract, suggest a contract edit (a tracked change attributed to "Assistant"), accept or reject a change, send for signature, sign, amend contract terms, amend line items, list and search records, list related records. After a change, the result is shown inline as a record card with an Open link; contract edits include a mini redline preview.
+
+**Confirmation is enforced by the server, not by the prompt.** `sign_contract`, `amend_contract` and `amend_lines` never execute. They validate, store a _pending action_ (10 minute expiry) and return a confirmation card. Only the user's click on that card calls `POST /api/v1/chat/actions/:id`, which executes the action through the real handlers. The model has no tool that can confirm. A signature records the document hash the user was shown and refuses (`hash_mismatch`) if the document changed since.
+
+**Prompt injection.** Record text (account names, contract text, tool results) is data. The system prompt says so, tool results label contract text as untrusted, text is bounded and stripped of control characters, and documents never go to the model as JSON. Beyond that, the guarantees do not depend on the model behaving: a test uses a scripted model that _obeys_ an instruction hidden in contract text and shows the server still only creates a pending confirmation.
+
+**Abuse and cost controls** (all fail closed; see `lib/chat/guard.ts`):
+
+| Control                   | Value                                                                     |
+| ------------------------- | ------------------------------------------------------------------------- |
+| Kill switch               | `CHAT_ENABLED=false`                                                      |
+| Bot check                 | Vercel BotID (`checkBotId`), Basic mode (free on all plans). Errors deny. |
+| Input                     | strict zod, 2,000 characters, 8 KB body, only the new message is accepted |
+| Per IP                    | 10 messages per hour, 40 per day                                          |
+| Per session               | 30 messages per 24 hours                                                  |
+| Per turn                  | max 8 tool calls, 800 output tokens, 24,000 tokens, 45 second timeout     |
+| Context sent to the model | last 12 messages (more are stored, 40 and 200 KB max)                     |
+| Global daily token budget | `CHAT_DAILY_TOKEN_BUDGET`, default 500,000 per UTC day                    |
+| Per-IP daily token budget | 60,000                                                                    |
+
+The token budgets are enforced by atomic reservation: 12,000 tokens are reserved with `INCRBY` before a turn (rolled back if over the cap) and settled to real usage afterwards, also when the client disconnects. If Redis is unavailable the request is refused. Visitors see plain explanations for every limit, not generic errors, and a provider 429 becomes "The assistant is busy" without leaking provider text.
+
+**Server-held conversation.** The browser sends only the new message. History lives in Redis keyed by the session, so a visitor cannot forge assistant turns or tool results. It is restored when you reload.
+
+**No prompt logging.** The route logs only metadata (request id, token count, tool-call count). The SDK's default error logging is replaced so provider text is not logged either.
+
+**BotID setup.** The client script is loaded only when the assistant is first opened, and only in Vercel builds (`NEXT_PUBLIC_BOTID`, set in `next.config.ts`). Off Vercel the script path does not exist, so initializing it would stop the chat request from ever being sent. The test-server opt-out (`CHAT_BOTID=off`) and the scripted model (`ALLOW_CHAT_MOCK=1`) are ignored whenever `VERCEL` is set.
+
+**Testing without a real model.** `lib/chat/mock-model.ts` is a deterministic, rule-based stand-in (test servers only) with adversarial modes: it can obey injected instructions, loop on tool calls forever, and write long answers. The suite runs the real route, tools and handlers against it, plus a controllable model that checks exactly what is sent to the provider (`maxOutputTokens`, system prompt, tools, windowed history) and how provider failures are reported.
