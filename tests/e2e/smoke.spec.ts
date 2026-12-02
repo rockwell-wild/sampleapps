@@ -1,0 +1,64 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+test("landing page renders cards, disclaimer, and passes axe", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Sample apps" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Open Quote-to-Cash/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Open Family Tree Builder/ })).toBeVisible();
+  await expect(
+    page.getByText("Sample app with fictional data. Not affiliated with any employer or vendor."),
+  ).toBeVisible();
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  expect(results.violations).toEqual([]);
+});
+
+test("skip link is first in tab order and works", async ({ page }) => {
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to main content" })).toBeFocused();
+});
+
+test("app cards navigate", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /Open Quote-to-Cash/ }).click();
+  await expect(page).toHaveURL(/\/quote-to-cash$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Quote-to-Cash" })).toBeVisible();
+});
+
+test("session cookie is minted for quote-to-cash and the API, never for family-tree", async ({
+  browser,
+}) => {
+  const ctxFt = await browser.newContext();
+  const pFt = await ctxFt.newPage();
+  await pFt.goto("/family-tree");
+  expect((await ctxFt.cookies()).find((c) => c.name === "sid")).toBeUndefined();
+  await ctxFt.close();
+
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.goto("/quote-to-cash");
+  const cookie = (await ctx.cookies()).find((c) => c.name === "sid");
+  expect(cookie?.httpOnly).toBe(true);
+  expect(cookie?.sameSite).toBe("Lax");
+  const res = await page.request.get("/api/v1/session");
+  expect(res.status()).toBe(200);
+  expect(res.headers()["x-request-id"]).toBeTruthy();
+  await ctx.close();
+});
+
+test("client-supplied x-sid-new header cannot choose the session id", async ({ request }) => {
+  const forged = "A".repeat(22);
+  const res = await request.get("/api/v1/session", { headers: { "x-sid-new": forged } });
+  expect(res.status()).toBe(200);
+  const setCookie = res.headers()["set-cookie"] ?? "";
+  expect(setCookie).not.toContain(forged);
+});
+
+test("API requires a request-size limit and returns JSON errors", async ({ request }) => {
+  const res = await request.post("/api/v1/session/reset", { data: { big: "x".repeat(70_000) } });
+  expect([413, 422]).toContain(res.status());
+  expect(res.headers()["content-type"]).toContain("application/json");
+});

@@ -1,0 +1,129 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+
+vi.stubEnv("ALLOW_MEMORY_STORE", "1");
+vi.stubEnv("SESSION_SECRET", "s".repeat(40));
+
+const { defineEndpoint, json, toRoute, invoke } = await import("@/lib/api/endpoint");
+const { __resetMemoryLimiter } = await import("@/lib/rate-limit");
+const { newSessionId, signSessionId } = await import("@/lib/session/sign");
+
+const echo = defineEndpoint({
+  name: "test.echo",
+  method: "POST",
+  path: "/api/v1/echo",
+  input: z.strictObject({ name: z.string().min(1).max(20) }),
+  maxBodyBytes: 200,
+  async run(_ctx, input) {
+    return json({ hello: input.name });
+  },
+});
+const ping = defineEndpoint({
+  name: "test.ping",
+  method: "GET",
+  path: "/api/v1/ping",
+  async run() {
+    return json({ ok: true });
+  },
+});
+
+async function cookieFor(sid = newSessionId()) {
+  return `sid=${await signSessionId(sid, "s".repeat(40))}`;
+}
+const post = (body: unknown, headers: Record<string, string> = {}, raw?: string) =>
+  new Request("http://localhost/api/v1/echo", {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body: raw ?? JSON.stringify(body),
+  });
+
+beforeEach(() => __resetMemoryLimiter());
+
+describe("toRoute", () => {
+  it("rejects requests without a session", async () => {
+    const res = await toRoute(ping)(new Request("http://localhost/api/v1/ping"));
+    expect(res.status).toBe(401);
+  });
+
+  it("accepts a signed cookie and echoes a request id", async () => {
+    const res = await toRoute(ping)(
+      new Request("http://localhost/api/v1/ping", {
+        headers: { cookie: await cookieFor(), "x-request-id": "req-1" },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-request-id")).toBe("req-1");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("rejects a forged cookie", async () => {
+    const res = await toRoute(ping)(
+      new Request("http://localhost/api/v1/ping", {
+        headers: { cookie: `sid=${newSessionId()}.forged` },
+      }),
+    );
+    expect(res.status).toBe(401);
+  });
+
+  it("validates input strictly (422, unknown keys rejected)", async () => {
+    const cookie = await cookieFor();
+    expect((await toRoute(echo)(post({ name: "ok" }, { cookie }))).status).toBe(200);
+    expect((await toRoute(echo)(post({ name: "" }, { cookie }))).status).toBe(422);
+    expect((await toRoute(echo)(post({ name: "a", extra: 1 }, { cookie }))).status).toBe(422);
+  });
+
+  it("400 on invalid JSON, 413 on oversize body", async () => {
+    const cookie = await cookieFor();
+    expect((await toRoute(echo)(post(null, { cookie }, "{nope"))).status).toBe(400);
+    const big = JSON.stringify({ name: "a".repeat(500) });
+    expect((await toRoute(echo)(post(null, { cookie }, big))).status).toBe(413);
+  });
+
+  it("413 when a lying content-length is exceeded by the stream", async () => {
+    const cookie = await cookieFor();
+    const res = await toRoute(echo)(
+      post(null, { cookie, "content-length": "10" }, JSON.stringify({ name: "a".repeat(500) })),
+    );
+    expect(res.status).toBe(413);
+  });
+
+  it("rate limits per session with Retry-After", async () => {
+    const cookie = await cookieFor();
+    let last = 200;
+    for (let i = 0; i < 31; i++) {
+      last = (await toRoute(echo)(post({ name: "ok" }, { cookie }))).status;
+    }
+    expect(last).toBe(429);
+    const res = await toRoute(echo)(post({ name: "ok" }, { cookie }));
+    expect(res.headers.get("retry-after")).toBeTruthy();
+  });
+
+  it("rate limits per IP", async () => {
+    let last = 200;
+    for (let i = 0; i < 121; i++) {
+      last = (
+        await toRoute(ping)(
+          new Request("http://localhost/api/v1/ping", {
+            headers: { cookie: await cookieFor(), "x-vercel-forwarded-for": "203.0.113.9" },
+          }),
+        )
+      ).status;
+    }
+    expect(last).toBe(429);
+  });
+});
+
+describe("invoke (chatbot path)", () => {
+  it("produces a chatbot-sourced log event and structured errors", async () => {
+    const ctx = { requestId: "r1", sid: "s", ip: "1.1.1.1", store: {} as never, params: {} };
+    const ok = await invoke(echo, ctx, { name: "x" });
+    expect(ok.event).toMatchObject({
+      source: "chatbot",
+      status: 200,
+      method: "POST",
+      path: "/api/v1/echo",
+    });
+    const bad = await invoke(echo, ctx, { name: "" });
+    expect(bad.event.status).toBe(422);
+  });
+});

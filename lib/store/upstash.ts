@@ -1,0 +1,59 @@
+import { Redis } from "@upstash/redis";
+import type { Store } from "./types";
+
+export function createUpstashStore(redis: Redis): Store {
+  return {
+    async hget(key, field) {
+      const v = await redis.hget<unknown>(key, field);
+      return v == null ? null : typeof v === "string" ? v : JSON.stringify(v);
+    },
+    async hgetall(key) {
+      const raw = await redis.hgetall<Record<string, unknown>>(key);
+      const out: Record<string, string> = {};
+      for (const [k, v] of Object.entries(raw ?? {})) {
+        out[k] = typeof v === "string" ? v : JSON.stringify(v);
+      }
+      return out;
+    },
+    async hset(key, fields) {
+      if (Object.keys(fields).length === 0) return;
+      await redis.hset(key, fields);
+    },
+    async hdel(key, ...fields) {
+      if (fields.length === 0) return;
+      await redis.hdel(key, ...fields);
+    },
+    async hlen(key) {
+      return redis.hlen(key);
+    },
+    async incrBy(key, by, ttlSeconds) {
+      const p = redis.pipeline();
+      p.incrby(key, by);
+      p.expire(key, ttlSeconds, "NX");
+      const [value] = await p.exec<[number, number]>();
+      return value;
+    },
+    async get(key) {
+      const v = await redis.get<unknown>(key);
+      return v == null ? null : typeof v === "string" ? v : JSON.stringify(v);
+    },
+    async set(key, value, ttlSeconds) {
+      await redis.set(key, value, { ex: ttlSeconds });
+    },
+    async del(...keys) {
+      if (keys.length === 0) return;
+      await redis.del(...keys);
+    },
+    async expire(key, ttlSeconds) {
+      await redis.expire(key, ttlSeconds);
+    },
+    async deleteByPrefix(prefix) {
+      let cursor = "0";
+      do {
+        const [next, keys] = await redis.scan(cursor, { match: `${prefix}*`, count: 200 });
+        if (keys.length) await redis.del(...keys);
+        cursor = String(next);
+      } while (cursor !== "0");
+    },
+  };
+}
