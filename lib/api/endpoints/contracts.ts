@@ -10,6 +10,7 @@ import {
   signContract,
 } from "@/lib/contracts/service";
 import { canTransition, isEditable, nextStatuses } from "@/lib/contracts/state";
+import { TERM_IDS } from "@/lib/contracts/optional-terms";
 import { generateContractDoc } from "@/lib/contracts/template";
 import {
   MAX_DOC_BYTES,
@@ -152,7 +153,11 @@ export const createContract = defineEndpoint({
   name: "contracts.create",
   method: "POST",
   path: "/api/v1/contracts",
-  input: z.strictObject({ orderId: z.string().regex(/^ord_[a-z0-9]{8}$/) }),
+  input: z.strictObject({
+    orderId: z.string().regex(/^ord_[a-z0-9]{8}$/),
+    /** Optional clauses to include (ids from the optional terms library). */
+    terms: z.array(z.enum(TERM_IDS)).max(TERM_IDS.length).optional(),
+  }),
   async run(ctx, input) {
     const order = await getRecord<Order>(ctx, "order", input.orderId);
     if (!order) throw notFound("Order");
@@ -178,9 +183,16 @@ export const createContract = defineEndpoint({
       number: `CTR-${String(n).padStart(4, "0")}`,
       orderId: order.id,
       accountId: account.id,
-      doc: generateContractDoc({ account, order, effectiveDate: todayIso() }),
+      doc: generateContractDoc({
+        account,
+        order,
+        effectiveDate: todayIso(),
+        terms: input.terms,
+      }),
       effectiveDate: todayIso(),
-      note: "Generated from template",
+      note: input.terms?.length
+        ? `Generated from template with ${input.terms.length} optional term${input.terms.length === 1 ? "" : "s"}`
+        : "Generated from template",
     });
     return json(contract, 201);
   },
