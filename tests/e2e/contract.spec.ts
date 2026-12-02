@@ -31,6 +31,14 @@ async function openNewContract(
 const para = (page: Page, text: string) =>
   page.locator(".ProseMirror p", { hasText: text }).first();
 
+/** Put the caret at the end of a paragraph, however it wraps. */
+async function endOfPara(page: Page, paragraphText: string) {
+  const loc = para(page, paragraphText);
+  const box = (await loc.boundingBox())!;
+  await loc.click({ position: { x: box.width - 3, y: box.height - 4 } });
+  await page.keyboard.press("End");
+}
+
 async function selectFirstWord(page: Page, paragraphText: string) {
   // Click inside the first line (a plain click lands mid-paragraph, and Home then goes to the start of a
   // wrapped line, which differs between machines and fonts).
@@ -118,8 +126,7 @@ test.describe("redlines", () => {
     page,
   }) => {
     await openNewContract(page);
-    await para(page, "Fees are non-cancellable").click();
-    await page.keyboard.press("End");
+    await endOfPara(page, "Fees are non-cancellable");
     await page.keyboard.type(" Late fees are waived.");
 
     const ins = page.locator(".ProseMirror ins");
@@ -146,8 +153,7 @@ test.describe("redlines", () => {
   test("bubbles sit next to the text they describe", async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 1000 });
     await openNewContract(page);
-    await para(page, "Fees are non-cancellable").click();
-    await page.keyboard.press("End");
+    await endOfPara(page, "Fees are non-cancellable");
     await page.keyboard.type(" Aligned.");
     const insTop = (await page.locator(".ProseMirror ins").first().boundingBox())!.y;
     await expect
@@ -220,8 +226,7 @@ test.describe("redlines", () => {
     await openNewContract(page);
     await selectFirstWord(page, "Each party will protect");
     await page.keyboard.type("Both");
-    await para(page, "Fees are non-cancellable").click();
-    await page.keyboard.press("End");
+    await endOfPara(page, "Fees are non-cancellable");
     await page.keyboard.type(" Extra.");
     await expect(page.getByTestId("change-bubble")).toHaveCount(2);
 
@@ -245,8 +250,7 @@ test.describe("redlines", () => {
 
   test("replying to a change shows the reply in the thread", async ({ page }) => {
     await openNewContract(page);
-    await para(page, "Fees are non-cancellable").click();
-    await page.keyboard.press("End");
+    await endOfPara(page, "Fees are non-cancellable");
     await page.keyboard.type(" Please confirm.");
     const bubble = page.getByTestId("change-bubble").first();
     await bubble.getByRole("button", { name: /^Reply/ }).click();
@@ -259,8 +263,7 @@ test.describe("redlines", () => {
   test("track changes off edits directly, on tracks again", async ({ page }) => {
     await openNewContract(page);
     await page.getByLabel("Track changes").uncheck();
-    await para(page, "Fees are non-cancellable").click();
-    await page.keyboard.press("End");
+    await endOfPara(page, "Fees are non-cancellable");
     await page.keyboard.type(" Direct.");
     await expect(page.locator(".ProseMirror ins")).toHaveCount(0);
     await expect(para(page, "Fees are non-cancellable")).toContainText("Direct.");
@@ -271,8 +274,7 @@ test.describe("redlines", () => {
 
   test("undo reverses a tracked change", async ({ page }) => {
     await openNewContract(page);
-    await para(page, "Fees are non-cancellable").click();
-    await page.keyboard.press("End");
+    await endOfPara(page, "Fees are non-cancellable");
     await page.keyboard.type("XYZ");
     await expect(page.locator(".ProseMirror ins")).toContainText("XYZ");
     await page.getByRole("button", { name: "Undo" }).click();
@@ -329,8 +331,7 @@ test.describe("versions and diff", () => {
   }) => {
     const { contract } = await openNewContract(page);
     await expect(page.getByRole("button", { name: "Save version" })).toBeDisabled(); // nothing to save yet
-    await para(page, "Fees are non-cancellable").click();
-    await page.keyboard.press("End");
+    await endOfPara(page, "Fees are non-cancellable");
     await page.keyboard.type(" Ninety day dispute window.");
     await selectFirstWord(page, "Each party will protect");
     await page.getByRole("button", { name: "Add comment" }).click();
@@ -350,8 +351,7 @@ test.describe("versions and diff", () => {
     ).toBeVisible();
 
     // second save
-    await para(page, "Fees are non-cancellable").click();
-    await page.keyboard.press("End");
+    await endOfPara(page, "Fees are non-cancellable");
     await page.keyboard.type(" More.");
     await page.getByRole("button", { name: "Save version" }).click();
     await expect(page.getByText("Saved as version 3.")).toBeVisible();
@@ -375,8 +375,7 @@ test.describe("versions and diff", () => {
 
   test("changing status requires saving first", async ({ page }) => {
     await openNewContract(page);
-    await para(page, "Fees are non-cancellable").click();
-    await page.keyboard.press("End");
+    await endOfPara(page, "Fees are non-cancellable");
     await page.keyboard.type(" Edit.");
     await expect(page.getByRole("button", { name: "Send for review" })).toBeDisabled();
     await expect(page.getByText("Save a version before changing status.")).toBeVisible();
@@ -391,8 +390,7 @@ test.describe("state machine and locking", () => {
   }) => {
     await openNewContract(page);
     const stepper = page.getByTestId("status-stepper");
-    await para(page, "Fees are non-cancellable").click();
-    await page.keyboard.press("End");
+    await endOfPara(page, "Fees are non-cancellable");
     await page.keyboard.type(" Pending.");
     await page.getByRole("button", { name: "Save version" }).click();
     await expect(page.getByText("Saved as version 2.")).toBeVisible();
@@ -441,8 +439,7 @@ test.describe("state machine and locking", () => {
 test.describe("accessibility", () => {
   test("contract page passes axe with redlines, comments and bubbles present", async ({ page }) => {
     await openNewContract(page);
-    await para(page, "Fees are non-cancellable").click();
-    await page.keyboard.press("End");
+    await endOfPara(page, "Fees are non-cancellable");
     await page.keyboard.type(" A11y.");
     await selectFirstWord(page, "Each party will protect");
     await page.getByRole("button", { name: "Add comment" }).click();
@@ -456,8 +453,7 @@ test.describe("accessibility", () => {
   test("dark mode: redline and comment colors still meet contrast (axe)", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" }); // no colour transitions mid-scan
     await openNewContract(page);
-    await para(page, "Fees are non-cancellable").click();
-    await page.keyboard.press("End");
+    await endOfPara(page, "Fees are non-cancellable");
     await page.keyboard.type(" Dark.");
     await selectFirstWord(page, "Each party will protect");
     await page.keyboard.type("Both");
@@ -480,5 +476,63 @@ test.describe("accessibility", () => {
     await bubble.getByRole("button", { name: /^Accept/ }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("change-bubble")).toHaveCount(0);
+  });
+});
+
+test.describe("optional terms picklist", () => {
+  async function orderPage(page: Page) {
+    await page.goto("/quote-to-cash/account");
+    await expect(page.getByLabel("Company name")).not.toHaveValue("");
+    const accounts = await (await page.request.get("/api/v1/accounts")).json();
+    const order = await (
+      await page.request.post("/api/v1/orders", { data: { accountId: accounts.data.at(-1).id } })
+    ).json();
+    await page.request.post(`/api/v1/orders/${order.id}/lines`, {
+      data: { productId: "marlowe-care", qty: 250, termMonths: 12 },
+    });
+    await page.goto(`/quote-to-cash/orders/${order.id}`);
+  }
+
+  test("chosen terms appear in the generated document, others do not", async ({ page }) => {
+    await orderPage(page);
+    await page
+      .getByTestId("terms-picker")
+      .getByRole("button", { name: /Optional contract terms/ })
+      .click();
+    await page.getByRole("checkbox", { name: /Service Levels/ }).check();
+    await page.getByRole("checkbox", { name: /Insurance/ }).check();
+    await expect(page.getByTestId("terms-count")).toHaveText("2 selected");
+    await page.getByRole("button", { name: "Generate contract" }).click();
+    await page.waitForURL(/\/contracts\/ctr_/);
+    const doc = page.locator(".ProseMirror");
+    await expect(doc.getByRole("heading", { name: /Service Levels/ })).toBeVisible();
+    await expect(doc.getByRole("heading", { name: /Insurance/ })).toBeVisible();
+    await expect(doc.getByRole("heading", { name: /Publicity/ })).toHaveCount(0);
+    await axe(page);
+  });
+
+  test("dark mode: generated document with terms passes axe", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+    await orderPage(page);
+    await page
+      .getByTestId("terms-picker")
+      .getByRole("button", { name: /Optional contract terms/ })
+      .click();
+    await page.getByRole("checkbox", { name: /Service Levels/ }).check();
+    await page.getByRole("button", { name: "Generate contract" }).click();
+    await page.waitForURL(/\/contracts\/ctr_/);
+    await expect(
+      page.locator(".ProseMirror").getByRole("heading", { name: /Service Levels/ }),
+    ).toBeVisible();
+    await axe(page);
+  });
+
+  test("picker passes axe when open", async ({ page }) => {
+    await orderPage(page);
+    await page
+      .getByTestId("terms-picker")
+      .getByRole("button", { name: /Optional contract terms/ })
+      .click();
+    await axe(page);
   });
 });

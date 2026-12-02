@@ -4,6 +4,7 @@ import { formatMoney } from "@/lib/money";
 import type { Order, OrderLine } from "@/lib/orders/types";
 import type { PMJson } from "@/lib/editor/schema";
 import { fillTemplate, GOVERNING_LAW_PLACEHOLDER, MSA_CLAUSES, PROVIDER_NAME } from "./clauses";
+import { getTerm } from "./optional-terms";
 import { formatTerm, summarizeSelection } from "./summary";
 
 type Json = PMJson;
@@ -52,6 +53,8 @@ export interface TemplateInput {
   order: Order;
   /** ISO date used as the effective date and for the price reference. */
   effectiveDate: string;
+  /** Ids from the optional terms library, inserted before Governing Law in the order given. */
+  terms?: string[];
 }
 
 /** Variables available to the clause library, derived only from the account and order. */
@@ -125,7 +128,13 @@ export function generateContractDoc(input: TemplateInput): Json {
       ),
     ),
   ];
-  MSA_CLAUSES.forEach((clause, i) => {
+  const chosen = [...new Set(input.terms ?? [])].flatMap((id) => {
+    const t = getTerm(id);
+    return t ? [t] : [];
+  });
+  const at = MSA_CLAUSES.findIndex((c) => c.id === "governing-law");
+  const clauses = [...MSA_CLAUSES.slice(0, at), ...chosen, ...MSA_CLAUSES.slice(at)];
+  clauses.forEach((clause, i) => {
     content.push(heading(2, `${i + 1}. ${clause.title}`));
     for (const p of clause.body) content.push(para(f(p)));
   });

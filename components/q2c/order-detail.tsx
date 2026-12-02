@@ -9,6 +9,7 @@ import { orderTotal } from "@/components/q2c/orders-view";
 import { RelatedRecords } from "@/components/q2c/related-records";
 import { ScheduleTable, TraceTable } from "@/components/q2c/trace-table";
 import { Badge } from "@/components/ui/badge";
+import { TermsPicker } from "@/components/q2c/contract/terms-picker";
 import { Button } from "@/components/ui/button";
 import type { Account } from "@/lib/accounts/schema";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
@@ -45,13 +46,15 @@ export function OrderDetail({ orderId }: { orderId: string }) {
     };
   }, [orderId]);
 
+  const [terms, setTerms] = useState<string[]>([]);
+
   async function generateContract() {
     setGenerating(true);
     setError(null);
     try {
       const c = await apiFetch<Contract>("/api/v1/contracts", {
         method: "POST",
-        body: { orderId },
+        body: { orderId, ...(terms.length ? { terms } : {}) },
       });
       router.push(`/quote-to-cash/contracts/${c.id}`);
     } catch (e) {
@@ -245,6 +248,11 @@ export function OrderDetail({ orderId }: { orderId: string }) {
             </div>
           ) : null}
         </dl>
+        {order.lines.length ? (
+          <div className="mt-6">
+            <TermsPicker order={order} value={terms} onChange={setTerms} />
+          </div>
+        ) : null}
         <Button
           size="lg"
           className="mt-4 w-full"

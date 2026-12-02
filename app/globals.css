@@ -100,13 +100,19 @@ body {
   stroke: var(--chart-grid);
 }
 
-/* ---- Contract editor (ProseMirror) ---- */
+/* ---- Contract editor (ProseMirror): reads like a printed agreement ---- */
+.contract-doc {
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 0.06),
+    0 8px 24px rgb(15 23 42 / 0.06);
+}
 .contract-doc .ProseMirror {
-  padding: 2rem 2.25rem;
+  padding: clamp(1.25rem, 4vw, 3.25rem);
   min-height: 24rem;
   outline: none;
-  line-height: 1.6;
-  font-size: 0.95rem;
+  font-family: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+  font-size: 1rem;
+  line-height: 1.7;
 }
 .contract-doc .ProseMirror:focus-visible {
   outline: 2px solid var(--ring);
@@ -114,44 +120,74 @@ body {
   border-radius: 0.75rem;
 }
 .contract-doc .ProseMirror h1 {
-  font-size: 1.6rem;
+  font-size: 1.45rem;
   font-weight: 700;
-  margin: 1.5rem 0 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+  margin: 3rem 0 1.25rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 2px solid var(--foreground);
 }
 .contract-doc .ProseMirror h1:first-child {
   margin-top: 0;
 }
 .contract-doc .ProseMirror h2 {
-  font-size: 1.1rem;
-  font-weight: 600;
-  margin: 1.25rem 0 0.4rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin: 1.75rem 0 0.4rem;
+  padding-bottom: 0.2rem;
+  border-bottom: 1px solid var(--border);
 }
 .contract-doc .ProseMirror h3 {
-  font-size: 1rem;
-  font-weight: 600;
-  margin: 1rem 0 0.4rem;
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  margin: 1.75rem 0 0.5rem;
 }
 .contract-doc .ProseMirror p {
-  margin: 0 0 0.6rem;
+  margin: 0 0 0.75rem;
+  text-align: left;
 }
 .contract-doc .ProseMirror ul,
 .contract-doc .ProseMirror ol {
-  margin: 0 0 0.6rem 1.25rem;
+  margin: 0 0 0.75rem 1.5rem;
   list-style: revert;
 }
 .contract-doc .ProseMirror table {
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   width: 100%;
-  margin: 0.5rem 0 1rem;
-  table-layout: fixed;
-  font-size: 0.85rem;
+  margin: 0.5rem 0 1.25rem;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  overflow: hidden;
 }
 .contract-doc .ProseMirror td,
 .contract-doc .ProseMirror th {
-  border: 1px solid var(--border);
-  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  padding: 0.5rem 0.65rem;
   vertical-align: top;
-  overflow-wrap: anywhere;
+}
+.contract-doc .ProseMirror tr:last-child td,
+.contract-doc .ProseMirror tr:last-child th {
+  border-bottom: 0;
+}
+.contract-doc .ProseMirror td:last-child,
+.contract-doc .ProseMirror th:last-child {
+  border-right: 0;
 }
 .contract-doc .ProseMirror th {
   background: var(--muted);
@@ -160,6 +196,7 @@ body {
 .contract-doc .ProseMirror td p,
 .contract-doc .ProseMirror th p {
   margin: 0 0 0.2rem;
+  text-align: left;
 }
 .contract-doc .ProseMirror .selectedCell {
   background: color-mix(in srgb, var(--primary) 18%, transparent);

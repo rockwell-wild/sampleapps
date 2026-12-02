@@ -10,6 +10,7 @@ import {
 import { summarizeSelection, formatTerm } from "@/lib/contracts/summary";
 import { contractVariables, generateContractDoc } from "@/lib/contracts/template";
 import { getProduct } from "@/lib/catalog";
+import { getTerm, OPTIONAL_TERMS, recommendedTermIds } from "@/lib/contracts/optional-terms";
 import { docText, parseDoc } from "@/lib/editor/changes";
 import type { Order, OrderLine } from "@/lib/orders/types";
 import { priceProductById } from "@/lib/pricing";
@@ -164,5 +165,38 @@ describe("summaries", () => {
     expect(formatTerm(0)).toBe("One-time");
     expect(formatTerm(12)).toBe("1 year (12 months)");
     expect(formatTerm(18)).toBe("18 months");
+  });
+});
+
+describe("optional terms", () => {
+  const ord = order([line("marlowe-care", 250, 12)]);
+  const base = docText(
+    parseDoc(generateContractDoc({ account, order: ord, effectiveDate: "2026-12-02" })),
+  );
+  const gen = (terms?: string[]) =>
+    docText(
+      parseDoc(generateContractDoc({ account, order: ord, effectiveDate: "2026-12-02", terms })),
+    );
+
+  it("every optional term fills with the standard variables", () => {
+    expect(() => gen(OPTIONAL_TERMS.map((t) => t.id))).not.toThrow();
+  });
+  it("inserts only the chosen terms and leaves the base document unchanged otherwise", () => {
+    expect(gen([])).toBe(base);
+    const withTerms = gen(["sla", "force-majeure"]);
+    expect(withTerms).toContain(getTerm("sla")!.title);
+    expect(withTerms).toContain(getTerm("force-majeure")!.title);
+    expect(withTerms).not.toContain(getTerm("insurance")!.title);
+    expect(base).not.toContain(getTerm("sla")!.title);
+  });
+  it("dedupes, ignores unknown ids and keeps the given order", () => {
+    const t = gen(["sla", "sla", "bogus", "insurance"]);
+    expect(t.split(getTerm("sla")!.title).length).toBe(2);
+    expect(t.indexOf(getTerm("sla")!.title)).toBeLessThan(t.indexOf(getTerm("insurance")!.title));
+  });
+  it("recommends terms from the order's products", () => {
+    const rec = recommendedTermIds(ord);
+    expect(rec.length).toBeGreaterThan(0);
+    for (const id of rec) expect(getTerm(id)).toBeDefined();
   });
 });

@@ -91,6 +91,23 @@ describe("contract generation", () => {
     expect(docText(parseDoc(r.body.doc))).toContain("Marlowe Care Plan");
   });
 
+  it("inserts chosen optional terms and rejects unknown term ids", async () => {
+    const { order } = await orderWithLines();
+    const bad = await call(ep.createContract, "POST", "/api/v1/contracts", {
+      orderId: order.id,
+      terms: ["nope"],
+    });
+    expect(bad.status).toBe(422);
+    const ok = await call(ep.createContract, "POST", "/api/v1/contracts", {
+      orderId: order.id,
+      terms: ["sla", "insurance"],
+    });
+    expect(ok.status).toBe(201);
+    const text = docText(parseDoc(ok.body.doc));
+    expect(text).toContain("Service Levels");
+    expect(text).toContain("Insurance");
+  });
+
   it("refuses empty orders, unknown orders and duplicates (pointing at the existing contract)", async () => {
     const { order: empty } = await orderWithLines([]);
     expect((await newContract(empty.id)).body.error.code).toBe("order_empty");

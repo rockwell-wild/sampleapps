@@ -1,6 +1,7 @@
 import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
+import { TERM_IDS } from "@/lib/contracts/optional-terms";
 import {
   accountFieldsSchema,
   addressSchema,
@@ -244,9 +245,12 @@ export function buildTools(rc: RunCtx, counter: Counter) {
 
     generate_contract: tool({
       description:
-        "Generate the Master Services Agreement and Order Form for an order that has at least one line.",
-      inputSchema: z.strictObject({ orderId: asId.order }),
-      execute: guarded(async (i: { orderId: string }) =>
+        "Generate the Master Services Agreement and Order Form for an order that has at least one line. Optionally include clauses from the optional terms library by id.",
+      inputSchema: z.strictObject({
+        orderId: asId.order,
+        terms: z.array(z.enum(TERM_IDS)).max(TERM_IDS.length).optional(),
+      }),
+      execute: guarded(async (i: { orderId: string; terms?: string[] }) =>
         call<Contract>(createContract, i, {}, (c) => ({
           data: contractView(c),
           card: contractCard(c),
