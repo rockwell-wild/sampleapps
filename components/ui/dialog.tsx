@@ -1,0 +1,49 @@
+"use client";
+
+import { useEffect, useId, useRef } from "react";
+import { cn } from "@/lib/utils";
+
+/** Accessible modal built on the native <dialog>: focus is trapped, Escape closes, focus returns to the opener. */
+export function Dialog({
+  open,
+  onClose,
+  title,
+  children,
+  className,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      onClose={onClose}
+      onCancel={onClose}
+      className={cn(
+        "m-auto w-[min(92vw,34rem)] rounded-lg border border-border bg-card p-0 text-foreground backdrop:bg-black/50",
+        className,
+      )}
+    >
+      {open ? (
+        <div className="flex max-h-[85vh] flex-col gap-4 overflow-auto p-5">
+          <h2 id={titleId} className="text-lg font-semibold">
+            {title}
+          </h2>
+          {children}
+        </div>
+      ) : null}
+    </dialog>
+  );
+}
