@@ -62,3 +62,15 @@ test("API requires a request-size limit and returns JSON errors", async ({ reque
   expect([413, 422]).toContain(res.status());
   expect(res.headers()["content-type"]).toContain("application/json");
 });
+
+test("baseline security headers are sent on pages and API routes", async ({ request }) => {
+  for (const path of ["/", "/quote-to-cash/account", "/api/v1/session"]) {
+    const h = (await request.get(path)).headers();
+    expect(h["x-content-type-options"], path).toBe("nosniff");
+    expect(h["x-frame-options"], path).toBe("DENY");
+    expect(h["permissions-policy"], path).toContain("camera=()");
+    expect(h["referrer-policy"], path).toBe("strict-origin-when-cross-origin");
+  }
+  // The Family Tree keeps its stricter policy.
+  expect((await request.get("/family-tree")).headers()["referrer-policy"]).toBe("no-referrer");
+});
