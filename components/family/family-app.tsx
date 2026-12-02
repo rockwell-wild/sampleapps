@@ -90,7 +90,7 @@ export function FamilyApp() {
         id="main"
         className="mx-auto flex w-full max-w-[96rem] flex-1 flex-col gap-4 px-4 py-6 print:hidden"
       >
-        <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex min-h-16 flex-wrap items-end justify-between gap-3">
           <div>
             <nav aria-label="Breadcrumb" className="text-sm">
               <Link className="text-link underline underline-offset-4" href="/">
@@ -153,7 +153,10 @@ export function FamilyApp() {
 
         <div className="grid min-h-[34rem] grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
           <section aria-label="Tree" className="flex min-h-[28rem] min-w-0 flex-col gap-2">
-            <p className="text-sm text-muted-foreground" data-testid="tree-summary">
+            <p
+              className="min-h-[3.25rem] text-sm text-muted-foreground sm:min-h-10"
+              data-testid="tree-summary"
+            >
               {status === "loading"
                 ? "Loading your saved tree..."
                 : focusName
