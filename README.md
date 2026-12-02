@@ -120,3 +120,21 @@ The amendment document is generated from the delta, then reviewed, approved and 
 **Related records** link Account, Orders, Contracts, Assets and Amendments in every direction (`GET /api/v1/related`).
 
 **Known simplification.** Signing writes several records in sequence rather than in one transaction (the contract record is written last). Production would use a Redis `MULTI` transaction.
+
+## API call panel (`lib/api/log-*`, `components/q2c/api-panel`)
+
+A developer panel that shows every API call as it happens: method, path, status (with a word, not just a colour), total latency, server handler time, source (UI or Chatbot), and request and response JSON with syntax highlighting. Each call has "Copy as cURL".
+
+**How calls get into the log**
+
+- UI calls all go through one fetch wrapper (`apiFetch`). It stamps a client request id, which the server echoes back in `x-request-id` (the logged id is the server's, so server and client logs correlate), and reads the server handler time from the `Server-Timing` response header.
+- Server-initiated calls (the chatbot's tools, milestone 7) run the same handlers in-process through `invoke()`, which returns the same event shape. The chat stream hands those events to the browser, which pushes them into the log with `source: "chatbot"`. Nothing special is needed on the panel side.
+- Bodies over 64 KB are replaced by a small marker with a preview, and the log is a 300-entry ring buffer.
+
+**Controls.** Starts minimized to a tab with a call counter. Dock bottom or right, resize by dragging or with the keyboard (the handle is a focusable `separator`: arrows, Shift for big steps, Home and End), filter by source, status class and path, clear, minimize. The page reserves space for the docked panel so it never covers content. Dock and size are remembered in `localStorage`; the calls themselves are never stored.
+
+**Pop-out.** "Pop out" opens `/api-panel` with `window.open`. The two windows stay in sync over a same-origin `BroadcastChannel` (`q2c-api-log`): the pop-out asks for a snapshot on open, then every event streams live, and Clear works in both directions. Every message is validated with zod and bodies are re-clipped on receipt. If the browser blocks the pop-up, the panel stays docked and says why. Closing the pop-out re-docks the panel.
+
+**Float on top.** Where `documentPictureInPicture` exists (Chromium), a second button renders the panel into a Document Picture-in-Picture window that stays above other windows. It is feature-detected, so other browsers simply do not see the button. The PiP window shares the page's JavaScript context, so it needs no channel; the app's styles are copied into it.
+
+**Copy as cURL** builds a runnable command with the method, URL, headers and body, single-quote-escaped. The session cookie is `httpOnly` and unreadable by script, so it is a placeholder to fill in.

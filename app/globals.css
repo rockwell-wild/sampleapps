@@ -198,3 +198,19 @@ body {
 .contract-doc .pm-active {
   background: color-mix(in srgb, var(--primary) 16%, transparent);
 }
+
+/* ---- API panel JSON colors (AA on the muted code background in both themes) ---- */
+:root {
+  --json-key: #1d4ed8;
+  --json-string: #15803d;
+  --json-number: #b45309;
+  --json-keyword: #7c3aed;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --json-key: #9db8ff;
+    --json-string: #86efac;
+    --json-number: #fbbf24;
+    --json-keyword: #c4b5fd;
+  }
+}

@@ -49,7 +49,17 @@ const LINES = [
 ];
 
 async function approvedContract(lines = LINES) {
-  const account = (await call(ep.createAccount, "POST", "/api/v1/accounts", {})).body;
+  const created = (await call(ep.createAccount, "POST", "/api/v1/accounts", {})).body;
+  // Accounts get a random country and currency; these tests assert USD amounts, so pin it.
+  const account = (
+    await call(
+      ep.patchAccount,
+      "PATCH",
+      `/api/v1/accounts/${created.id}`,
+      { currency: "USD" },
+      { id: created.id },
+    )
+  ).body;
   const order = (await call(ep.createOrder, "POST", "/api/v1/orders", { accountId: account.id }))
     .body;
   for (const l of lines)

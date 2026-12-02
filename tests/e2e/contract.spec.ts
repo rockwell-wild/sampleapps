@@ -454,7 +454,7 @@ test.describe("accessibility", () => {
   });
 
   test("dark mode: redline and comment colors still meet contrast (axe)", async ({ page }) => {
-    await page.emulateMedia({ colorScheme: "dark" });
+    await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" }); // no colour transitions mid-scan
     await openNewContract(page);
     await para(page, "Fees are non-cancellable").click();
     await page.keyboard.press("End");

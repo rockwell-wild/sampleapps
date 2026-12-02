@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/api/client";
+import { ApiPanel, usePanelInsets } from "@/components/q2c/api-panel/api-panel";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -32,6 +33,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
+  const insets = usePanelInsets();
 
   async function reset() {
     if (
@@ -52,7 +54,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] flex-1 flex-col md:flex-row">
+    <div className="flex min-h-[calc(100vh-4rem)] flex-1 flex-col md:flex-row" style={insets}>
       <aside className="border-b border-border md:w-56 md:shrink-0 md:border-b-0 md:border-r">
         <div className="flex items-center justify-between gap-2 px-4 py-3 md:block">
           <Link href="/" className="flex items-center gap-2 text-sm font-semibold">
@@ -110,6 +112,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
+      <ApiPanel />
     </div>
   );
 }
