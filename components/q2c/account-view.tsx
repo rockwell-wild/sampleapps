@@ -1,0 +1,435 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Dices, FilePlus2, Save } from "lucide-react";
+import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
+import { Button } from "@/components/ui/button";
+import { Field, Input, Select } from "@/components/ui/field";
+import {
+  ACCOUNT_CURRENCIES,
+  COUNTRIES,
+  CUSTOMER_TYPES,
+  INDUSTRIES,
+  PAYMENT_TERMS,
+  accountFieldsSchema,
+  type Account,
+  type AccountFields,
+} from "@/lib/accounts/schema";
+import { ApiClientError, apiFetch } from "@/lib/api/client";
+import type { Order } from "@/lib/orders/types";
+
+type Errors = Record<string, string>;
+
+function pick(a: Account): AccountFields {
+  const { name, industry, address, billingContact, paymentTerms, currency, customerType } = a;
+  return {
+    name,
+    industry,
+    address: { ...address },
+    billingContact: { ...billingContact },
+    paymentTerms,
+    currency,
+    customerType,
+  };
+}
+
+function validate(f: AccountFields): Errors {
+  const r = accountFieldsSchema.safeParse(f);
+  if (r.success) return {};
+  const errs: Errors = {};
+  for (const issue of r.error.issues) errs[issue.path.join(".")] ??= issue.message;
+  return errs;
+}
+
+export function AccountView() {
+  const router = useRouter();
+  const [account, setAccount] = useState<Account | null>(null);
+  const [form, setForm] = useState<AccountFields | null>(null);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [busy, setBusy] = useState<null | "load" | "save" | "regen" | "order">("load");
+  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+
+  const adopt = useCallback((a: Account) => {
+    setAccount(a);
+    setForm(pick(a));
+    setTouched({});
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data } = await apiFetch<{ data: Account[] }>("/api/v1/accounts");
+        const a = data.length
+          ? data[data.length - 1]!
+          : await apiFetch<Account>("/api/v1/accounts", { method: "POST", body: {} });
+        if (!cancelled) adopt(a);
+      } catch (e) {
+        if (!cancelled)
+          setMessage({
+            kind: "error",
+            text: e instanceof Error ? e.message : "Could not load account",
+          });
+      } finally {
+        if (!cancelled) setBusy(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [adopt]);
+
+  const errors = useMemo(() => (form ? validate(form) : {}), [form]);
+  const dirty = useMemo(
+    () => (account && form ? JSON.stringify(pick(account)) !== JSON.stringify(form) : false),
+    [account, form],
+  );
+  const show = (path: string) => (touched[path] ? errors[path] : undefined);
+  const touch = (path: string) => setTouched((t) => ({ ...t, [path]: true }));
+
+  function set<K extends keyof AccountFields>(key: K, value: AccountFields[K]) {
+    setForm((f) => (f ? { ...f, [key]: value } : f));
+    setMessage(null);
+  }
+  function setNested<K extends "address" | "billingContact">(
+    key: K,
+    field: keyof AccountFields[K],
+    value: string,
+  ) {
+    setForm((f) => (f ? { ...f, [key]: { ...f[key], [field]: value } } : f));
+    setMessage(null);
+  }
+
+  async function run<T>(
+    kind: "save" | "regen" | "order",
+    fn: () => Promise<T>,
+    okText?: string,
+  ): Promise<T | undefined> {
+    setBusy(kind);
+    setMessage(null);
+    try {
+      const r = await fn();
+      if (okText) setMessage({ kind: "ok", text: okText });
+      return r;
+    } catch (e) {
+      const text =
+        e instanceof ApiClientError && e.status === 409
+          ? "This account changed elsewhere. Reload the page and try again."
+          : e instanceof ApiClientError && e.status === 429
+            ? "Too many requests. Please wait a moment and try again."
+            : e instanceof Error
+              ? e.message
+              : "Request failed";
+      setMessage({ kind: "error", text });
+      return undefined;
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function save() {
+    if (!account || !form) return;
+    setTouched(Object.fromEntries(Object.keys(errors).map((k) => [k, true])));
+    if (Object.keys(errors).length) {
+      setMessage({ kind: "error", text: "Fix the highlighted fields before saving." });
+      return;
+    }
+    const updated = await run(
+      "save",
+      () =>
+        apiFetch<Account>(`/api/v1/accounts/${account.id}`, {
+          method: "PATCH",
+          body: { ...form, rev: account.rev },
+        }),
+      "Account saved.",
+    );
+    if (updated) adopt(updated);
+  }
+
+  async function regenerate() {
+    if (!account) return;
+    const updated = await run(
+      "regen",
+      () => apiFetch<Account>(`/api/v1/accounts/${account.id}/regenerate`, { method: "POST" }),
+      "Generated a new fictional account.",
+    );
+    if (updated) adopt(updated);
+  }
+
+  async function createOrder() {
+    if (!account) return;
+    if (dirty) {
+      setMessage({ kind: "error", text: "Save your changes before creating an order." });
+      return;
+    }
+    const order = await run("order", () =>
+      apiFetch<Order>("/api/v1/orders", { method: "POST", body: { accountId: account.id } }),
+    );
+    if (order) router.push(`/quote-to-cash/orders/${order.id}`);
+  }
+
+  if (!form || !account) {
+    return (
+      <>
+        <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Account" }]} />
+        <h1 className="text-2xl font-bold">Account</h1>
+        <p className="mt-4 text-muted-foreground" role="status">
+          {busy === "load" ? "Loading account…" : null}
+        </p>
+        {message?.kind === "error" ? (
+          <p role="alert" className="mt-4 text-danger">
+            {message.text}
+          </p>
+        ) : null}
+      </>
+    );
+  }
+
+  const disabled = busy !== null;
+  return (
+    <>
+      <Breadcrumbs
+        items={[{ label: "Quote-to-Cash" }, { label: "Account" }, { label: account.name }]}
+      />
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold">Account</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            A fictional customer, generated from seed{" "}
+            <code className="font-mono">{account.seed}</code>. Edit anything, or regenerate.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={regenerate} disabled={disabled}>
+            <Dices aria-hidden className="size-4" />
+            Regenerate
+          </Button>
+          <Button onClick={createOrder} disabled={disabled}>
+            <FilePlus2 aria-hidden className="size-4" />
+            Create order
+          </Button>
+        </div>
+      </div>
+
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+        className="grid max-w-3xl gap-8"
+      >
+        <fieldset className="grid gap-4 sm:grid-cols-2">
+          <legend className="mb-2 text-lg font-semibold">Company</legend>
+          <Field id="name" label="Company name" error={show("name")} className="sm:col-span-2">
+            {(p) => (
+              <Input
+                {...p}
+                value={form.name}
+                maxLength={80}
+                onChange={(e) => set("name", e.target.value)}
+                onBlur={() => touch("name")}
+              />
+            )}
+          </Field>
+          <Field id="industry" label="Industry" error={show("industry")}>
+            {(p) => (
+              <Select
+                {...p}
+                value={form.industry}
+                onChange={(e) => set("industry", e.target.value as AccountFields["industry"])}
+                onBlur={() => touch("industry")}
+              >
+                {INDUSTRIES.map((i) => (
+                  <option key={i}>{i}</option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field
+            id="customerType"
+            label="Customer type"
+            hint="Affects promotion eligibility."
+            error={show("customerType")}
+          >
+            {(p) => (
+              <Select
+                {...p}
+                value={form.customerType}
+                onChange={(e) =>
+                  set("customerType", e.target.value as AccountFields["customerType"])
+                }
+              >
+                {CUSTOMER_TYPES.map((i) => (
+                  <option key={i} value={i}>
+                    {i === "new" ? "New customer" : "Existing customer"}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field id="paymentTerms" label="Payment terms" error={show("paymentTerms")}>
+            {(p) => (
+              <Select
+                {...p}
+                value={form.paymentTerms}
+                onChange={(e) =>
+                  set("paymentTerms", e.target.value as AccountFields["paymentTerms"])
+                }
+              >
+                {PAYMENT_TERMS.map((i) => (
+                  <option key={i}>{i}</option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field
+            id="currency"
+            label="Currency"
+            hint="Catalog prices convert at fixed demo rates."
+            error={show("currency")}
+          >
+            {(p) => (
+              <Select
+                {...p}
+                value={form.currency}
+                onChange={(e) => set("currency", e.target.value as AccountFields["currency"])}
+              >
+                {ACCOUNT_CURRENCIES.map((i) => (
+                  <option key={i}>{i}</option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </fieldset>
+
+        <fieldset className="grid gap-4 sm:grid-cols-2">
+          <legend className="mb-2 text-lg font-semibold">Address</legend>
+          <Field
+            id="address-line1"
+            label="Street"
+            error={show("address.line1")}
+            className="sm:col-span-2"
+          >
+            {(p) => (
+              <Input
+                {...p}
+                value={form.address.line1}
+                maxLength={80}
+                onChange={(e) => setNested("address", "line1", e.target.value)}
+                onBlur={() => touch("address.line1")}
+              />
+            )}
+          </Field>
+          <Field id="address-city" label="City" error={show("address.city")}>
+            {(p) => (
+              <Input
+                {...p}
+                value={form.address.city}
+                maxLength={60}
+                onChange={(e) => setNested("address", "city", e.target.value)}
+                onBlur={() => touch("address.city")}
+              />
+            )}
+          </Field>
+          <Field id="address-region" label="State or region" error={show("address.region")}>
+            {(p) => (
+              <Input
+                {...p}
+                value={form.address.region}
+                maxLength={40}
+                onChange={(e) => setNested("address", "region", e.target.value)}
+                onBlur={() => touch("address.region")}
+              />
+            )}
+          </Field>
+          <Field id="address-postal" label="Postal code" error={show("address.postalCode")}>
+            {(p) => (
+              <Input
+                {...p}
+                value={form.address.postalCode}
+                maxLength={12}
+                onChange={(e) => setNested("address", "postalCode", e.target.value)}
+                onBlur={() => touch("address.postalCode")}
+              />
+            )}
+          </Field>
+          <Field id="address-country" label="Country" error={show("address.country")}>
+            {(p) => (
+              <Select
+                {...p}
+                value={form.address.country}
+                onChange={(e) => setNested("address", "country", e.target.value)}
+              >
+                {COUNTRIES.map((i) => (
+                  <option key={i}>{i}</option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </fieldset>
+
+        <fieldset className="grid gap-4 sm:grid-cols-2">
+          <legend className="mb-2 text-lg font-semibold">Billing contact</legend>
+          <Field id="contact-name" label="Name" error={show("billingContact.name")}>
+            {(p) => (
+              <Input
+                {...p}
+                value={form.billingContact.name}
+                maxLength={80}
+                onChange={(e) => setNested("billingContact", "name", e.target.value)}
+                onBlur={() => touch("billingContact.name")}
+              />
+            )}
+          </Field>
+          <Field id="contact-email" label="Email" error={show("billingContact.email")}>
+            {(p) => (
+              <Input
+                {...p}
+                type="email"
+                inputMode="email"
+                value={form.billingContact.email}
+                maxLength={120}
+                onChange={(e) => setNested("billingContact", "email", e.target.value)}
+                onBlur={() => touch("billingContact.email")}
+              />
+            )}
+          </Field>
+          <Field id="contact-phone" label="Phone" error={show("billingContact.phone")}>
+            {(p) => (
+              <Input
+                {...p}
+                type="tel"
+                value={form.billingContact.phone}
+                maxLength={20}
+                onChange={(e) => setNested("billingContact", "phone", e.target.value)}
+                onBlur={() => touch("billingContact.phone")}
+              />
+            )}
+          </Field>
+        </fieldset>
+
+        <div className="flex flex-wrap items-center gap-4">
+          <Button type="submit" disabled={disabled || !dirty}>
+            <Save aria-hidden className="size-4" />
+            Save changes
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            {dirty ? "Unsaved changes" : `Saved (revision ${account.rev})`}
+          </span>
+        </div>
+        <div aria-live="polite" className="min-h-6">
+          {message ? (
+            <p
+              role={message.kind === "error" ? "alert" : "status"}
+              className={message.kind === "error" ? "text-danger" : "text-success"}
+            >
+              {message.text}
+            </p>
+          ) : null}
+        </div>
+      </form>
+    </>
+  );
+}

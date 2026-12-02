@@ -1,0 +1,422 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { AlertTriangle, ShoppingCart } from "lucide-react";
+import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
+import { ConfigPanel } from "@/components/q2c/config-panel";
+import { ScheduleTable, TraceTable } from "@/components/q2c/trace-table";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Field, Input, Select } from "@/components/ui/field";
+import { ApiClientError, apiFetch } from "@/lib/api/client";
+import { getProduct, localizeProduct } from "@/lib/catalog";
+import type { Sample } from "@/lib/catalog/types";
+import { formatBps, formatMoney, mulDiv } from "@/lib/money";
+import type { Order } from "@/lib/orders/types";
+import { priceLine } from "@/lib/pricing";
+import { useCurrentAccount } from "@/lib/q2c/use-account";
+import { useQtcUi } from "@/lib/q2c/store";
+import { evaluate, type Selection } from "@/lib/rules";
+
+const WaterfallChart = dynamic(
+  () => import("@/components/q2c/charts").then((m) => m.WaterfallChart),
+  {
+    ssr: false,
+    loading: () => <p className="text-sm text-muted-foreground">Loading chart…</p>,
+  },
+);
+const ScheduleChart = dynamic(
+  () => import("@/components/q2c/charts").then((m) => m.ScheduleChart),
+  {
+    ssr: false,
+    loading: () => <p className="text-sm text-muted-foreground">Loading chart…</p>,
+  },
+);
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+export function ProductView({ productId }: { productId: string }) {
+  const base = getProduct(productId);
+  const { account } = useCurrentAccount();
+  const showMargin = useQtcUi((s) => s.showMargin);
+  const setShowMargin = useQtcUi((s) => s.setShowMargin);
+
+  const [qtyText, setQtyText] = useState(String(base?.defaultQty ?? 1));
+  const [term, setTerm] = useState(base?.defaultTermMonths ?? 0);
+  const [selection, setSelection] = useState<Selection>(base?.defaultSelection ?? {});
+  const [adding, setAdding] = useState(false);
+  const [message, setMessage] = useState<{
+    kind: "ok" | "error";
+    text: string;
+    href?: string;
+  } | null>(null);
+
+  const currency = account?.currency ?? "USD";
+  const customerType = account?.customerType ?? "existing";
+  const product = useMemo(() => (base ? localizeProduct(base, currency) : null), [base, currency]);
+  const qty = Number(qtyText);
+  const qtyValid = qtyText.trim() !== "" && Number.isInteger(qty);
+
+  const evaluation = useMemo(
+    () => (product?.config ? evaluate(product.config, selection, qtyValid ? qty : 0) : null),
+    [product, selection, qty, qtyValid],
+  );
+  const result = useMemo(
+    () =>
+      product && qtyValid
+        ? priceLine(product, currency, {
+            qty,
+            termMonths: term,
+            selection,
+            customerType,
+            asOf: today(),
+          })
+        : null,
+    [product, currency, qty, qtyValid, term, selection, customerType],
+  );
+
+  if (!base || !product) {
+    return (
+      <>
+        <Breadcrumbs
+          items={[
+            { label: "Quote-to-Cash" },
+            { label: "Catalog", href: "/quote-to-cash/catalog" },
+            { label: "Not found" },
+          ]}
+        />
+        <h1 className="text-2xl font-bold">Product not found</h1>
+        <p className="mt-2">
+          <Link className="text-link underline" href="/quote-to-cash/catalog">
+            Back to the catalog
+          </Link>
+        </p>
+      </>
+    );
+  }
+
+  const annual = product.billing === "annual";
+
+  function loadSample(s: Sample) {
+    setQtyText(String(s.input.qty));
+    setTerm(s.input.termMonths);
+    setSelection(s.input.selection ?? product?.defaultSelection ?? {});
+    setMessage(null);
+  }
+
+  async function addToOrder() {
+    if (!account || !result?.ok) return;
+    setAdding(true);
+    setMessage(null);
+    try {
+      const { data: orders } = await apiFetch<{ data: Order[] }>("/api/v1/orders");
+      let order = [...orders]
+        .reverse()
+        .find((o) => o.accountId === account.id && o.status === "draft");
+      order ??= await apiFetch<Order>("/api/v1/orders", {
+        method: "POST",
+        body: { accountId: account.id },
+      });
+      const updated = await apiFetch<Order>(`/api/v1/orders/${order.id}/lines`, {
+        method: "POST",
+        body: {
+          productId: product!.id,
+          qty,
+          termMonths: annual ? term : 0,
+          selection: product!.config ? selection : undefined,
+        },
+      });
+      setMessage({
+        kind: "ok",
+        text: `Added to ${updated.number} (${updated.lines.length} line${updated.lines.length === 1 ? "" : "s"}).`,
+        href: `/quote-to-cash/orders/${updated.id}`,
+      });
+    } catch (e) {
+      const text =
+        e instanceof ApiClientError && e.status === 429
+          ? "Too many requests. Please wait a moment."
+          : e instanceof Error
+            ? e.message
+            : "Could not add to order";
+      setMessage({ kind: "error", text });
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  const ok = result?.ok ? result : null;
+  const errors = result && !result.ok ? result.errors : [];
+  const unitNet = ok && ok.qty > 0 ? mulDiv(ok.netTotalMinor, 1, ok.qty) : 0;
+
+  return (
+    <>
+      <Breadcrumbs
+        items={[
+          { label: "Quote-to-Cash" },
+          { label: "Catalog", href: "/quote-to-cash/catalog" },
+          { label: product.name },
+        ]}
+      />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">{product.name}</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{product.description}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Badge>{product.category}</Badge>
+            <Badge>SKU {product.sku}</Badge>
+            <Badge>{currency}</Badge>
+          </div>
+        </div>
+      </div>
+
+      {product.samples?.length ? (
+        <section aria-labelledby="samples-h" className="mt-6">
+          <h2 id="samples-h" className="text-sm font-semibold">
+            Try a sample scenario
+          </h2>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {product.samples.map((s) => (
+              <li key={s.id}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => loadSample(s)}
+                  title={s.description}
+                >
+                  {s.label}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <section aria-labelledby="config-h" className="grid content-start gap-6">
+          <h2 id="config-h" className="text-lg font-semibold">
+            Configure
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              id="qty"
+              label={`Quantity (${product.unit}s)`}
+              hint={`${product.minQty} to ${product.maxQty}`}
+            >
+              {(p) => (
+                <Input
+                  {...p}
+                  type="number"
+                  inputMode="numeric"
+                  min={product.minQty}
+                  max={product.maxQty}
+                  step={1}
+                  value={qtyText}
+                  onChange={(e) => setQtyText(e.target.value)}
+                />
+              )}
+            </Field>
+            {annual ? (
+              <Field
+                id="term"
+                label="Term"
+                hint={product.termOptions?.length === 1 ? "Fixed for this product" : undefined}
+              >
+                {(p) => (
+                  <Select
+                    {...p}
+                    value={term}
+                    onChange={(e) => setTerm(Number(e.target.value))}
+                    disabled={product.termOptions?.length === 1}
+                  >
+                    {(product.termOptions ?? [12, 24, 36]).map((m) => (
+                      <option key={m} value={m}>
+                        {m} months
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            ) : null}
+          </div>
+
+          {product.config && evaluation ? (
+            <ConfigPanel
+              model={product.config}
+              selection={selection}
+              evaluation={evaluation}
+              currency={currency}
+              unit={product.unit}
+              annual={annual}
+              onChange={(attr, value) => {
+                setSelection((s) => ({ ...s, [attr]: value }));
+                setMessage(null);
+              }}
+            />
+          ) : null}
+
+          {!account ? (
+            <p className="text-sm text-muted-foreground">
+              Prices are in USD for a generic customer.{" "}
+              <Link href="/quote-to-cash/account" className="text-link underline">
+                Open the Account page
+              </Link>{" "}
+              to price in an account&apos;s currency and add lines to an order.
+            </p>
+          ) : null}
+        </section>
+
+        <aside aria-labelledby="price-h" className="lg:sticky lg:top-4 lg:self-start">
+          <div className="rounded-xl border border-border bg-card p-5">
+            <h2 id="price-h" className="text-lg font-semibold">
+              Price
+            </h2>
+            <div aria-live="polite" className="mt-3">
+              {ok ? (
+                <dl className="grid gap-2 text-sm">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">List</dt>
+                    <dd className="tabular-nums">{formatMoney(ok.grossListMinor, currency)}</dd>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <dt className="font-semibold">Net total</dt>
+                    <dd className="text-2xl font-bold tabular-nums" data-testid="net-total">
+                      {formatMoney(ok.netTotalMinor, currency)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">Net per {product.unit}</dt>
+                    <dd className="tabular-nums">{formatMoney(unitNet, currency)}</dd>
+                  </div>
+                  {ok.rebateMinor > 0 ? (
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Effective net after rebate</dt>
+                      <dd className="tabular-nums" data-testid="effective-net">
+                        {formatMoney(ok.effectiveNetTotalMinor, currency)}
+                      </dd>
+                    </div>
+                  ) : null}
+                  {showMargin ? (
+                    <>
+                      <div className="flex justify-between gap-3 border-t border-border pt-2">
+                        <dt className="text-muted-foreground">Cost</dt>
+                        <dd className="tabular-nums">{formatMoney(ok.costTotalMinor, currency)}</dd>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-muted-foreground">Margin</dt>
+                        <dd className="tabular-nums" data-testid="margin">
+                          {formatBps(ok.marginBps)}
+                          {ok.rebateMinor > 0
+                            ? ` (${formatBps(ok.effectiveMarginBps)} after rebate)`
+                            : ""}
+                        </dd>
+                      </div>
+                    </>
+                  ) : null}
+                </dl>
+              ) : (
+                <div role="status" className="text-sm">
+                  <p className="font-medium">
+                    {qtyValid ? "This configuration is not valid yet:" : "Enter a quantity."}
+                  </p>
+                  <ul className="mt-1 list-disc pl-5 text-muted-foreground">
+                    {errors.map((e) => (
+                      <li key={e}>{e}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {ok?.warnings.map((w) => (
+                <p key={w} className="mt-3 flex items-start gap-2 text-sm text-warning">
+                  <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
+                  {w}
+                </p>
+              ))}
+            </div>
+
+            <label className="mt-4 flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-[var(--primary)]"
+                checked={showMargin}
+                onChange={(e) => setShowMargin(e.target.checked)}
+              />
+              <span>
+                Show cost and margin
+                <span className="block text-xs text-muted-foreground">
+                  Simulates role-based visibility.
+                </span>
+              </span>
+            </label>
+
+            <Button
+              className="mt-4 w-full"
+              onClick={addToOrder}
+              disabled={!ok || !account || adding}
+            >
+              <ShoppingCart aria-hidden className="size-4" />
+              {adding ? "Adding…" : "Add to order"}
+            </Button>
+            {!account ? (
+              <p className="mt-2 text-xs text-muted-foreground">
+                An account is needed to add lines to an order.
+              </p>
+            ) : null}
+            <div aria-live="polite" className="mt-3 min-h-5 text-sm">
+              {message ? (
+                <p
+                  role={message.kind === "error" ? "alert" : "status"}
+                  className={message.kind === "error" ? "text-danger" : "text-success"}
+                >
+                  {message.text}{" "}
+                  {message.href ? (
+                    <Link href={message.href} className="text-link underline">
+                      View order
+                    </Link>
+                  ) : null}
+                </p>
+              ) : null}
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      {ok ? (
+        <div className="mt-10 grid gap-10">
+          <section aria-labelledby="wf-h">
+            <h2 id="wf-h" className="mb-3 text-lg font-semibold">
+              Price waterfall
+            </h2>
+            <WaterfallChart steps={ok.steps} currency={currency} />
+          </section>
+
+          <section aria-labelledby="trace-h">
+            <h2 id="trace-h" className="mb-3 text-lg font-semibold">
+              Price trace
+            </h2>
+            <TraceTable steps={ok.steps} currency={currency} showMargin={showMargin} />
+          </section>
+
+          {ok.schedule.length ? (
+            <section aria-labelledby="sched-h" className="grid gap-4">
+              <h2 id="sched-h" className="text-lg font-semibold">
+                {product.ramp ? "Ramp schedule" : "Renewal schedule"}
+              </h2>
+              <ScheduleChart schedule={ok.schedule} currency={currency} />
+              <ScheduleTable
+                schedule={ok.schedule}
+                currency={currency}
+                caption={
+                  product.ramp
+                    ? "Quantity ramps by contract year"
+                    : `Uplift of ${(product.uplift?.annualBps ?? 0) / 100}% per renewal, capped at ${(product.uplift?.capBps ?? 0) / 100}% over year 1`
+                }
+              />
+            </section>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+}

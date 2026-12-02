@@ -1,0 +1,226 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Trash2 } from "lucide-react";
+import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
+import { orderTotal } from "@/components/q2c/orders-view";
+import { ScheduleTable, TraceTable } from "@/components/q2c/trace-table";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import type { Account } from "@/lib/accounts/schema";
+import { apiFetch } from "@/lib/api/client";
+import { formatBps, formatMoney } from "@/lib/money";
+import type { Order } from "@/lib/orders/types";
+import { useQtcUi } from "@/lib/q2c/store";
+
+export function OrderDetail({ orderId }: { orderId: string }) {
+  const [order, setOrder] = useState<Order | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const showMargin = useQtcUi((s) => s.showMargin);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const o = await apiFetch<Order>(`/api/v1/orders/${orderId}`);
+        const a = await apiFetch<Account>(`/api/v1/accounts/${o.accountId}`);
+        if (cancelled) return;
+        setOrder(o);
+        setAccount(a);
+        setError(null);
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load order");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [orderId]);
+
+  async function removeLine(lineId: string) {
+    try {
+      setOrder(
+        await apiFetch<Order>(`/api/v1/orders/${orderId}/lines/${lineId}`, { method: "DELETE" }),
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not remove line");
+    }
+  }
+
+  if (error && !order) {
+    return (
+      <>
+        <Breadcrumbs
+          items={[
+            { label: "Quote-to-Cash" },
+            { label: "Orders", href: "/quote-to-cash/orders" },
+            { label: "Not found" },
+          ]}
+        />
+        <p role="alert" className="text-danger">
+          {error}
+        </p>
+      </>
+    );
+  }
+  if (!order)
+    return (
+      <p role="status" className="text-muted-foreground">
+        Loading order…
+      </p>
+    );
+
+  const total = orderTotal(order);
+  const rebate = order.lines.reduce((a, l) => a + l.pricing.rebateMinor, 0);
+  const cost = order.lines.reduce((a, l) => a + l.pricing.costTotalMinor, 0);
+
+  return (
+    <>
+      <Breadcrumbs
+        items={[
+          { label: "Quote-to-Cash" },
+          { label: "Orders", href: "/quote-to-cash/orders" },
+          { label: order.number },
+        ]}
+      />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">{order.number}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            <Badge className="mr-2 capitalize">{order.status}</Badge>
+            {account ? (
+              <>
+                for{" "}
+                <Link href="/quote-to-cash/account" className="text-link underline">
+                  {account.name}
+                </Link>{" "}
+                · {order.currency}
+              </>
+            ) : null}
+          </p>
+        </div>
+        <Link href="/quote-to-cash/catalog" className="text-link underline">
+          Add products
+        </Link>
+      </div>
+      {error ? (
+        <p role="alert" className="mt-3 text-danger">
+          {error}
+        </p>
+      ) : null}
+
+      <section aria-labelledby="lines-h" className="mt-6">
+        <h2 id="lines-h" className="mb-3 text-lg font-semibold">
+          Lines
+        </h2>
+        {order.lines.length === 0 ? (
+          <p className="text-muted-foreground">
+            No lines yet. Pick a product in the catalog and choose &ldquo;Add to order&rdquo;.
+          </p>
+        ) : (
+          <ul className="grid gap-4">
+            {order.lines.map((l) => (
+              <li key={l.id} className="rounded-xl border border-border bg-card p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="font-semibold">
+                      <Link
+                        href={`/quote-to-cash/catalog/${l.productId}`}
+                        className="underline-offset-4 hover:underline"
+                      >
+                        {l.productName}
+                      </Link>
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                      {l.qty} × {l.termMonths ? `${l.termMonths} months` : "one-time"}
+                      {l.selection
+                        ? ` · ${Object.entries(l.selection)
+                            .filter(([, v]) => v.length)
+                            .map(([k, v]) => `${k}: ${v.join("+")}`)
+                            .join(", ")}`
+                        : ""}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-lg font-bold tabular-nums">
+                      {formatMoney(l.pricing.netTotalMinor, order.currency)}
+                    </p>
+                    {l.pricing.rebateMinor > 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        Effective after rebate{" "}
+                        {formatMoney(l.pricing.effectiveNetTotalMinor, order.currency)}
+                      </p>
+                    ) : null}
+                    {showMargin ? (
+                      <p className="text-xs text-muted-foreground">
+                        Margin {formatBps(l.pricing.marginBps)}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+                <details className="mt-3">
+                  <summary className="cursor-pointer text-sm text-link underline">
+                    Price trace
+                  </summary>
+                  <div className="mt-3 grid gap-4">
+                    <TraceTable
+                      steps={l.pricing.steps}
+                      currency={order.currency}
+                      showMargin={showMargin}
+                    />
+                    {l.pricing.schedule.length ? (
+                      <ScheduleTable
+                        schedule={l.pricing.schedule}
+                        currency={order.currency}
+                        caption="Schedule by contract year"
+                      />
+                    ) : null}
+                  </div>
+                </details>
+                <div className="mt-3">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => removeLine(l.id)}
+                    aria-label={`Remove ${l.productName}`}
+                  >
+                    <Trash2 aria-hidden className="size-4" /> Remove
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="totals-h" className="mt-8 max-w-sm">
+        <h2 id="totals-h" className="mb-2 text-lg font-semibold">
+          Totals
+        </h2>
+        <dl className="grid gap-1.5 text-sm">
+          <div className="flex justify-between">
+            <dt>Net total</dt>
+            <dd className="font-semibold tabular-nums">{formatMoney(total, order.currency)}</dd>
+          </div>
+          {rebate > 0 ? (
+            <div className="flex justify-between">
+              <dt>Effective after rebates</dt>
+              <dd className="tabular-nums">{formatMoney(total - rebate, order.currency)}</dd>
+            </div>
+          ) : null}
+          {showMargin ? (
+            <div className="flex justify-between">
+              <dt>Cost</dt>
+              <dd className="tabular-nums">{formatMoney(cost, order.currency)}</dd>
+            </div>
+          ) : null}
+        </dl>
+        <p className="mt-4 text-xs text-muted-foreground">
+          Contract generation, redlines and signing arrive in the next milestones.
+        </p>
+      </section>
+    </>
+  );
+}

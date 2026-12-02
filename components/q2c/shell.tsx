@@ -1,0 +1,115 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import {
+  Boxes,
+  FileSignature,
+  Home,
+  ListOrdered,
+  PackageCheck,
+  RotateCcw,
+  UserRound,
+  Wrench,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { apiFetch } from "@/lib/api/client";
+import { cn } from "@/lib/utils";
+
+const NAV = [
+  { href: "/quote-to-cash/account", label: "Account", icon: UserRound, ready: true },
+  { href: "/quote-to-cash/catalog", label: "Catalog", icon: Boxes, ready: true },
+  { href: "/quote-to-cash/orders", label: "Orders", icon: ListOrdered, ready: true },
+  { href: "/quote-to-cash/contracts", label: "Contracts", icon: FileSignature, ready: false },
+  { href: "/quote-to-cash/assets", label: "Assets", icon: PackageCheck, ready: false },
+  { href: "/quote-to-cash/amendments", label: "Amendments", icon: Wrench, ready: false },
+] as const;
+
+export function QtcShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
+
+  async function reset() {
+    if (
+      !window.confirm("Reset the demo? This deletes all records in your session and starts fresh.")
+    )
+      return;
+    setResetting(true);
+    setResetError(null);
+    try {
+      await apiFetch("/api/v1/session/reset", { method: "POST" });
+      // Full reload so every client-side cache and component state starts fresh.
+      if (pathname === "/quote-to-cash/account") window.location.reload();
+      else router.push("/quote-to-cash/account");
+    } catch (e) {
+      setResetError(e instanceof Error ? e.message : "Reset failed");
+      setResetting(false);
+    }
+  }
+
+  return (
+    <div className="flex min-h-[calc(100vh-4rem)] flex-1 flex-col md:flex-row">
+      <aside className="border-b border-border md:w-56 md:shrink-0 md:border-b-0 md:border-r">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 md:block">
+          <Link href="/" className="flex items-center gap-2 text-sm font-semibold">
+            <Home aria-hidden className="size-4" />
+            All sample apps
+          </Link>
+        </div>
+        <nav aria-label="Quote-to-Cash" className="px-2 pb-3 md:pb-6">
+          <ul className="flex gap-1 overflow-x-auto md:flex-col">
+            {NAV.map((item) => {
+              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const Icon = item.icon;
+              const cls = cn(
+                "flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm",
+                active ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                !item.ready && "text-muted-foreground",
+              );
+              return (
+                <li key={item.href}>
+                  {item.ready ? (
+                    <Link
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      className={cls}
+                    >
+                      <Icon aria-hidden className="size-4" />
+                      {item.label}
+                    </Link>
+                  ) : (
+                    <span aria-disabled="true" className={cn(cls, "cursor-not-allowed")}>
+                      <Icon aria-hidden className="size-4" />
+                      {item.label}
+                      <Badge className="ml-auto">Soon</Badge>
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex flex-wrap items-center justify-end gap-3 border-b border-border px-6 py-2">
+          {resetError ? (
+            <p role="alert" className="text-sm text-danger">
+              {resetError}
+            </p>
+          ) : null}
+          <Button variant="outline" size="sm" onClick={reset} disabled={resetting}>
+            <RotateCcw aria-hidden className="size-4" />
+            Reset demo
+          </Button>
+        </div>
+        <main id="main" className="min-w-0 flex-1 px-6 py-6">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
