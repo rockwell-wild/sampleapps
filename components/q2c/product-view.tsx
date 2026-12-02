@@ -3,13 +3,13 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { AlertTriangle, ShoppingCart } from "lucide-react";
+import { AlertTriangle, ArrowRight, ShoppingCart } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { ConfigPanel } from "@/components/q2c/config-panel";
 import { DeskViewer } from "@/components/q2c/desk/desk-viewer";
 import { ScheduleTable, TraceTable } from "@/components/q2c/trace-table";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
 import { getProduct, localizeProduct } from "@/lib/catalog";
@@ -367,18 +367,36 @@ export function ProductView({ productId }: { productId: string }) {
               </p>
             ) : null}
             <div aria-live="polite" className="mt-3 min-h-5 text-sm">
-              {message ? (
+              {message && !message.href ? (
                 <p
                   role={message.kind === "error" ? "alert" : "status"}
                   className={message.kind === "error" ? "text-danger" : "text-success"}
                 >
-                  {message.text}{" "}
-                  {message.href ? (
-                    <Link href={message.href} className="text-link underline">
-                      View order
-                    </Link>
-                  ) : null}
+                  {message.text}
                 </p>
+              ) : null}
+              {message?.href ? (
+                <div
+                  role="status"
+                  data-testid="added-banner"
+                  className="rounded-lg border border-border bg-muted p-4"
+                >
+                  <p className="font-semibold text-success">{message.text}</p>
+                  <p className="mt-1 text-muted-foreground">
+                    Next, review the order, then generate the contract.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Link href={message.href} className={buttonVariants({ size: "lg" })}>
+                      Go to order <ArrowRight aria-hidden className="size-4" />
+                    </Link>
+                    <Link
+                      href="/quote-to-cash/catalog"
+                      className={buttonVariants({ variant: "outline", size: "lg" })}
+                    >
+                      Keep browsing
+                    </Link>
+                  </div>
+                </div>
               ) : null}
             </div>
           </div>

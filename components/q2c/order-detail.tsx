@@ -246,6 +246,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
           ) : null}
         </dl>
         <Button
+          size="lg"
           className="mt-4 w-full"
           onClick={generateContract}
           disabled={generating || order.lines.length === 0}

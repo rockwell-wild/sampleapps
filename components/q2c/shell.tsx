@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/api/client";
 import { ApiPanel, usePanelInsets } from "@/components/q2c/api-panel/api-panel";
+import { JourneyBar } from "@/components/q2c/journey-bar";
 import { AboutDrawer } from "@/components/about/about-drawer";
 import { ChatDrawer, ChatToggle } from "@/components/q2c/chat/chat-drawer";
 import { cn } from "@/lib/utils";
@@ -112,6 +113,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
             Reset demo
           </Button>
         </div>
+        <JourneyBar />
         <main id="main" className="min-w-0 flex-1 px-6 py-6">
           {children}
         </main>
