@@ -32,7 +32,9 @@ const para = (page: Page, text: string) =>
   page.locator(".ProseMirror p", { hasText: text }).first();
 
 async function selectFirstWord(page: Page, paragraphText: string) {
-  await para(page, paragraphText).click();
+  // Click inside the first line (a plain click lands mid-paragraph, and Home then goes to the start of a
+  // wrapped line, which differs between machines and fonts).
+  await para(page, paragraphText).click({ position: { x: 4, y: 6 } });
   await page.keyboard.press("Home");
   await page.keyboard.press("Shift+Control+ArrowRight");
 }
