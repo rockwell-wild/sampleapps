@@ -31,6 +31,7 @@ interface FamilyState {
   select: (id: string | null) => void;
   setMode: (m: ViewMode) => void;
   toggleCollapsed: (id: string) => void;
+  setCollapsed: (ids: string[]) => void;
   loadSample: () => void;
   startEmpty: () => void;
   clearEverything: () => Promise<void>;
@@ -132,6 +133,8 @@ export const useFamily = create<FamilyState>((set, get) => ({
         ? s.collapsed.filter((x) => x !== id)
         : [...s.collapsed, id],
     })),
+
+  setCollapsed: (collapsed) => set({ collapsed }),
 
   loadSample: () => get().replaceTree(sampleTree(), SAMPLE_FOCUS_ID),
   startEmpty: () => get().replaceTree(emptyTree(), null),

@@ -189,6 +189,91 @@ test.describe("Family Tree Builder", () => {
     expect(await peopleShown(page)).toBe(desc);
   });
 
+  test("expand all, collapse all and generation stepper change how much of the tree shows", async ({
+    page,
+  }) => {
+    await open(page);
+    await page.getByRole("button", { name: "Descendants", exact: true }).click();
+    await page.getByRole("combobox", { name: "Search the tree" }).fill("Hollis");
+    await page.getByRole("option", { name: "Hollis Quillfeather" }).click();
+    const all = await peopleShown(page);
+    expect(all).toBeGreaterThan(2);
+    const controls = page.getByTestId("branch-controls");
+    await controls.getByRole("button", { name: "Collapse all" }).click();
+    await expect.poll(() => peopleShown(page)).toBeLessThanOrEqual(2); // the person and their partner
+    await controls.getByRole("button", { name: "Expand all" }).click();
+    await expect.poll(() => peopleShown(page)).toBe(all);
+    await expect(page.getByTestId("generation-count")).toContainText("below");
+    await controls.getByRole("button", { name: "Show one generation fewer" }).click();
+    await expect.poll(() => peopleShown(page)).toBeLessThan(all);
+    await controls.getByRole("button", { name: "Show one generation more" }).click();
+    await expect.poll(() => peopleShown(page)).toBe(all);
+    await expect(controls.getByRole("button", { name: "Show one generation more" })).toBeDisabled();
+  });
+
+  test("timeline: life spans and events, selecting centers the tree, filters work, axe passes", async ({
+    page,
+  }) => {
+    await open(page);
+    await page.getByRole("button", { name: "Timeline" }).click();
+    const tl = page.getByTestId("timeline");
+    await expect(tl.getByTestId("timeline-chart")).toBeVisible();
+    const bars = tl.locator("[data-person]");
+    expect(await bars.count()).toBeGreaterThan(3);
+    await bars.nth(2).focus();
+    await page.keyboard.press("Enter");
+    await expect(summary(page)).toContainText("Centered on");
+    await tl
+      .getByRole("button", { name: /^\d{4}\s*Born:/ })
+      .first()
+      .click();
+    // narrowing to the direct line shows fewer people
+    const before = await bars.count();
+    await tl.getByLabel("Who").selectOption("line");
+    expect(await bars.count()).toBeLessThanOrEqual(before);
+    await tl.getByLabel("Births").uncheck();
+    await tl.getByLabel("Deaths").uncheck();
+    await expect(tl.getByTestId("timeline-events").getByText(/Born:/)).toHaveCount(0);
+    await tl.getByLabel("Who").selectOption("all");
+    await tl.getByLabel("Births").check();
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      const r = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+        .analyze();
+      expect(
+        r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`),
+      ).toEqual([]);
+    }
+  });
+
+  test("relationship builder previews, links two existing people, and refuses a loop", async ({
+    page,
+  }) => {
+    await open(page);
+    await page.getByRole("tab", { name: "Builder" }).click();
+    const opt = (name: string) =>
+      page.locator(`select >> option:has-text("${name}")`).first().getAttribute("value");
+    const preview = page.getByTestId("builder-preview");
+    await page.getByLabel("Person A").selectOption((await opt("Edric Quillfeather"))!);
+    await page.getByLabel("is the").selectOption("parent");
+    await page.getByLabel("of Person B").selectOption((await opt("Hollis Quillfeather"))!);
+    await expect(preview).toContainText(
+      "Edric Quillfeather will be recorded as the father of Hollis Quillfeather",
+    );
+    await expect(preview).toContainText("loop");
+    await expect(page.getByRole("button", { name: "Add relationship" })).toBeDisabled();
+
+    await page.getByLabel("Person A").selectOption((await opt("Nell Larkspur"))!);
+    await page.getByLabel("is the").selectOption("partner");
+    await page.getByLabel("of Person B").selectOption((await opt("Maris Aldervane"))!);
+    await expect(preview).not.toContainText("loop");
+    await page.getByRole("button", { name: "Add relationship" }).click();
+    await expect(preview).toContainText("is now recorded");
+    const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(r.violations.map((v) => v.id)).toEqual([]);
+  });
+
   test("keyboard: tab into the tree, arrows move between people, Enter opens details", async ({
     page,
   }) => {
