@@ -2,14 +2,21 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { UserPlus } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, History, Minus, Plus, UserPlus } from "lucide-react";
 import { AboutDrawer } from "@/components/about/about-drawer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataMenu } from "@/components/family/data-menu";
 import { PersonPanel } from "@/components/family/person-panel";
 import { PrivacyBanner } from "@/components/family/privacy-banner";
-import { ChecksPanel, PeopleList, RelationshipFinder } from "@/components/family/side-panels";
+import {
+  ChecksPanel,
+  PeopleList,
+  RelationshipBuilder,
+  RelationshipFinder,
+} from "@/components/family/side-panels";
+import { TimelineView } from "@/components/family/timeline-view";
+import { collapseAllIds, collapseBeyond, generationsBelow } from "@/lib/family/expand";
 import { TreeCanvas } from "@/components/family/tree-canvas";
 import { buildGraph } from "@/lib/family/graph";
 import { EMPTY_LAYOUT, layoutTree, type ViewMode } from "@/lib/family/layout";
@@ -33,7 +40,7 @@ const MODES: Array<{ id: ViewMode; label: string; hint: string }> = [
   },
 ];
 
-type Tab = "person" | "people" | "relationship" | "checks";
+type Tab = "person" | "people" | "relationship" | "builder" | "checks";
 
 export function FamilyApp() {
   const status = useFamily((s) => s.status);
@@ -44,6 +51,7 @@ export function FamilyApp() {
   const collapsed = useFamily((s) => s.collapsed);
   const notice = useFamily((s) => s.notice);
   const [tab, setTab] = useState<Tab>("person");
+  const [showTimeline, setShowTimeline] = useState(false);
   const [printSvg, setPrintSvg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -135,6 +143,16 @@ export function FamilyApp() {
                 </button>
               ))}
             </div>
+            <BranchControls graph={graph} focusId={focusId} disabled={mode === "ancestors"} />
+            <Button
+              type="button"
+              variant="outline"
+              aria-expanded={showTimeline}
+              aria-controls="timeline-region"
+              onClick={() => setShowTimeline((v) => !v)}
+            >
+              <History className="size-4" aria-hidden="true" /> Timeline
+            </Button>
             <SearchBox />
           </div>
           <DataMenu onPrint={setPrintSvg} />
@@ -201,6 +219,7 @@ export function FamilyApp() {
                 { id: "person", label: "Person" },
                 { id: "people", label: "People" },
                 { id: "relationship", label: "Relationship" },
+                { id: "builder", label: "Builder" },
                 { id: "checks", label: warnings.length ? `Checks (${warnings.length})` : "Checks" },
               ]}
             />
@@ -222,10 +241,12 @@ export function FamilyApp() {
               ) : null}
               {tab === "people" ? <PeopleList /> : null}
               {tab === "relationship" ? <RelationshipFinder /> : null}
+              {tab === "builder" ? <RelationshipBuilder /> : null}
               {tab === "checks" ? <ChecksPanel /> : null}
             </div>
           </aside>
         </div>
+        <div id="timeline-region">{showTimeline ? <TimelineView /> : null}</div>
       </main>
       {/* Print-only copy of the current view: static, light themed SVG generated from escaped text. */}
       <div
@@ -234,6 +255,89 @@ export function FamilyApp() {
         dangerouslySetInnerHTML={{ __html: printSvg ?? "" }}
       />
     </>
+  );
+}
+
+/** Expand or collapse the tree: all at once, or by number of generations below the centered person. */
+function BranchControls({
+  graph,
+  focusId,
+  disabled,
+}: {
+  graph: ReturnType<typeof buildGraph>;
+  focusId: string | null;
+  disabled: boolean;
+}) {
+  const collapsed = useFamily((s) => s.collapsed);
+  const max = focusId ? generationsBelow(graph, focusId) : 0;
+  // Generations currently shown below the centered person, derived from what is collapsed.
+  const shown = (() => {
+    if (!focusId || !collapsed.length) return max;
+    for (let n = 0; n <= max; n++) {
+      const want = new Set(collapseBeyond(graph, focusId, n));
+      if (want.size === collapsed.length && collapsed.every((c) => want.has(c))) return n;
+    }
+    return null;
+  })();
+  const set = (n: number) => {
+    if (!focusId) return;
+    const clamped = Math.max(0, Math.min(max, n));
+    useFamily
+      .getState()
+      .setCollapsed(clamped >= max ? [] : collapseBeyond(graph, focusId, clamped));
+  };
+  const off = disabled || !focusId || max === 0;
+  return (
+    <div
+      role="group"
+      aria-label="Expand and collapse branches"
+      className="flex flex-wrap items-center gap-2"
+      data-testid="branch-controls"
+    >
+      <Button
+        type="button"
+        variant="outline"
+        disabled={off}
+        onClick={() => useFamily.getState().setCollapsed([])}
+      >
+        <ChevronsUpDown className="size-4" aria-hidden="true" /> Expand all
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={off}
+        onClick={() => useFamily.getState().setCollapsed(collapseAllIds(graph))}
+      >
+        <ChevronsDownUp className="size-4" aria-hidden="true" /> Collapse all
+      </Button>
+      <div className="flex items-center gap-1 rounded-md border border-border px-1">
+        <button
+          type="button"
+          aria-label="Show one generation fewer"
+          disabled={off || shown === 0}
+          onClick={() => set((shown ?? max) - 1)}
+          className="grid size-8 place-items-center rounded hover:bg-muted disabled:opacity-40"
+        >
+          <Minus className="size-4" aria-hidden="true" />
+        </button>
+        <span
+          className="min-w-28 text-center text-sm"
+          data-testid="generation-count"
+          aria-live="polite"
+        >
+          {off ? "Generations" : shown === null ? "Custom" : `${shown} of ${max} below`}
+        </span>
+        <button
+          type="button"
+          aria-label="Show one generation more"
+          disabled={off || shown === max}
+          onClick={() => set((shown ?? 0) + 1)}
+          className="grid size-8 place-items-center rounded hover:bg-muted disabled:opacity-40"
+        >
+          <Plus className="size-4" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
   );
 }
 

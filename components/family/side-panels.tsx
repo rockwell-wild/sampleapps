@@ -4,10 +4,18 @@ import { useId, useMemo, useState } from "react";
 import { Field, Input, Select } from "@/components/ui/field";
 import { lifespan } from "@/lib/family/dates";
 import { buildGraph } from "@/lib/family/graph";
+import { applyRelation, previewRelation, type BuilderRelation } from "@/lib/family/builder";
 import { findRelationship } from "@/lib/family/relationship";
 import { searchPeople } from "@/lib/family/search";
 import { useFamily } from "@/lib/family/store";
-import { displayName } from "@/lib/family/types";
+import {
+  PARTNER_KINDS,
+  PEDIGREES,
+  displayName,
+  type PartnerKind,
+  type Pedigree,
+} from "@/lib/family/types";
+import { Button } from "@/components/ui/button";
 import { validateTree } from "@/lib/family/validate";
 
 export function PeopleList() {
@@ -156,6 +164,168 @@ export function ChecksPanel() {
           No problems found.
         </p>
       )}
+    </div>
+  );
+}
+
+const RELATIONS: Array<{ id: BuilderRelation; label: string }> = [
+  { id: "parent", label: "parent" },
+  { id: "child", label: "child" },
+  { id: "partner", label: "partner" },
+  { id: "sibling", label: "sibling" },
+];
+
+/** Connect two people who are already in the tree, with a plain-language preview before anything changes. */
+export function RelationshipBuilder() {
+  const uid = useId();
+  const tree = useFamily((s) => s.tree);
+  const apply = useFamily((s) => s.apply);
+  const selectedId = useFamily((s) => s.selectedId);
+  const focusId = useFamily((s) => s.focusId);
+  const people = useMemo(
+    () => Object.values(tree.people).sort((a, b) => displayName(a).localeCompare(displayName(b))),
+    [tree.people],
+  );
+  const [a, setA] = useState("");
+  const [b, setB] = useState("");
+  const [relation, setRelation] = useState<BuilderRelation>("parent");
+  const [pedigree, setPedigree] = useState<Pedigree>("birth");
+  const [partnerKind, setPartnerKind] = useState<PartnerKind>("married");
+  const [done, setDone] = useState<string | null>(null);
+  const aId = a && tree.people[a] ? a : (selectedId ?? focusId ?? "");
+  const bId = b && tree.people[b] ? b : "";
+  const input = { a: aId, b: bId, relation, pedigree, partnerKind };
+  const preview = aId && bId ? previewRelation(tree, input) : null;
+  const opts = (
+    <>
+      <option value="">Choose a person</option>
+      {people.map((p) => (
+        <option key={p.id} value={p.id}>
+          {displayName(p)} {lifespan(p.birth, p.death) ? `(${lifespan(p.birth, p.death)})` : ""}
+        </option>
+      ))}
+    </>
+  );
+  const showPedigree = relation === "parent" || relation === "child";
+  return (
+    <div className="flex flex-col gap-4" data-testid="relationship-builder">
+      <p className="text-sm text-muted-foreground">
+        Link two people who are already in the tree. Read it as a sentence: &quot;A is the parent of
+        B&quot;. Use &quot;Add a relative&quot; on a person to create someone new.
+      </p>
+      <Field id={`${uid}-a`} label="Person A">
+        {(f) => (
+          <Select
+            {...f}
+            value={aId}
+            onChange={(e) => {
+              setA(e.target.value);
+              setDone(null);
+            }}
+          >
+            {opts}
+          </Select>
+        )}
+      </Field>
+      <Field id={`${uid}-rel`} label="is the">
+        {(f) => (
+          <Select
+            {...f}
+            value={relation}
+            onChange={(e) => {
+              setRelation(e.target.value as BuilderRelation);
+              setDone(null);
+            }}
+          >
+            {RELATIONS.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.label}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      <Field id={`${uid}-b`} label="of Person B">
+        {(f) => (
+          <Select
+            {...f}
+            value={bId}
+            onChange={(e) => {
+              setB(e.target.value);
+              setDone(null);
+            }}
+          >
+            {opts}
+          </Select>
+        )}
+      </Field>
+      {showPedigree ? (
+        <Field id={`${uid}-ped`} label="Kind of parent-child link">
+          {(f) => (
+            <Select
+              {...f}
+              value={pedigree}
+              onChange={(e) => setPedigree(e.target.value as Pedigree)}
+            >
+              {PEDIGREES.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      ) : null}
+      {relation === "partner" ? (
+        <Field id={`${uid}-pk`} label="Kind of partnership">
+          {(f) => (
+            <Select
+              {...f}
+              value={partnerKind}
+              onChange={(e) => setPartnerKind(e.target.value as PartnerKind)}
+            >
+              {PARTNER_KINDS.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      ) : null}
+      <div
+        role="status"
+        aria-live="polite"
+        data-testid="builder-preview"
+        className="min-h-12 rounded-md border border-border bg-muted p-3 text-sm"
+      >
+        {done ? (
+          done
+        ) : preview ? (
+          <>
+            <p>{preview.sentence}</p>
+            {preview.problem ? (
+              <p className="mt-1 text-[var(--danger)]">{preview.problem}</p>
+            ) : null}
+          </>
+        ) : (
+          "Choose both people to preview the link."
+        )}
+      </div>
+      <div>
+        <Button
+          type="button"
+          disabled={!preview || Boolean(preview.problem)}
+          onClick={() => {
+            if (apply((t) => applyRelation(t, input)))
+              setDone(
+                `Done. ${preview!.sentence.replace("will be recorded", "is now recorded")} You can undo it.`,
+              );
+          }}
+        >
+          Add relationship
+        </Button>
+      </div>
     </div>
   );
 }
