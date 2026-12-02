@@ -1,0 +1,74 @@
+import type { ChangeMetaMap } from "@/lib/editor/changes";
+import type { PMJson } from "@/lib/editor/schema";
+
+export type ContractStatus = "draft" | "in_review" | "approved" | "signed" | "active";
+
+export interface Reply {
+  id: string;
+  author: string;
+  authorKind: "user" | "assistant";
+  createdAt: string;
+  body: string;
+}
+
+/** A comment thread anchored to a text range by a `comment` mark with the same id. */
+export interface CommentThread {
+  id: string;
+  author: string;
+  authorKind: "user" | "assistant";
+  createdAt: string;
+  body: string;
+  resolved: boolean;
+  replies: Reply[];
+}
+
+export interface VersionMeta {
+  n: number;
+  createdAt: string;
+  author: string;
+  note: string;
+  pendingChanges: number;
+  comments: number;
+}
+
+export interface StatusEvent {
+  at: string;
+  from: ContractStatus | null;
+  to: ContractStatus;
+  by: string;
+}
+
+export interface Contract {
+  id: string;
+  number: string;
+  orderId: string;
+  accountId: string;
+  kind: "master";
+  status: ContractStatus;
+  /** Working document, including pending tracked changes and comment marks. */
+  doc: PMJson;
+  /** Who made each pending tracked change, and when. */
+  changeMeta: ChangeMetaMap;
+  comments: Record<string, CommentThread>;
+  /** Reply threads on tracked changes, keyed by change id. */
+  threads: Record<string, Reply[]>;
+  /** Current version number. Snapshots live in separate records. */
+  version: number;
+  versions: VersionMeta[];
+  history: StatusEvent[];
+  rev: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Immutable snapshot of the document at a version. Stored as its own record (size control). */
+export interface ContractVersion {
+  id: string; // `${contractId}_v${n}`
+  contractId: string;
+  n: number;
+  doc: PMJson;
+  createdAt: string;
+}
+
+export const MAX_VERSIONS = 20;
+export const MAX_DOC_BYTES = 256 * 1024;

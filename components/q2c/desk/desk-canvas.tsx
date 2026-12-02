@@ -41,7 +41,11 @@ function Parts({ model }: { model: DeskModel }) {
     <group>
       {model.parts.map((p) => (
         <mesh key={p.id} position={p.position as [number, number, number]} castShadow receiveShadow>
-          {p.kind === "box" ? <boxGeometry args={p.size as [number, number, number]} /> : <cylinderGeometry args={[p.size[0], p.size[0], p.size[1], 24]} />}
+          {p.kind === "box" ? (
+            <boxGeometry args={p.size as [number, number, number]} />
+          ) : (
+            <cylinderGeometry args={[p.size[0], p.size[0], p.size[1], 24]} />
+          )}
           <meshStandardMaterial color={p.color} metalness={p.metalness} roughness={p.roughness} />
         </mesh>
       ))}
@@ -60,12 +64,26 @@ export default function DeskCanvas({ model, preset }: { model: DeskModel; preset
       frameloop="demand"
       shadows
       dpr={[1, 2]}
-      camera={{ fov: 40, near: 0.1, far: 50, position: presetPosition("perspective", model.widthM) }}
+      camera={{
+        fov: 40,
+        near: 0.1,
+        far: 50,
+        position: presetPosition("perspective", model.widthM),
+      }}
       gl={{ antialias: true, powerPreference: "low-power" }}
     >
       <color attach="background" args={["#eef1f5"]} />
       <ambientLight intensity={0.9} />
-      <directionalLight position={[3, 5, 3]} intensity={1.6} castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-3} shadow-camera-right={3} shadow-camera-top={3} shadow-camera-bottom={-3} />
+      <directionalLight
+        position={[3, 5, 3]}
+        intensity={1.6}
+        castShadow
+        shadow-mapSize={[1024, 1024]}
+        shadow-camera-left={-3}
+        shadow-camera-right={3}
+        shadow-camera-top={3}
+        shadow-camera-bottom={-3}
+      />
       <directionalLight position={[-3, 2, -2]} intensity={0.5} />
       <Parts model={model} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
@@ -73,7 +91,15 @@ export default function DeskCanvas({ model, preset }: { model: DeskModel; preset
         <shadowMaterial opacity={0.22} />
       </mesh>
       <gridHelper args={[8, 16, "#aab2bd", "#d3d9e0"]} position={[0, 0.001, 0]} />
-      <OrbitControls makeDefault target={TARGET} enableDamping={false} enablePan={false} minDistance={1.4} maxDistance={7} maxPolarAngle={Math.PI / 2 - 0.02} />
+      <OrbitControls
+        makeDefault
+        target={TARGET}
+        enableDamping={false}
+        enablePan={false}
+        minDistance={1.4}
+        maxDistance={7}
+        maxPolarAngle={Math.PI / 2 - 0.02}
+      />
       <CameraRig preset={preset} widthM={model.widthM} />
     </Canvas>
   );

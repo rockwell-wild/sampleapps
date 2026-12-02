@@ -20,7 +20,10 @@ const PRESETS: { id: CameraPreset; label: string }[] = [
   { id: "top", label: "Top" },
 ];
 
-class Boundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+class Boundary extends Component<
+  { fallback: ReactNode; children: ReactNode },
+  { failed: boolean }
+> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
@@ -45,8 +48,18 @@ export function DeskViewer({ selection }: { selection: Selection }) {
   const staticView = <DeskStatic model={model} />;
 
   return (
-    <figure className="m-0" role="group" aria-label="Desk preview" data-mode={show3d ? "3d" : "static"} data-testid="desk-viewer">
-      <div className={cn("relative h-72 w-full overflow-hidden rounded-xl border border-border bg-muted sm:h-96")}>
+    <figure
+      className="m-0"
+      role="group"
+      aria-label="Desk preview"
+      data-mode={show3d ? "3d" : "static"}
+      data-testid="desk-viewer"
+    >
+      <div
+        className={cn(
+          "relative h-72 w-full overflow-hidden rounded-xl border border-border bg-muted sm:h-96",
+        )}
+      >
         {show3d ? (
           <Boundary fallback={staticView}>
             <Suspense fallback={staticView}>
@@ -67,7 +80,14 @@ export function DeskViewer({ selection }: { selection: Selection }) {
         {show3d ? (
           <div role="group" aria-label="Camera angle" className="flex flex-wrap items-center gap-2">
             {PRESETS.map((p) => (
-              <Button key={p.id} variant="outline" size="sm" aria-pressed={preset === p.id} onClick={() => setPreset(p.id)} className={cn(preset === p.id && "border-primary")}>
+              <Button
+                key={p.id}
+                variant="outline"
+                size="sm"
+                aria-pressed={preset === p.id}
+                onClick={() => setPreset(p.id)}
+                className={cn(preset === p.id && "border-primary")}
+              >
                 {p.label}
               </Button>
             ))}
@@ -81,10 +101,14 @@ export function DeskViewer({ selection }: { selection: Selection }) {
         ) : (
           <div className="flex flex-wrap items-center gap-3">
             {!webgl ? (
-              <p className="text-xs text-muted-foreground">Interactive 3D is unavailable in this browser, showing a front view.</p>
+              <p className="text-xs text-muted-foreground">
+                Interactive 3D is unavailable in this browser, showing a front view.
+              </p>
             ) : (
               <>
-                <p className="text-xs text-muted-foreground">Static view shown because you prefer reduced motion.</p>
+                <p className="text-xs text-muted-foreground">
+                  Static view shown because you prefer reduced motion.
+                </p>
                 <Button variant="outline" size="sm" onClick={() => setOptIn(true)}>
                   <Box aria-hidden className="size-4" />
                   Show interactive 3D view

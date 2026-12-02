@@ -22,7 +22,7 @@ const NAV = [
   { href: "/quote-to-cash/account", label: "Account", icon: UserRound, ready: true },
   { href: "/quote-to-cash/catalog", label: "Catalog", icon: Boxes, ready: true },
   { href: "/quote-to-cash/orders", label: "Orders", icon: ListOrdered, ready: true },
-  { href: "/quote-to-cash/contracts", label: "Contracts", icon: FileSignature, ready: false },
+  { href: "/quote-to-cash/contracts", label: "Contracts", icon: FileSignature, ready: true },
   { href: "/quote-to-cash/assets", label: "Assets", icon: PackageCheck, ready: false },
   { href: "/quote-to-cash/amendments", label: "Amendments", icon: Wrench, ready: false },
 ] as const;

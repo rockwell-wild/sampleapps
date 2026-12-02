@@ -127,3 +127,19 @@ describe("invoke (chatbot path)", () => {
     expect(bad.event.status).toBe(422);
   });
 });
+
+describe("RATE_LIMIT_MULTIPLIER (test servers only)", () => {
+  it("defaults to 1 and is clamped", async () => {
+    const { effectivePolicy } = await import("@/lib/rate-limit");
+    expect(effectivePolicy("apiIp").limit).toBe(120);
+    vi.stubEnv("RATE_LIMIT_MULTIPLIER", "100");
+    expect(effectivePolicy("apiIp").limit).toBe(12_000);
+    vi.stubEnv("RATE_LIMIT_MULTIPLIER", "999999");
+    expect(effectivePolicy("apiIp").limit).toBe(120_000);
+    vi.stubEnv("RATE_LIMIT_MULTIPLIER", "-5");
+    expect(effectivePolicy("apiIp").limit).toBe(120);
+    vi.stubEnv("RATE_LIMIT_MULTIPLIER", "nope");
+    expect(effectivePolicy("apiIp").limit).toBe(120);
+    vi.stubEnv("RATE_LIMIT_MULTIPLIER", "");
+  });
+});

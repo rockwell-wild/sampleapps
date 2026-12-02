@@ -25,6 +25,10 @@ export default defineConfig({
         url: `http://127.0.0.1:${PORT}`,
         reuseExistingServer: !process.env.CI,
         timeout: 240_000,
-        env: { ALLOW_MEMORY_STORE: "1", SESSION_SECRET: "test-secret-test-secret-test-secret-123" },
+        env: {
+          ALLOW_MEMORY_STORE: "1",
+          SESSION_SECRET: "test-secret-test-secret-test-secret-123",
+          RATE_LIMIT_MULTIPLIER: "100",
+        },
       },
 });

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dices, FilePlus2, Save } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
+import { RelatedRecords } from "@/components/q2c/related-records";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import {
@@ -430,6 +431,9 @@ export function AccountView() {
           ) : null}
         </div>
       </form>
+      <div className="mt-10 max-w-3xl">
+        <RelatedRecords type="account" id={account.id} refreshKey={account.rev} />
+      </div>
     </>
   );
 }
