@@ -3,6 +3,12 @@ import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
 import { ApiError, conflict, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
+import {
+  auditEvent,
+  contractCount,
+  createContractRecord,
+  signContract,
+} from "@/lib/contracts/service";
 import { canTransition, isEditable, nextStatuses } from "@/lib/contracts/state";
 import { generateContractDoc } from "@/lib/contracts/template";
 import {
@@ -14,7 +20,7 @@ import {
   type ContractVersion,
   type Reply,
 } from "@/lib/contracts/types";
-import { getRecord, listRecords, newId, putRecord, todayIso } from "@/lib/data/records";
+import { getRecord, listRecords, putRecord, todayIso } from "@/lib/data/records";
 import {
   changeIdGenerator,
   listChanges,
@@ -80,6 +86,7 @@ async function commit(
   patch: Partial<Contract>,
   note: string,
   author: string,
+  auditType: "version_saved" | "suggestion" | "change_resolved" = "version_saved",
 ): Promise<Contract> {
   if (c.versions.length >= MAX_VERSIONS) {
     throw new ApiError(
@@ -108,6 +115,7 @@ async function commit(
         comments: listCommentAnchors(node).length,
       },
     ],
+    audit: [...c.audit, auditEvent(auditType, `Version ${n}: ${note}`, author, t)],
     rev: c.rev + 1,
     updatedAt: t,
   };
@@ -164,46 +172,16 @@ export const createContract = defineEndpoint({
     const account = await getRecord<Account>(ctx, "account", order.accountId);
     if (!account) throw notFound("Account");
 
-    const all = await listRecords<Contract>(ctx, "contract");
-    const t = now();
-    // Normalize through the schema so stored JSON matches what the editor serializes (default attrs filled in).
-    const node = parseDoc(generateContractDoc({ account, order, effectiveDate: todayIso() }));
-    const doc = node.toJSON() as Contract["doc"];
-    const id = newId("ctr");
-    const contract: Contract = {
-      id,
-      number: `CTR-${String(all.length + 1).padStart(4, "0")}`,
+    const n = (await contractCount(ctx)) + 1;
+    const contract = await createContractRecord(ctx, {
+      kind: "master",
+      number: `CTR-${String(n).padStart(4, "0")}`,
       orderId: order.id,
       accountId: account.id,
-      kind: "master",
-      status: "draft",
-      doc,
-      changeMeta: {},
-      comments: {},
-      threads: {},
-      version: 1,
-      versions: [
-        {
-          n: 1,
-          createdAt: t,
-          author: "System",
-          note: "Generated from template",
-          pendingChanges: 0,
-          comments: 0,
-        },
-      ],
-      history: [{ at: t, from: null, to: "draft", by: "System" }],
-      rev: 1,
-      createdAt: t,
-      updatedAt: t,
-    };
-    await putRecord(
-      ctx,
-      "contractver",
-      { id: `${id}_v1`, contractId: id, n: 1, doc, createdAt: t } satisfies ContractVersion,
-      true,
-    );
-    await putRecord(ctx, "contract", contract, true);
+      doc: generateContractDoc({ account, order, effectiveDate: todayIso() }),
+      effectiveDate: todayIso(),
+      note: "Generated from template",
+    });
     return json(contract, 201);
   },
 });
@@ -287,6 +265,7 @@ export const transitionContract = defineEndpoint({
       ...c,
       status: to,
       history: [...c.history, { at: t, from: c.status, to, by: "You" }],
+      audit: [...c.audit, auditEvent("status_changed", `${c.status} to ${to}`, "You", t)],
       rev: c.rev + 1,
       updatedAt: t,
     };
@@ -323,6 +302,7 @@ export const suggestEdit = defineEndpoint({
       { doc: result.doc.toJSON() as Contract["doc"], changeMeta: meta },
       `Suggested edit by ${who.author}`,
       who.author,
+      "suggestion",
     );
     return json({ contract: next, changeId: result.changeId }, 201);
   },
@@ -346,6 +326,7 @@ export const resolveContractChange = defineEndpoint({
       { doc: resolved.toJSON() as Contract["doc"], threads },
       `${input.action === "accept" ? "Accepted" : "Rejected"} a change`,
       "You",
+      "change_resolved",
     );
     return json(next);
   },
@@ -364,5 +345,33 @@ export const getContractVersion = defineEndpoint({
     );
     if (!v) throw notFound("Version");
     return json(v);
+  },
+});
+
+/** Click to sign. Requires an approved contract; verifies the SHA-256 of the final content the signer saw. */
+export const signContractEndpoint = defineEndpoint({
+  name: "contracts.sign",
+  method: "POST",
+  path: "/api/v1/contracts/:id/sign",
+  input: z.strictObject({
+    typedName: z.string().trim().min(2).max(80),
+    consent: z.literal(true),
+    documentHash: z.string().regex(/^[0-9a-f]{64}$/),
+  }),
+  async run(ctx, input) {
+    const c = await loadContract(ctx);
+    if (c.status !== "approved") {
+      throw new ApiError(
+        409,
+        "not_approved",
+        c.status === "signed" || c.status === "active"
+          ? "This contract is already signed"
+          : "Only an approved contract can be signed",
+        { status: c.status },
+      );
+    }
+    return json(
+      await signContract(ctx, c, { name: input.typedName, documentHash: input.documentHash }),
+    );
   },
 });

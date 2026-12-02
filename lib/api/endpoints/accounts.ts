@@ -5,6 +5,7 @@ import { accountPatchSchema, type Account } from "@/lib/accounts/schema";
 import { conflict, notFound, ApiError } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
 import { getRecord, listRecords, newId, putRecord } from "@/lib/data/records";
+import { seedSampleHistory } from "@/lib/seed";
 
 const MAX_ACCOUNTS = 20;
 const now = () => new Date().toISOString();
@@ -34,11 +35,17 @@ export const createAccount = defineEndpoint({
   name: "accounts.create",
   method: "POST",
   path: "/api/v1/accounts",
-  input: z.strictObject({ seed: z.string().trim().min(1).max(40).optional() }),
+  input: z.strictObject({
+    seed: z.string().trim().min(1).max(40).optional(),
+    /** Also seed a prior customer with a signed, active contract and assets (once per session). */
+    withSampleHistory: z.boolean().optional(),
+  }),
   async run(ctx, input) {
     const existing = await listRecords<Account>(ctx, "account");
     if (existing.length >= MAX_ACCOUNTS)
       throw new ApiError(409, "limit_reached", `At most ${MAX_ACCOUNTS} accounts per demo session`);
+    // Seed first so the visitor's own account sorts last and stays "the current account".
+    if (input.withSampleHistory) await seedSampleHistory(ctx);
     const seed = input.seed ?? crypto.randomUUID().slice(0, 8);
     const t = now();
     const account: Account = {

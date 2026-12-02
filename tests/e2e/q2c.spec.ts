@@ -50,7 +50,7 @@ test.describe("account", () => {
     await expect(page.getByLabel("Company name")).not.toHaveValue("");
     await page.getByRole("button", { name: "Create order" }).click();
     await expect(page).toHaveURL(/\/quote-to-cash\/orders\/ord_/);
-    await expect(page.getByRole("heading", { level: 1, name: "ORD-0001" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /^ORD-000[2-9]$/ })).toBeVisible();
   });
 });
 
@@ -191,10 +191,10 @@ test.describe("order flow", () => {
     await page.getByRole("button", { name: /250 seats/ }).click();
     await expect(page.getByRole("button", { name: "Add to order" })).toBeEnabled();
     await page.getByRole("button", { name: "Add to order" }).click();
-    await expect(page.getByText(/Added to ORD-0001/)).toBeVisible();
+    await expect(page.getByText(/Added to ORD-000[2-9]/)).toBeVisible();
     await page.getByRole("link", { name: "View order" }).click();
 
-    await expect(page.getByRole("heading", { level: 1, name: "ORD-0001" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /^ORD-000[2-9]$/ })).toBeVisible();
     await expect(page.getByRole("heading", { level: 3, name: "Marlowe Care Plan" })).toBeVisible();
     await page.getByText("Price trace").first().click();
     await expect(page.getByRole("table", { name: /Price trace/ })).toBeVisible();
@@ -207,8 +207,13 @@ test.describe("order flow", () => {
     page.once("dialog", (d) => void d.accept());
     await page.getByRole("button", { name: "Reset demo" }).click();
     await page.waitForURL(/\/quote-to-cash\/account/);
+    // The fresh session loads, creates an account and re-seeds the sample history.
+    await expect(page.getByLabel("Company name")).not.toHaveValue("");
     await page.goto("/quote-to-cash/orders");
-    await expect(page.getByText("No orders yet.")).toBeVisible();
+    // Only the seeded sample order remains: the visitor's own order is gone.
+    await expect(page.getByTestId("orders-table").getByRole("row")).toHaveCount(2); // header + seeded
+    await expect(page.getByRole("link", { name: "ORD-0001" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^ORD-000[2-9]$/ })).toHaveCount(0);
   });
 
   test("left nav is keyboard navigable and marks the current page", async ({ page }) => {

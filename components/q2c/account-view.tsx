@@ -64,7 +64,10 @@ export function AccountView() {
         const { data } = await apiFetch<{ data: Account[] }>("/api/v1/accounts");
         const a = data.length
           ? data[data.length - 1]!
-          : await apiFetch<Account>("/api/v1/accounts", { method: "POST", body: {} });
+          : await apiFetch<Account>("/api/v1/accounts", {
+              method: "POST",
+              body: { withSampleHistory: true },
+            });
         if (!cancelled) adopt(a);
       } catch (e) {
         if (!cancelled)

@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { FilePenLine, PenLine } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { RelatedRecords } from "@/components/q2c/related-records";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +15,9 @@ import type { Contract, ContractStatus } from "@/lib/contracts/types";
 import type { Order } from "@/lib/orders/types";
 import { cn } from "@/lib/utils";
 import { formatWhen } from "./bubbles";
+import { AmendDialog } from "./amend-dialog";
+import { AuditTrail, SignaturePanel } from "./signature-panels";
+import { SignDialog } from "./sign-dialog";
 import { VersionHistory } from "./version-history";
 
 // ProseMirror and the editor UI are only fetched on this page.
@@ -68,6 +72,8 @@ export function ContractView({ contractId }: { contractId: string }) {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [relatedKey, setRelatedKey] = useState(0);
+  const [showSign, setShowSign] = useState(false);
+  const [showAmend, setShowAmend] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -153,7 +159,7 @@ export function ContractView({ contractId }: { contractId: string }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">
-            Contract {contract.number}{" "}
+            {contract.kind === "amendment" ? "Amendment contract" : "Contract"} {contract.number}{" "}
             <Badge className="ml-2 align-middle">{STATUS_LABEL[contract.status]}</Badge>
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -197,8 +203,24 @@ export function ContractView({ contractId }: { contractId: string }) {
             </>
           ) : null}
           {contract.status === "approved" ? (
-            <Button variant="outline" onClick={() => void transition("in_review")} disabled={busy}>
-              Reopen for review
+            <>
+              <Button
+                variant="outline"
+                onClick={() => void transition("in_review")}
+                disabled={busy}
+              >
+                Reopen for review
+              </Button>
+              <Button onClick={() => setShowSign(true)} disabled={busy}>
+                <PenLine aria-hidden className="size-4" />
+                Sign
+              </Button>
+            </>
+          ) : null}
+          {contract.status === "active" && contract.kind === "master" ? (
+            <Button onClick={() => setShowAmend(true)}>
+              <FilePenLine aria-hidden className="size-4" />
+              Amend
             </Button>
           ) : null}
         </div>
@@ -225,7 +247,37 @@ export function ContractView({ contractId }: { contractId: string }) {
       {locked ? (
         <p role="status" className="mt-2 rounded-md border border-border bg-muted p-3 text-sm">
           This contract is {STATUS_LABEL[contract.status].toLowerCase()} and locked. Edits are no
-          longer possible.
+          longer possible
+          {contract.kind === "master" ? ". To change it, start an amendment." : "."}
+        </p>
+      ) : null}
+      {contract.kind === "amendment" ? (
+        <p
+          role="status"
+          className="mt-2 rounded-md border border-border bg-muted p-3 text-sm"
+          data-testid="amendment-banner"
+        >
+          Amendment to{" "}
+          <Link
+            href={`/quote-to-cash/contracts/${contract.parentContractId}`}
+            className="text-link underline"
+          >
+            the signed contract
+          </Link>
+          {contract.amendmentId ? (
+            <>
+              {" "}
+              (
+              <Link
+                href={`/quote-to-cash/amendments/${contract.amendmentId}`}
+                className="text-link underline"
+              >
+                amendment record
+              </Link>
+              )
+            </>
+          ) : null}
+          . Edits you make appear as redlines against the signed text.
         </p>
       ) : null}
 
@@ -236,6 +288,7 @@ export function ContractView({ contractId }: { contractId: string }) {
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <VersionHistory contract={contract} />
         <div className="grid content-start gap-6">
+          <SignaturePanel contract={contract} />
           <RelatedRecords type="contract" id={contract.id} refreshKey={relatedKey} />
           <section
             aria-labelledby="history-h"
@@ -255,8 +308,22 @@ export function ContractView({ contractId }: { contractId: string }) {
               ))}
             </ol>
           </section>
+          <AuditTrail contract={contract} />
         </div>
       </div>
+
+      {showSign ? (
+        <SignDialog
+          contract={contract}
+          onClose={() => setShowSign(false)}
+          onSigned={(c) => {
+            setContract(c);
+            setRelatedKey((k) => k + 1);
+            setShowSign(false);
+          }}
+        />
+      ) : null}
+      {showAmend ? <AmendDialog contract={contract} onClose={() => setShowAmend(false)} /> : null}
     </>
   );
 }
