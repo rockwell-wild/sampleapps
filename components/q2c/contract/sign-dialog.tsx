@@ -10,6 +10,8 @@ import { parseDoc } from "@/lib/editor/changes";
 import { hashDocument } from "@/lib/hash";
 import { fictionalAuditBlock } from "@/lib/signing/audit";
 import { formatWhen } from "./bubbles";
+import { SignaturePad } from "./signature-pad";
+import type { Strokes } from "@/lib/contracts/signature-mark";
 
 interface Props {
   contract: Contract;
@@ -22,6 +24,8 @@ export function SignDialog({ contract, onClose, onSigned }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState("");
   const [consent, setConsent] = useState(false);
+  const [mode, setMode] = useState<"draw" | "type">("draw");
+  const [strokes, setStrokes] = useState<Strokes>([]);
   const [hash, setHash] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,15 +45,22 @@ export function SignDialog({ contract, onClose, onSigned }: Props) {
 
   const nameError = touched && name.trim().length < 2 ? "Type your full name to sign" : undefined;
 
+  const markReady = mode === "type" || strokes.length > 0;
+
   async function submit() {
     setTouched(true);
-    if (name.trim().length < 2 || !consent || !hash) return;
+    if (name.trim().length < 2 || !consent || !hash || !markReady) return;
     setBusy(true);
     setError(null);
     try {
       const signed = await apiFetch<Contract>(`/api/v1/contracts/${contract.id}/sign`, {
         method: "POST",
-        body: { typedName: name.trim(), consent: true, documentHash: hash },
+        body: {
+          typedName: name.trim(),
+          consent: true,
+          documentHash: hash,
+          mark: mode === "draw" ? { kind: "drawn", strokes } : { kind: "typed" },
+        },
       });
       onSigned(signed);
     } catch (e) {
@@ -91,7 +102,7 @@ export function SignDialog({ contract, onClose, onSigned }: Props) {
           id="sign-name"
           label="Type your full name"
           error={nameError}
-          hint="Your typed name is your electronic signature."
+          hint="Recorded as the signer's name."
         >
           {(p) => (
             <Input
@@ -104,6 +115,41 @@ export function SignDialog({ contract, onClose, onSigned }: Props) {
             />
           )}
         </Field>
+
+        <fieldset className="grid gap-2">
+          <legend id="sign-mark-h" className="text-sm font-medium">
+            Your signature
+          </legend>
+          <div role="radiogroup" aria-labelledby="sign-mark-h" className="flex gap-4 text-sm">
+            {(
+              [
+                ["draw", "Draw it"],
+                ["type", "Use my typed name"],
+              ] as const
+            ).map(([v, label]) => (
+              <label key={v} className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="sign-mode"
+                  className="size-4 accent-[var(--primary)]"
+                  checked={mode === v}
+                  onChange={() => setMode(v)}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+          {mode === "draw" ? (
+            <SignaturePad value={strokes} onChange={setStrokes} labelledBy="sign-mark-h" />
+          ) : (
+            <p
+              className="rounded-md border border-border bg-muted p-3 font-serif text-2xl italic"
+              data-testid="typed-signature"
+            >
+              {name.trim() || "Your name"}
+            </p>
+          )}
+        </fieldset>
 
         <label className="flex items-start gap-2 text-sm">
           <input
@@ -164,7 +210,10 @@ export function SignDialog({ contract, onClose, onSigned }: Props) {
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={busy || !consent || !hash || name.trim().length < 2}>
+          <Button
+            type="submit"
+            disabled={busy || !consent || !hash || !markReady || name.trim().length < 2}
+          >
             <PenLine aria-hidden className="size-4" />
             {busy ? "Signing…" : "Sign contract"}
           </Button>

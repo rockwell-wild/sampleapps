@@ -1,5 +1,6 @@
 import type { ChangeMetaMap } from "@/lib/editor/changes";
 import type { PMJson } from "@/lib/editor/schema";
+import type { SignatureMark } from "@/lib/contracts/signature-mark";
 
 export type ContractStatus = "draft" | "in_review" | "approved" | "signed" | "active";
 
@@ -47,6 +48,21 @@ export interface Signature {
   /** Fictional documentation-range IP and user agent (never the visitor's). */
   ipAddress: string;
   userAgent: string;
+  /** How the signer marked the document. Absent on records from before drawn signatures. */
+  mark?: SignatureMark;
+  /** SHA-256 of the canonical JSON of a drawn mark. */
+  markHash?: string;
+}
+
+/** A person invited to review. In-app only: nothing is emailed, the invite is a link plus a preview. */
+export interface Reviewer {
+  id: string;
+  name: string;
+  email: string;
+  message: string;
+  invitedAt: string;
+  status: "invited" | "approved";
+  approvedAt?: string;
 }
 
 export interface AuditEvent {
@@ -57,6 +73,7 @@ export interface AuditEvent {
     | "suggestion"
     | "change_resolved"
     | "status_changed"
+    | "reviewer_invited"
     | "signed"
     | "activated"
     | "amendment_applied";
@@ -75,6 +92,8 @@ export interface Contract {
   parentContractId: string | null;
   amendmentId: string | null;
   signature: Signature | null;
+  /** People invited to review (optional: older records have none). */
+  reviewers?: Reviewer[];
   /** Everything that happened to this contract, oldest first. */
   audit: AuditEvent[];
   status: ContractStatus;
