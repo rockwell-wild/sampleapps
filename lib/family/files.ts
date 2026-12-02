@@ -1,4 +1,5 @@
 import { parseGedcom, MAX_GEDCOM_CHARS, serializeGedcom } from "./gedcom";
+import { redactLiving } from "./privacy";
 import { treeSchema, type TreeData } from "./types";
 
 /** Browser file helpers. Everything here reads and writes local files only. */
@@ -62,8 +63,9 @@ export function parseImport(text: string): ImportReport {
   return { tree: g.tree, format: "gedcom", warnings: g.warnings, stats: g.stats };
 }
 
+/** Living people are exported by name only. The full record never leaves the browser. */
 export const exportJson = (tree: TreeData): string =>
-  JSON.stringify({ ...tree, sample: false }, null, 2);
+  JSON.stringify({ ...redactLiving(tree), sample: false }, null, 2);
 export const exportGedcom = serializeGedcom;
 
 export function download(filename: string, data: Blob | string, type = "text/plain;charset=utf-8") {

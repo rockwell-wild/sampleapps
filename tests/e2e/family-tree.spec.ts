@@ -82,7 +82,7 @@ test.describe("Family Tree Builder", () => {
 
     await page.getByRole("button", { name: "Add person" }).click();
     await page.getByLabel("Given name(s)").first().fill(MARKER);
-    await page.getByLabel("Notes").fill(`${MARKER} note`);
+    await page.getByLabel("Notes", { exact: true }).fill(`${MARKER} note`);
     await page.getByLabel("Place").first().fill(`${MARKER} place`);
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Saved.")).toBeVisible();
@@ -272,6 +272,186 @@ test.describe("Family Tree Builder", () => {
     await expect(preview).toContainText("is now recorded");
     const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(r.violations.map((v) => v.id)).toEqual([]);
+  });
+
+  test("sourced sample: sources, tiers on the timeline, clean audit, and the living note", async ({
+    page,
+  }) => {
+    await open(page);
+    await page.getByTestId("sourced-sample").click();
+    await expect(page.getByTestId("sample-badge")).toBeVisible();
+    await expect(summary(page)).toContainText("of 17 people");
+    await page.getByRole("tab", { name: "Sources" }).click();
+    const panel = page.getByTestId("sources-panel");
+    await expect(panel.getByRole("form")).toHaveCount(5);
+    await expect(panel).toContainText("Cited by");
+    await page.getByRole("tab", { name: /^Checks/ }).click();
+    await expect(page.getByTestId("audit-list")).toHaveCount(0);
+    await expect(page.getByTestId("living-note")).toContainText("8 people are marked living");
+    await page.getByRole("button", { name: "Timeline" }).click();
+    await expect(
+      page.getByTestId("timeline-events").locator("[data-tier=confirmed]").first(),
+    ).toBeVisible();
+    // living people have no dates anywhere, so they are not on the timeline chart
+    expect(await page.getByTestId("timeline").locator("[data-person]").count()).toBeLessThan(17);
+  });
+
+  test("a confirmed fact on a secondary source is flagged, export warns first, and can still proceed", async ({
+    page,
+  }) => {
+    await open(page);
+    await page.getByTestId("sourced-sample").click();
+    await page.getByRole("combobox", { name: "Search the tree" }).fill("Walter");
+    await page.getByRole("option", { name: /Walter Sample/ }).click();
+    await page.getByRole("tab", { name: "Person" }).click();
+    await expect(page.getByLabel("Birth confidence")).toHaveValue("confirmed");
+    await page
+      .getByLabel("Birth source")
+      .selectOption({ label: "Family account written by a relative (secondary)" });
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.getByRole("tab", { name: /^Checks/ }).click();
+    await expect(page.getByTestId("audit-list")).toContainText(
+      "marked confirmed but only cites a secondary source",
+    );
+
+    await page.getByRole("button", { name: "JSON", exact: true }).click();
+    await expect(page.getByTestId("export-warning")).toContainText("1 problem");
+    const download = page.waitForEvent("download");
+    await page.getByTestId("export-anyway").click();
+    expect((await download).suggestedFilename()).toBe("family-tree.json");
+
+    await page.getByRole("button", { name: "JSON", exact: true }).click();
+    await page.getByRole("button", { name: "Review in Checks" }).click();
+    await expect(page.getByTestId("audit-list")).toBeVisible();
+  });
+
+  test("marking someone living withholds their details on screen and in exports, and unticking restores them", async ({
+    page,
+  }) => {
+    await open(page);
+    await page.getByTestId("sourced-sample").click();
+    await page.getByRole("combobox", { name: "Search the tree" }).fill("Walter");
+    await page.getByRole("option", { name: /Walter Sample/ }).click();
+    await page.getByRole("tab", { name: "Person" }).click();
+    await page.getByLabel("Notes", { exact: true }).fill("ZZ-LIVING-MARKER");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.getByRole("tab", { name: "People" }).click();
+    await page.getByRole("searchbox", { name: "Search people" }).fill("ZZ-LIVING-MARKER");
+    const walter = page.getByRole("tabpanel").getByRole("button", { name: /Walter Sample/ });
+    await expect(walter).toBeVisible();
+
+    await walter.click();
+    await page.getByRole("tab", { name: "Person" }).click();
+    await page.getByLabel("This person is living").check();
+    await expect(page.getByTestId("living-withheld")).toBeVisible();
+    await expect(page.getByLabel("Notes", { exact: true })).toBeHidden();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByTestId("living-note")).toContainText("9 people are marked living");
+
+    // search no longer finds the withheld note
+    await page.getByRole("tab", { name: "People" }).click();
+    await page.getByRole("searchbox", { name: "Search people" }).fill("ZZ-LIVING-MARKER");
+    await expect(page.getByText("0 people found")).toBeVisible();
+
+    // exports leave the details out (the audit may still ask first; proceed)
+    // (marking a person with a death date as living is itself a Checks item, so export asks first)
+    const dlJson = page.waitForEvent("download");
+    await page.getByRole("button", { name: "JSON", exact: true }).click();
+    await page.getByTestId("export-anyway").click();
+    const dl = await dlJson;
+    const text = readFileSync((await dl.path())!, "utf8");
+    expect(text).not.toContain("ZZ-LIVING-MARKER");
+    expect(text).toContain("Walter");
+    const dlGed = page.waitForEvent("download");
+    await page.getByRole("button", { name: "GEDCOM", exact: true }).click();
+    await page.getByTestId("export-anyway").click();
+    const gedText = readFileSync((await (await dlGed).path())!, "utf8");
+    expect(gedText).not.toContain("ZZ-LIVING-MARKER");
+    expect(gedText).toContain("RESN privacy");
+
+    // untick: the details were only hidden, not deleted
+    await page
+      .getByRole("button", { name: /Walter Sample/ })
+      .first()
+      .click()
+      .catch(() => {});
+    await page.getByRole("tab", { name: "Person" }).click();
+    await page.getByLabel("This person is living").uncheck();
+    await expect(page.getByLabel("Notes", { exact: true })).toHaveValue("ZZ-LIVING-MARKER");
+  });
+
+  test("add a source, cite it on a birth, log research, and the new UI passes axe in both themes", async ({
+    page,
+  }) => {
+    await open(page);
+    await page.getByRole("tab", { name: "Sources" }).click();
+    await page.getByRole("button", { name: "Add a source" }).click();
+    const form = page.getByRole("form", { name: /Source New source/ });
+    await form.getByLabel("Title").fill("Parish register");
+    await form.getByLabel("Kind").selectOption("primary");
+    await form.getByRole("button", { name: "Save source" }).click();
+    await expect(page.getByRole("form", { name: /Source Parish register/ })).toBeVisible();
+
+    await page.getByRole("combobox", { name: "Search the tree" }).fill("Hollis");
+    await page.getByRole("option", { name: "Hollis Quillfeather" }).click();
+    await page.getByRole("tab", { name: "Person" }).click();
+    await page.getByLabel("Birth confidence").selectOption("confirmed");
+    await page.getByLabel("Birth source").selectOption({ label: "Parish register (primary)" });
+    const log = page.getByTestId("research-log");
+    await log.getByLabel("Entry date").fill("2026-01-12");
+    await log.getByLabel("Entry", { exact: true }).fill("Found the parish entry.");
+    await log.getByRole("button", { name: "Add to log" }).click();
+    await expect(log.getByRole("list", { name: "Research log entries" })).toContainText(
+      "Found the parish entry.",
+    );
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+    await page.getByRole("tab", { name: "Sources" }).click();
+    await expect(page.getByTestId("sources-panel")).toContainText("Cited by 1 fact");
+
+    // marriage details on a partner
+    await page.getByRole("tab", { name: "Person" }).click();
+    await page
+      .getByRole("button", { name: /^Marriage details/ })
+      .first()
+      .click();
+    await page.getByLabel("Marriage date").fill("1944");
+    await page.getByLabel("Marriage confidence").selectOption("probable");
+    await page.getByRole("button", { name: "Save marriage details" }).click();
+    await expect(
+      page.getByRole("button", { name: /Hide marriage details \(1944\)/ }),
+    ).toBeVisible();
+
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      for (const tab of ["Person", "Sources", "Checks"]) {
+        await page.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
+        const r = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+          .analyze();
+        expect(
+          r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`),
+        ).toEqual([]);
+      }
+    }
+  });
+
+  test("GEDCOM with sources and a living flag round-trips through import", async ({ page }) => {
+    await open(page);
+    await page.getByTestId("sourced-sample").click();
+    const [dl] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "GEDCOM", exact: true }).click(),
+    ]);
+    const path = (await dl.path())!;
+    await page.getByRole("button", { name: "Start empty" }).click();
+    await page.getByTestId("import-input").setInputFiles(path);
+    await expect(page.getByRole("dialog", { name: "Import file?" })).toContainText("17");
+    await expect(page.getByTestId("import-warnings")).toHaveCount(0);
+    await page.getByTestId("confirm-import").click();
+    await page.getByRole("tab", { name: "Sources" }).click();
+    await expect(page.getByTestId("sources-panel").getByRole("form")).toHaveCount(5);
+    await expect(page.getByTestId("living-note")).toContainText("8 people are marked living");
   });
 
   test("keyboard: tab into the tree, arrows move between people, Enter opens details", async ({

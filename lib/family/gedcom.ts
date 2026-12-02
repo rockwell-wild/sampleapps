@@ -6,8 +6,11 @@ import {
   type Family,
   type Pedigree,
   type Person,
+  type Source,
+  type Tier,
   type TreeData,
 } from "./types";
+import { redactLiving } from "./privacy";
 
 /**
  * GEDCOM 5.5.1 import and export. Import is lenient (real files are messy) but never silent:
@@ -33,18 +36,36 @@ interface Node {
 
 /** Tags we understand, by record type. `true` means a leaf we read, an object lists readable children. */
 type Spec = { [tag: string]: Spec | true };
-const EVENT: Spec = { DATE: true, PLAC: true };
+const CITE: Spec = { QUAY: true };
+const EVENT: Spec = { DATE: true, PLAC: true, SOUR: CITE, _TIER: true };
+/** Confidence tier <-> GEDCOM QUAY (certainty of the evidence, 0 to 3). */
+const QUAY: Record<Tier, string> = {
+  confirmed: "3",
+  probable: "2",
+  possible: "1",
+  unverified: "0",
+};
+const TIER_OF_QUAY: Record<string, Tier> = {
+  "3": "confirmed",
+  "2": "probable",
+  "1": "possible",
+  "0": "unverified",
+};
+const TIER_SET = new Set<string>(Object.keys(QUAY));
 const SUPPORTED: Record<string, Spec> = {
   INDI: {
     NAME: { GIVN: true, SURN: true },
     SEX: true,
     BIRT: EVENT,
     DEAT: EVENT,
-    NOTE: true,
+    NOTE: { SOUR: CITE, _TIER: true },
+    RESN: true,
+    _LOG: { DATE: true },
     FAMC: { PEDI: true },
     FAMS: true,
   },
   FAM: { HUSB: true, WIFE: true, CHIL: true, MARR: EVENT, DIV: {} },
+  SOUR: { TITL: true, NOTE: true, _KIND: true },
 };
 /** Header/trailer/submitter carry file metadata, not family data, so they are not reported. */
 const META = new Set(["HEAD", "TRLR", "SUBM"]);
@@ -148,13 +169,50 @@ export function parseGedcom(text: string): GedcomImport {
   const famIds = new Map<string, string>();
   const usedFam = new Set<string>();
   for (const r of fams) famIds.set(r.xref!, sanitizeId(r.xref!, usedFam));
+  const sourceRecs = roots.filter((r) => r.tag === "SOUR" && r.xref);
+  if (sourceRecs.length > LIMITS.sources)
+    throw new Error(
+      `This file has ${sourceRecs.length} sources. The limit in this demo is ${LIMITS.sources}.`,
+    );
+  const srcIds = new Map<string, string>();
+  const usedSrc = new Set<string>();
+  for (const r of sourceRecs) srcIds.set(r.xref!, sanitizeId(r.xref!, usedSrc));
 
   for (const r of roots) {
     if (META.has(r.tag) || r.tag === "INDI" || r.tag === "FAM") continue;
+    if (r.tag === "SOUR" && r.xref) continue;
     note(r.tag);
   }
 
   const tree = emptyTree();
+  for (const r of sourceRecs) {
+    walk(r, SUPPORTED.SOUR, "SOUR");
+    const id = srcIds.get(r.xref!)!;
+    const kind = first(r, "_KIND")?.value.trim().toLowerCase();
+    tree.sources[id] = {
+      id,
+      title: first(r, "TITL")?.value.trim().slice(0, 160) ?? "",
+      kind: kind === "primary" ? "primary" : "secondary",
+      note: (first(r, "NOTE")?.value ?? "").slice(0, 300),
+    };
+  }
+  /** Reads the source citation and tier under an event or note. Inline (non-record) citations are reported, not guessed. */
+  const research = (n: Node | undefined): { conf?: Tier; src?: string } => {
+    const out: { conf?: Tier; src?: string } = {};
+    if (!n) return out;
+    const cite = first(n, "SOUR");
+    if (cite) {
+      const sid = srcIds.get(cite.value.trim());
+      if (sid) {
+        out.src = sid;
+        const q = first(cite, "QUAY")?.value.trim();
+        if (q && TIER_OF_QUAY[q]) out.conf = TIER_OF_QUAY[q];
+      } else note("SOUR (citations that are not source records)");
+    }
+    const t = first(n, "_TIER")?.value.trim().toLowerCase();
+    if (t && TIER_SET.has(t)) out.conf = t as Tier;
+    return out;
+  };
   const pedigreeByFamChild = new Map<string, Pedigree>();
   let truncated = 0;
   const clip = (s: string, max: number) => {
@@ -173,8 +231,18 @@ export function parseGedcom(text: string): GedcomImport {
       return {
         date: clip(first(e ?? r, "DATE")?.value.trim() ?? "", LIMITS.date),
         place: clip(first(e ?? r, "PLAC")?.value.trim() ?? "", LIMITS.place),
+        ...research(e),
       };
     };
+    const noteNode = r.children.find((c) => c.tag === "NOTE" && !/^@.*@$/.test(c.value.trim()));
+    const noteMeta = research(noteNode);
+    const log = r.children
+      .filter((c) => c.tag === "_LOG")
+      .slice(0, LIMITS.logEntries)
+      .map((c) => ({
+        date: clip(first(c, "DATE")?.value.trim() ?? "", 20),
+        text: clip(c.value, LIMITS.logText),
+      }));
     const notes = r.children
       .filter((c) => c.tag === "NOTE")
       .map((c) => c.value)
@@ -189,6 +257,10 @@ export function parseGedcom(text: string): GedcomImport {
       birth: nameNode || first(r, "BIRT") ? ev("BIRT") : { date: "", place: "" },
       death: first(r, "DEAT") ? ev("DEAT") : { date: "", place: "" },
       notes: clip(notes, LIMITS.notes),
+      ...(noteMeta.conf ? { noteConf: noteMeta.conf } : {}),
+      ...(noteMeta.src ? { noteSrc: noteMeta.src } : {}),
+      ...(first(r, "RESN")?.value.trim().toLowerCase() === "privacy" ? { living: true } : {}),
+      ...(log.length ? { log } : {}),
     });
     tree.people[id] = person;
     for (const c of r.children.filter((c) => c.tag === "FAMC")) {
@@ -234,6 +306,7 @@ export function parseGedcom(text: string): GedcomImport {
       marriage: {
         date: clip(first(marr ?? r, "DATE")?.value.trim() ?? "", LIMITS.date),
         place: clip(first(marr ?? r, "PLAC")?.value.trim() ?? "", LIMITS.place),
+        ...research(marr),
       },
       children,
     };
@@ -278,7 +351,23 @@ function pushValue(out: string[], level: number, tag: string, value: string) {
 
 const x = (id: string, prefix: string) => `@${prefix}${id}@`;
 
-export function serializeGedcom(data: TreeData): string {
+/** SOUR citation (with QUAY) under an event or note, or a custom _TIER when there is a tier but no source. */
+function cite(
+  out: string[],
+  level: number,
+  sources: Record<string, Source>,
+  conf?: Tier,
+  src?: string,
+) {
+  if (src && sources[src]) {
+    out.push(`${level} SOUR ${x(src, "S")}`);
+    if (conf) out.push(`${level + 1} QUAY ${QUAY[conf]}`);
+  } else if (conf) out.push(`${level} _TIER ${conf}`);
+}
+
+/** Living people are exported by name only (the same redaction as the screen), with RESN privacy. */
+export function serializeGedcom(full: TreeData): string {
+  const data = redactLiving(full);
   const out: string[] = [
     "0 HEAD",
     "1 SOUR sample-family-tree",
@@ -302,6 +391,7 @@ export function serializeGedcom(data: TreeData): string {
     out.push(`0 ${x(p.id, "I")} INDI`);
     out.push(`1 NAME ${p.given}${p.surname ? ` /${p.surname}/` : " //"}`);
     if (p.sex !== "U") out.push(`1 SEX ${p.sex}`);
+    if (p.living) out.push("1 RESN privacy");
     for (const [tag, e] of [
       ["BIRT", p.birth],
       ["DEAT", p.death],
@@ -310,8 +400,16 @@ export function serializeGedcom(data: TreeData): string {
       out.push(`1 ${tag}`);
       if (e.date) out.push(`2 DATE ${e.date}`);
       if (e.place) out.push(`2 PLAC ${e.place}`);
+      cite(out, 2, data.sources, e.conf, e.src);
     }
-    if (p.notes) pushValue(out, 1, "NOTE", p.notes);
+    if (p.notes) {
+      pushValue(out, 1, "NOTE", p.notes);
+      cite(out, 2, data.sources, p.noteConf, p.noteSrc);
+    }
+    for (const l of p.log ?? []) {
+      pushValue(out, 1, "_LOG", l.text);
+      if (l.date) out.push(`2 DATE ${l.date}`);
+    }
     for (const c of famcOf.get(p.id) ?? []) {
       out.push(`1 FAMC ${x(c.fam, "F")}`);
       if (c.pedigree === "adopted" || c.pedigree === "foster") out.push(`2 PEDI ${c.pedigree}`);
@@ -329,8 +427,15 @@ export function serializeGedcom(data: TreeData): string {
       out.push("1 MARR");
       if (f.marriage.date) out.push(`2 DATE ${f.marriage.date}`);
       if (f.marriage.place) out.push(`2 PLAC ${f.marriage.place}`);
+      cite(out, 2, data.sources, f.marriage.conf, f.marriage.src);
     }
     if (f.ended) out.push("1 DIV Y");
+  }
+  for (const s of Object.values(data.sources)) {
+    out.push(`0 ${x(s.id, "S")} SOUR`);
+    if (s.title) out.push(`1 TITL ${s.title}`);
+    out.push(`1 _KIND ${s.kind}`);
+    if (s.note) pushValue(out, 1, "NOTE", s.note);
   }
   out.push("0 TRLR");
   return out.join("\n") + "\n";

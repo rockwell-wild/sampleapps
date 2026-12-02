@@ -15,13 +15,37 @@ export const LIMITS = {
   place: 120,
   date: 60,
   photoChars: 200_000,
+  sources: 100,
+  logEntries: 50,
+  logText: 500,
 } as const;
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
+/** How well a fact is supported. Confirmed needs a primary record (see auditSources). */
+export const TIERS = ["confirmed", "probable", "possible", "unverified"] as const;
+export type Tier = (typeof TIERS)[number];
+
 const lifeEvent = z.strictObject({
   /** Free text: "12 Mar 1931", "about 1950", "between 1920 and 1925". */
   date: z.string().max(LIMITS.date),
   place: z.string().max(LIMITS.place),
+  /** Optional research metadata: how well supported the fact is, and which source says so. */
+  conf: z.enum(TIERS).optional(),
+  src: id.optional(),
+});
+
+export const sourceSchema = z.strictObject({
+  id,
+  title: z.string().max(160),
+  /** Primary: an original record (census, vital record, obituary). Secondary: compiled or recollected. */
+  kind: z.enum(["primary", "secondary"]),
+  note: z.string().max(300),
+});
+export type Source = z.infer<typeof sourceSchema>;
+
+const logEntry = z.strictObject({
+  date: z.string().max(20),
+  text: z.string().max(LIMITS.logText),
 });
 
 export const SEXES = ["M", "F", "U"] as const;
@@ -36,6 +60,12 @@ export const personSchema = z.strictObject({
   birth: lifeEvent,
   death: lifeEvent,
   notes: z.string().max(LIMITS.notes),
+  noteConf: z.enum(TIERS).optional(),
+  noteSrc: id.optional(),
+  /** Living people: dates, places, notes and photo are withheld on screen and in every export. */
+  living: z.boolean().optional(),
+  /** Dated research log: what was found, where, and what changed. */
+  log: z.array(logEntry).max(LIMITS.logEntries).optional(),
   /** Small image as a data URL, stored only in this browser. */
   photo: z
     .string()
@@ -62,6 +92,8 @@ export const treeSchema = z.strictObject({
   sample: z.boolean(),
   people: z.record(id, personSchema),
   families: z.record(id, familySchema),
+  /** Source catalog used by the confidence tiers. Older saved trees have none. */
+  sources: z.record(id, sourceSchema).default({}),
 });
 
 export type LifeEvent = z.infer<typeof lifeEvent>;
@@ -73,7 +105,13 @@ export type Family = z.infer<typeof familySchema>;
 export type TreeData = z.infer<typeof treeSchema>;
 
 export const emptyEvent = (): LifeEvent => ({ date: "", place: "" });
-export const emptyTree = (): TreeData => ({ version: 1, sample: false, people: {}, families: {} });
+export const emptyTree = (): TreeData => ({
+  version: 1,
+  sample: false,
+  people: {},
+  families: {},
+  sources: {},
+});
 
 export function newPerson(id: string, over: Partial<Person> = {}): Person {
   return {

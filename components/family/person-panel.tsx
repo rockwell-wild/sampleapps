@@ -16,8 +16,10 @@ import {
   type Pedigree,
   type Person,
   type Sex,
+  type Tier,
 } from "@/lib/family/types";
-import { lifespan } from "@/lib/family/dates";
+import { lifeLabel } from "@/lib/family/dates";
+import { ResearchFields } from "@/components/family/research-fields";
 
 const textarea =
   "min-h-24 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground";
@@ -121,7 +123,32 @@ function PersonEditor({ person }: { person: Person }) {
             </Select>
           )}
         </Field>
-        <fieldset className="grid grid-cols-2 gap-3">
+        <div className="flex flex-col gap-1">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--primary)]"
+              checked={Boolean(draft.living)}
+              aria-describedby={`${uid}-living-hint`}
+              onChange={(e) => set("living", e.target.checked ? true : undefined)}
+            />
+            This person is living
+          </label>
+          <p id={`${uid}-living-hint`} className="text-xs text-muted-foreground">
+            Their details are hidden on screen and left out of every export. They stay in this
+            browser until you untick this.
+          </p>
+        </div>
+        {draft.living ? (
+          <p
+            role="note"
+            className="rounded-md border border-border bg-muted p-3 text-sm"
+            data-testid="living-withheld"
+          >
+            Details withheld while this person is marked living.
+          </p>
+        ) : null}
+        <fieldset className="grid grid-cols-2 gap-3" hidden={Boolean(draft.living)}>
           <legend className="mb-1.5 text-sm font-medium">Birth</legend>
           <Field id={`${uid}-bd`} label="Date" hint='Free text, e.g. "about 1950"'>
             {(a) => (
@@ -145,8 +172,14 @@ function PersonEditor({ person }: { person: Person }) {
               />
             )}
           </Field>
+          <ResearchFields
+            label="Birth"
+            conf={draft.birth.conf}
+            src={draft.birth.src}
+            onChange={(v) => set("birth", { ...draft.birth, conf: v.conf, src: v.src })}
+          />
         </fieldset>
-        <fieldset className="grid grid-cols-2 gap-3">
+        <fieldset className="grid grid-cols-2 gap-3" hidden={Boolean(draft.living)}>
           <legend className="mb-1.5 text-sm font-medium">Death</legend>
           <Field id={`${uid}-dd`} label="Date">
             {(a) => (
@@ -170,19 +203,42 @@ function PersonEditor({ person }: { person: Person }) {
               />
             )}
           </Field>
+          <ResearchFields
+            label="Death"
+            conf={draft.death.conf}
+            src={draft.death.src}
+            onChange={(v) => set("death", { ...draft.death, conf: v.conf, src: v.src })}
+          />
         </fieldset>
-        <Field id={`${uid}-notes`} label="Notes" hint={`${draft.notes.length}/${LIMITS.notes}`}>
-          {(a) => (
-            <textarea
-              {...a}
-              className={textarea}
-              value={draft.notes}
-              maxLength={LIMITS.notes}
-              onChange={(e) => set("notes", e.target.value)}
+        <div className="grid gap-3" hidden={Boolean(draft.living)}>
+          <Field id={`${uid}-notes`} label="Notes" hint={`${draft.notes.length}/${LIMITS.notes}`}>
+            {(a) => (
+              <textarea
+                {...a}
+                className={textarea}
+                value={draft.notes}
+                maxLength={LIMITS.notes}
+                onChange={(e) => set("notes", e.target.value)}
+              />
+            )}
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <ResearchFields
+              label="Notes"
+              conf={draft.noteConf}
+              src={draft.noteSrc}
+              onChange={(v) => {
+                setSaved(false);
+                setDraft((d) => ({ ...d, noteConf: v.conf, noteSrc: v.src }));
+              }}
             />
-          )}
-        </Field>
-        <div className="flex flex-col gap-2">
+          </div>
+          <ResearchLog
+            log={draft.log ?? []}
+            onChange={(l) => set("log", l.length ? l : undefined)}
+          />
+        </div>
+        <div className="flex flex-col gap-2" hidden={Boolean(draft.living)}>
           <span className="text-sm font-medium">Photo (optional)</span>
           <div className="flex items-center gap-3">
             {draft.photo ? (
@@ -308,6 +364,7 @@ function PersonEditor({ person }: { person: Person }) {
                 />
                 Partnership ended
               </label>
+              <MarriageEditor familyId={p.familyId} />
               <Button
                 type="button"
                 variant="ghost"
@@ -371,9 +428,7 @@ function PersonEditor({ person }: { person: Person }) {
               >
                 {name(id)}
               </button>{" "}
-              <span className="text-muted-foreground">
-                {lifespan(tree.people[id]!.birth, tree.people[id]!.death)}
-              </span>
+              <span className="text-muted-foreground">{lifeLabel(tree.people[id]!)}</span>
             </li>
           ))}
         </RelList>
@@ -405,6 +460,163 @@ function PersonEditor({ person }: { person: Person }) {
         </div>
       </Dialog>
     </div>
+  );
+}
+
+/** Marriage date, place, confidence and source for one family. Saved explicitly, so typing is not undo noise. */
+function MarriageEditor({ familyId }: { familyId: string }) {
+  const uid = useId();
+  const marriage = useFamily((s) => s.tree.families[familyId]?.marriage);
+  const apply = useFamily((s) => s.apply);
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(marriage);
+  if (!marriage || !draft) return null;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(marriage);
+  return (
+    <div className="basis-full">
+      <button
+        type="button"
+        className="text-xs text-link underline underline-offset-2"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {open ? "Hide marriage details" : "Marriage details"}
+        {marriage.date ? ` (${marriage.date})` : ""}
+      </button>
+      {open ? (
+        <div className="mt-2 grid grid-cols-2 gap-3 rounded-md border border-border p-3">
+          <Field id={`${uid}-md`} label="Marriage date">
+            {(a) => (
+              <Input
+                {...a}
+                value={draft.date}
+                maxLength={LIMITS.date}
+                autoComplete="off"
+                onChange={(e) => setDraft({ ...draft, date: e.target.value })}
+              />
+            )}
+          </Field>
+          <Field id={`${uid}-mp`} label="Marriage place">
+            {(a) => (
+              <Input
+                {...a}
+                value={draft.place}
+                maxLength={LIMITS.place}
+                autoComplete="off"
+                onChange={(e) => setDraft({ ...draft, place: e.target.value })}
+              />
+            )}
+          </Field>
+          <ResearchFields
+            label="Marriage"
+            conf={draft.conf as Tier | undefined}
+            src={draft.src}
+            onChange={(v) => setDraft({ ...draft, conf: v.conf, src: v.src })}
+          />
+          <div className="col-span-2">
+            <Button
+              type="button"
+              size="sm"
+              disabled={!dirty}
+              onClick={() => apply((t) => ops.updateFamily(t, familyId, { marriage: draft }))}
+            >
+              Save marriage details
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ResearchLog({
+  log,
+  onChange,
+}: {
+  log: Array<{ date: string; text: string }>;
+  onChange: (l: Array<{ date: string; text: string }>) => void;
+}) {
+  const uid = useId();
+  const [date, setDate] = useState("");
+  const [text, setText] = useState("");
+  const full = log.length >= LIMITS.logEntries;
+  return (
+    <section
+      aria-labelledby={`${uid}-h`}
+      className="flex flex-col gap-2"
+      data-testid="research-log"
+    >
+      <h3 id={`${uid}-h`} className="text-sm font-medium">
+        Research log
+      </h3>
+      <p className="text-xs text-muted-foreground">
+        What you found, where, and what you changed. Saved with the person.
+      </p>
+      {log.length ? (
+        <ol className="grid gap-1.5 text-sm" aria-label="Research log entries">
+          {log.map((l, i) => (
+            <li
+              key={i}
+              className="flex items-start justify-between gap-2 rounded-md border border-border p-2"
+            >
+              <span>
+                {l.date ? <span className="mr-2 font-medium tabular-nums">{l.date}</span> : null}
+                <span className="whitespace-pre-wrap">{l.text}</span>
+              </span>
+              <button
+                type="button"
+                className="shrink-0 text-xs text-link underline underline-offset-2"
+                aria-label={`Remove log entry ${i + 1}`}
+                onClick={() => onChange(log.filter((_, j) => j !== i))}
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      <div className="grid grid-cols-[8rem_1fr] gap-2">
+        <Field id={`${uid}-d`} label="Entry date">
+          {(a) => (
+            <Input
+              {...a}
+              value={date}
+              maxLength={20}
+              placeholder="2026-01-12"
+              onChange={(e) => setDate(e.target.value)}
+              autoComplete="off"
+            />
+          )}
+        </Field>
+        <Field id={`${uid}-t`} label="Entry">
+          {(a) => (
+            <Input
+              {...a}
+              value={text}
+              maxLength={LIMITS.logText}
+              onChange={(e) => setText(e.target.value)}
+              autoComplete="off"
+            />
+          )}
+        </Field>
+      </div>
+      <div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!text.trim() || full}
+          onClick={() => {
+            onChange([...log, { date: date.trim(), text: text.trim() }]);
+            setDate("");
+            setText("");
+          }}
+        >
+          Add to log
+        </Button>
+        {full ? <span className="ml-2 text-xs text-muted-foreground">The log is full.</span> : null}
+      </div>
+    </section>
   );
 }
 
@@ -597,8 +809,7 @@ function AddRelative({ personId }: { personId: string }) {
                 <option value="">Choose a person</option>
                 {others.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {displayName(p)}{" "}
-                    {lifespan(p.birth, p.death) ? `(${lifespan(p.birth, p.death)})` : ""}
+                    {displayName(p)} {lifeLabel(p) ? `(${lifeLabel(p)})` : ""}
                   </option>
                 ))}
               </Select>

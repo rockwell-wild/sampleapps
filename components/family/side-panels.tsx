@@ -2,12 +2,13 @@
 
 import { useId, useMemo, useState } from "react";
 import { Field, Input, Select } from "@/components/ui/field";
-import { lifespan } from "@/lib/family/dates";
+import { lifeLabel } from "@/lib/family/dates";
 import { buildGraph } from "@/lib/family/graph";
 import { applyRelation, previewRelation, type BuilderRelation } from "@/lib/family/builder";
 import { findRelationship } from "@/lib/family/relationship";
 import { searchPeople } from "@/lib/family/search";
 import { useFamily } from "@/lib/family/store";
+import { useViewTree } from "@/lib/family/use-view-tree";
 import {
   PARTNER_KINDS,
   PEDIGREES,
@@ -16,11 +17,12 @@ import {
   type Pedigree,
 } from "@/lib/family/types";
 import { Button } from "@/components/ui/button";
+import { auditSources } from "@/lib/family/audit";
 import { validateTree } from "@/lib/family/validate";
 
 export function PeopleList() {
   const uid = useId();
-  const tree = useFamily((s) => s.tree);
+  const tree = useViewTree();
   const focusId = useFamily((s) => s.focusId);
   const selectedId = useFamily((s) => s.selectedId);
   const setFocus = useFamily((s) => s.setFocus);
@@ -62,7 +64,7 @@ export function PeopleList() {
                   <span className="ml-2 text-xs text-muted-foreground">(tree centered here)</span>
                 ) : null}
               </span>
-              <span className="text-xs text-muted-foreground">{lifespan(p.birth, p.death)}</span>
+              <span className="text-xs text-muted-foreground">{lifeLabel(p)}</span>
             </button>
           </li>
         ))}
@@ -91,7 +93,7 @@ export function RelationshipFinder() {
       <option value="">Choose a person</option>
       {people.map((p) => (
         <option key={p.id} value={p.id}>
-          {displayName(p)} {lifespan(p.birth, p.death) ? `(${lifespan(p.birth, p.death)})` : ""}
+          {displayName(p)} {lifeLabel(p) ? `(${lifeLabel(p)})` : ""}
         </option>
       ))}
     </>
@@ -132,8 +134,40 @@ export function ChecksPanel() {
   const tree = useFamily((s) => s.tree);
   const select = useFamily((s) => s.select);
   const warnings = useMemo(() => validateTree(tree), [tree]);
+  const audit = useMemo(() => auditSources(tree), [tree]);
   return (
     <div className="flex flex-col gap-3">
+      {audit.length ? (
+        <section aria-labelledby="audit-h" data-testid="audit-list">
+          <h3 id="audit-h" className="text-sm font-semibold">
+            Sources and confidence
+          </h3>
+          <ul className="mt-2 flex flex-col gap-2">
+            {audit.map((a, i) => (
+              <li
+                key={i}
+                className="rounded-md border border-border p-2 text-sm"
+                data-audit={a.code}
+              >
+                <span className="font-medium text-[var(--warning)]">Check: </span>
+                {a.message}
+                <div className="mt-1 flex flex-wrap gap-2">
+                  {a.personIds.slice(0, 3).map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className="text-link underline underline-offset-2"
+                      onClick={() => select(id)}
+                    >
+                      Open {displayName(tree.people[id]!)}
+                    </button>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <p className="text-sm text-muted-foreground">
         These checks are advice only. Nothing is blocked, because real family records are often
         incomplete or unusual.
@@ -159,7 +193,7 @@ export function ChecksPanel() {
             </li>
           ))}
         </ul>
-      ) : (
+      ) : audit.length ? null : (
         <p className="text-sm" data-testid="no-warnings">
           No problems found.
         </p>
@@ -201,7 +235,7 @@ export function RelationshipBuilder() {
       <option value="">Choose a person</option>
       {people.map((p) => (
         <option key={p.id} value={p.id}>
-          {displayName(p)} {lifespan(p.birth, p.death) ? `(${lifespan(p.birth, p.death)})` : ""}
+          {displayName(p)} {lifeLabel(p) ? `(${lifeLabel(p)})` : ""}
         </option>
       ))}
     </>
