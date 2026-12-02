@@ -1,5 +1,6 @@
 "use client";
 
+import { clipBody } from "./log-format";
 import { useApiLog } from "./log-store";
 import { HEADER_REQUEST_ID, HEADER_SOURCE, type ApiErrorBody, type ApiSource } from "./types";
 
@@ -36,6 +37,7 @@ export async function apiFetch<T>(path: string, opts: ApiFetchOptions = {}): Pro
   let status = 0;
   let responseBody: unknown = null;
   let serverRequestId: string | null = null;
+  let serverMs: number | undefined;
   try {
     const res = await fetch(path, {
       method,
@@ -51,6 +53,8 @@ export async function apiFetch<T>(path: string, opts: ApiFetchOptions = {}): Pro
     });
     status = res.status;
     serverRequestId = res.headers.get(HEADER_REQUEST_ID);
+    const timing = /dur=(\d+(?:\.\d+)?)/.exec(res.headers.get("server-timing") ?? "");
+    if (timing) serverMs = Number(timing[1]);
     const text = await res.text();
     try {
       responseBody = text ? JSON.parse(text) : null;
@@ -70,8 +74,9 @@ export async function apiFetch<T>(path: string, opts: ApiFetchOptions = {}): Pro
       status,
       latencyMs: Math.round(performance.now() - t0),
       source,
-      request: opts.body ?? null,
-      response: responseBody,
+      serverMs,
+      request: clipBody(opts.body ?? null),
+      response: clipBody(responseBody),
     });
   }
 }

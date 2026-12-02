@@ -16,7 +16,10 @@ export interface ApiLogEvent {
   method: string;
   path: string; // path + query
   status: number;
+  /** Total time as seen by the caller. */
   latencyMs: number;
+  /** Time spent in the server handler (from the Server-Timing response header), when known. */
+  serverMs?: number;
   source: ApiSource;
   request: unknown;
   response: unknown;
