@@ -10,12 +10,14 @@ export function Dialog({
   title,
   children,
   className,
+  panelClassName,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: React.ReactNode;
   className?: string;
+  panelClassName?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -37,7 +39,7 @@ export function Dialog({
       )}
     >
       {open ? (
-        <div className="flex max-h-[85vh] flex-col gap-4 overflow-auto p-5">
+        <div className={cn("flex max-h-[85vh] flex-col gap-4 overflow-auto p-5", panelClassName)}>
           <h2 id={titleId} className="text-lg font-semibold">
             {title}
           </h2>

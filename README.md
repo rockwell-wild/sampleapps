@@ -3,8 +3,15 @@
 Public portfolio of working sample apps. **All data is fictional.** Not affiliated with any employer or vendor.
 
 - `/` landing page with a card per app
-- `/quote-to-cash` quote-to-cash demo (in progress)
-- `/family-tree` privacy-first family tree (in progress, fully client-side)
+- `/tour` guided tour: the happy path of each app in about 2 minutes
+- `/quote-to-cash` quote-to-cash demo: pricing and rules engines, 3D configurator, contract redlines, signing, amendments, API panel, assistant
+- `/family-tree` privacy-first family tree, fully client-side
+
+Each app has an **About this app** drawer with an architecture diagram, the stack and why, and what is simplified.
+
+## Architecture at a glance
+
+One Next.js App Router project on Vercel. `proxy.ts` mints a signed anonymous session cookie for `/api/*` and `/quote-to-cash/*` only. Every `/api/v1/*` route is an `defineEndpoint` handler (`lib/api/endpoint.ts`) that applies per-IP and per-session rate limits, a body size limit and strict zod validation, then runs against a Redis or in-memory store. The assistant calls the same handlers in-process. The Family Tree has no server component at all (see its section). `lib/about/content.ts` holds the About content and diagrams; `lib/about/tour.ts` the tour steps.
 
 ## Local setup
 
@@ -206,3 +213,32 @@ A privacy-first family tree app. **Everything runs in the browser.** There is no
 **Photos** are optional, resized in the browser to a small JPEG data URL (type and size checked, at most 200,000 characters), and stored only with the tree.
 
 **Known limits.** One tree at a time, no merge on import, names with multiple alternates and sources are not modeled, up to 1,000 people, and very large trees are shown around the focus person rather than all at once.
+
+## Tour, About drawers, accessibility and performance (milestone 9)
+
+**Tour** (`/tour`, `components/tour`): a stepper over data in `lib/about/tour.ts`. Each step explains what to notice and links into the real app. Moving between steps moves focus to the step heading. Edit the data file to change the tour.
+
+**About drawers** (`components/about`): a native modal `<dialog>` as a side drawer (focus trap, Escape, focus return for free). The architecture diagrams are plain SVG generated from data (`ArchitectureDiagram`), themed with the same CSS variables, with a text equivalent under each figure. No Mermaid runtime is shipped; the diagram is data, so it costs no client JavaScript on pages that do not open it.
+
+**Accessibility**: skip link, landmarks, visible focus, keyboard operation everywhere (including the tree and the redline editor), `prefers-reduced-motion` respected, and axe (WCAG 2.2 AA tags) runs in light and dark mode on the landing page, tour, Quote-to-Cash pages, API panel, assistant, Family Tree tabs and both About drawers.
+
+**Performance** (Lighthouse 12, desktop defaults, production build, local): landing page performance 96, accessibility 100, best practices 96, SEO 100. Tour 97, Quote-to-Cash account 91, Family Tree 84 (largest JavaScript bundle; the layout library and editor code are split per route). Numbers vary by machine; re-run with `npx lighthouse http://localhost:3000 --view` against `npm run build && npm start`.
+
+## Environment variables
+
+| Variable                                                 | Used by                     | Notes                                                 |
+| -------------------------------------------------------- | --------------------------- | ----------------------------------------------------- |
+| `SESSION_SECRET`                                         | session cookie, proxy       | Required in production. 32+ random characters.        |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`     | store, rate limits, budgets | Required in production unless `ALLOW_MEMORY_STORE=1`. |
+| `GROQ_API_KEY`                                           | `/api/chat` only            | Server only, never logged or sent to the client.      |
+| `CHAT_ENABLED`                                           | chat kill switch            | `false` disables the assistant.                       |
+| `CHAT_DAILY_TOKEN_BUDGET`                                | chat cost cap               | Default 500,000 tokens per UTC day.                   |
+| `ALLOW_MEMORY_STORE`                                     | local and CI                | Never set in production.                              |
+| `RATE_LIMIT_MULTIPLIER`, `ALLOW_CHAT_MOCK`, `CHAT_BOTID` | test server only            | Ignored when `VERCEL` is set.                         |
+
+## Deploy checklist
+
+1. Import the repo in Vercel (framework preset Next.js, `vercel.json` pins it).
+2. Add Upstash Redis from the Marketplace, and set `SESSION_SECRET` and `GROQ_API_KEY`.
+3. Optional: a Vercel WAF rate-limit rule on `/api/chat` as a second layer.
+4. Check the preview: tour, a quote-to-cash run, one assistant message, the family tree.
