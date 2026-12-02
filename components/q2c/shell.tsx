@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/api/client";
 import { ApiPanel, usePanelInsets } from "@/components/q2c/api-panel/api-panel";
+import { AboutDrawer } from "@/components/about/about-drawer";
 import { ChatDrawer, ChatToggle } from "@/components/q2c/chat/chat-drawer";
 import { cn } from "@/lib/utils";
 
@@ -104,6 +105,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
               {resetError}
             </p>
           ) : null}
+          <AboutDrawer app="q2c" />
           <ChatToggle />
           <Button variant="outline" size="sm" onClick={reset} disabled={resetting}>
             <RotateCcw aria-hidden className="size-4" />

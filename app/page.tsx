@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { AppCard } from "@/components/app-card";
+import { buttonVariants } from "@/components/ui/button";
 
 export default function Home() {
   return (
@@ -8,6 +10,11 @@ export default function Home() {
         <p className="mt-4 text-lg text-muted-foreground">
           Two working demos built to show how I design and integrate business software. Everything
           is fictional and resets on demand.
+        </p>
+        <p className="mt-6">
+          <Link href="/tour" className={buttonVariants({ variant: "outline" })}>
+            Take the 2 minute guided tour
+          </Link>
         </p>
       </header>
       <section aria-label="Sample apps" className="grid gap-6 md:grid-cols-2">

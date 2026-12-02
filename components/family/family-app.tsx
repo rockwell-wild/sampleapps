@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { UserPlus } from "lucide-react";
+import { AboutDrawer } from "@/components/about/about-drawer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataMenu } from "@/components/family/data-menu";
@@ -98,6 +99,7 @@ export function FamilyApp() {
             </nav>
             <h1 className="text-2xl font-bold">Family Tree Builder</h1>
           </div>
+          <AboutDrawer app="family" />
           {tree.sample ? (
             <Badge data-testid="sample-badge" className="text-sm">
               Sample data: a fictional family. Any resemblance to real people is coincidental.
