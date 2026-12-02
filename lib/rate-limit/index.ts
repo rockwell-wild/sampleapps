@@ -18,8 +18,22 @@ const g = globalThis as unknown as {
   __rlUpstash?: Map<PolicyName, Ratelimit>;
 };
 
+/**
+ * Test-server only: scales every limit (e.g. so a whole Playwright suite, which mints many
+ * sessions from one IP, does not trip the per-IP session cap). Unset in production, so 1.
+ */
+function limitMultiplier(): number {
+  const n = Number(process.env.RATE_LIMIT_MULTIPLIER ?? 1);
+  return Number.isFinite(n) ? Math.min(Math.max(Math.floor(n), 1), 1000) : 1;
+}
+
+export function effectivePolicy(policy: PolicyName) {
+  const p = POLICIES[policy];
+  return { limit: p.limit * limitMultiplier(), windowSeconds: p.windowSeconds };
+}
+
 function memoryLimit(policy: PolicyName, key: string, now = Date.now()): LimitResult {
-  const { limit, windowSeconds } = POLICIES[policy];
+  const { limit, windowSeconds } = effectivePolicy(policy);
   const buckets: MemBuckets = (g.__rlMem ??= new Map());
   const id = `${policy}:${key}`;
   const windowMs = windowSeconds * 1000;
@@ -39,7 +53,7 @@ function upstashFor(policy: PolicyName): Ratelimit | null {
   const cache = (g.__rlUpstash ??= new Map());
   let rl = cache.get(policy);
   if (!rl) {
-    const { limit, windowSeconds } = POLICIES[policy];
+    const { limit, windowSeconds } = effectivePolicy(policy);
     rl = new Ratelimit({
       redis,
       limiter: Ratelimit.slidingWindow(limit, `${windowSeconds} s`),

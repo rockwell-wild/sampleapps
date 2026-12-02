@@ -5,7 +5,7 @@ import { SESSION_TTL_SECONDS } from "@/lib/session/sign";
 
 /** Hard cap on records per session, across all kinds (storage and abuse control). */
 export const MAX_RECORDS_PER_SESSION = 200;
-export const KINDS = ["account", "order"] as const;
+export const KINDS = ["account", "order", "contract", "contractver"] as const;
 export type Kind = (typeof KINDS)[number];
 
 const key = (sid: string, kind: Kind) => `s:${sid}:${kind}`;

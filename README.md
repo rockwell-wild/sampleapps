@@ -76,3 +76,19 @@ The Altis desk uses the same rules engine and pricing engine as every other prod
 `desk-viewer.tsx` picks the renderer. The three.js bundle is lazy-loaded (`React.lazy`) and only fetched on the desk page, and only when the 3D view is shown. The static view is used while the bundle loads, when WebGL is unavailable or the scene fails, and by default under `prefers-reduced-motion` (with an "Show interactive 3D view" opt-in). The canvas is `aria-hidden`; assistive tech gets a live text description, and camera angles are keyboard-operable buttons.
 
 Price and model update in the same React render because both derive from one `selection` state.
+
+## Contracts and the redline editor (`lib/contracts`, `lib/editor`, `components/q2c/contract`)
+
+**Generation.** `generateContractDoc` turns an account and order into one ProseMirror document: a Master Services Agreement built from the clause library (`lib/contracts/clauses.ts`, `{{variables}}` for payment terms, term length, governing law placeholder, limitation of liability) followed by an Order Form with a table of every line (configuration summary, term, ramp or uplift schedule, net price). Variables resolve strictly: a missing or empty one throws instead of printing a blank.
+
+**State machine** (`lib/contracts/state.ts`): Draft > In Review > Approved > Signed > Active. Draft and In Review are editable. Approval is refused while tracked changes are pending. Approved is read-only (reopen to edit). Signed and Active are reached only by signing (milestone 5), after which editing is locked for good. The server enforces all of this, not just the UI.
+
+**Editor.** Raw ProseMirror with `@handlewithcare/prosemirror-suggest-changes` (MIT, pinned to an exact version) for tracked insertions, deletions and formatting changes, including block-level changes (split or join paragraphs, rows, list items). The library's marks carry only an id, so `lib/editor/changes.ts` adds attribution: a custom id generator records who and when in a side table that is saved with the contract and pruned to live changes. Comments are a separate `comment` mark whose thread lives in the contract record. Redlines render as underlined insertions and struck deletions; hover shows `author, time`. Sidebar cards are aligned to the changed text and re-laid out when any card changes height.
+
+**Headless edits.** The same schema and change logic run on the server without a DOM (`suggestReplace`, `resolveChange`), which is how the chatbot (milestone 7) applies "a text edit as a tracked suggestion" through `POST /api/v1/contracts/:id/suggestions`. Attribution is `Assistant` there and `You` for UI edits.
+
+**Versions.** Every save is a new version with an immutable snapshot (stored as its own record so a contract never grows unbounded). A no-op save creates nothing. The diff compares the accepted-view text of any two versions, word by word.
+
+**Safety.** The schema has no link or image nodes, so a document cannot carry URLs or remote content. Server-side `parseDoc` rejects anything outside the schema, saves are capped at 256 KB and 20 versions, and `rev` checks prevent lost updates.
+
+**Intentionally simplified.** One reviewer identity ("You"), no real-time collaboration, no table-structure tracking beyond what the library provides, and the diff is plain text (no formatting diff).

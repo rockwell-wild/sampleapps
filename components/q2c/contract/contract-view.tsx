@@ -1,0 +1,262 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
+import { RelatedRecords } from "@/components/q2c/related-records";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import type { Account } from "@/lib/accounts/schema";
+import { ApiClientError, apiFetch } from "@/lib/api/client";
+import { isLocked, STATUS_LABEL } from "@/lib/contracts/state";
+import type { Contract, ContractStatus } from "@/lib/contracts/types";
+import type { Order } from "@/lib/orders/types";
+import { cn } from "@/lib/utils";
+import { formatWhen } from "./bubbles";
+import { VersionHistory } from "./version-history";
+
+// ProseMirror and the editor UI are only fetched on this page.
+const ContractEditor = dynamic(() => import("./contract-editor"), {
+  ssr: false,
+  loading: () => (
+    <p className="text-sm text-muted-foreground" role="status">
+      Loading editor…
+    </p>
+  ),
+});
+
+const STEPS: ContractStatus[] = ["draft", "in_review", "approved", "signed", "active"];
+
+function Stepper({ status }: { status: ContractStatus }) {
+  const idx = STEPS.indexOf(status);
+  return (
+    <ol
+      aria-label="Contract status"
+      className="flex flex-wrap gap-2 text-sm"
+      data-testid="status-stepper"
+    >
+      {STEPS.map((s, i) => (
+        <li
+          key={s}
+          aria-current={i === idx ? "step" : undefined}
+          className={cn(
+            "rounded-full border px-3 py-1",
+            i === idx
+              ? "border-primary bg-primary text-primary-foreground"
+              : i < idx
+                ? "border-border bg-muted"
+                : "border-border text-muted-foreground",
+          )}
+        >
+          <span className="sr-only">
+            {i < idx ? "Completed: " : i === idx ? "Current: " : "Upcoming: "}
+          </span>
+          {STATUS_LABEL[s]}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function ContractView({ contractId }: { contractId: string }) {
+  const [contract, setContract] = useState<Contract | null>(null);
+  const [order, setOrder] = useState<Order | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [relatedKey, setRelatedKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const c = await apiFetch<Contract>(`/api/v1/contracts/${contractId}`);
+        const [o, a] = await Promise.all([
+          apiFetch<Order>(`/api/v1/orders/${c.orderId}`),
+          apiFetch<Account>(`/api/v1/accounts/${c.accountId}`),
+        ]);
+        if (cancelled) return;
+        setContract(c);
+        setOrder(o);
+        setAccount(a);
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load contract");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [contractId]);
+
+  const onSaved = useCallback((c: Contract) => {
+    setContract(c);
+    setRelatedKey((k) => k + 1);
+  }, []);
+
+  async function transition(to: "draft" | "in_review" | "approved") {
+    if (!contract) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      setContract(
+        await apiFetch<Contract>(`/api/v1/contracts/${contract.id}/transition`, {
+          method: "POST",
+          body: { to },
+        }),
+      );
+    } catch (e) {
+      setActionError(
+        e instanceof ApiClientError || e instanceof Error ? e.message : "Could not change status",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (error && !contract) {
+    return (
+      <>
+        <Breadcrumbs
+          items={[
+            { label: "Quote-to-Cash" },
+            { label: "Contracts", href: "/quote-to-cash/contracts" },
+            { label: "Not found" },
+          ]}
+        />
+        <p role="alert" className="text-danger">
+          {error}
+        </p>
+      </>
+    );
+  }
+  if (!contract)
+    return (
+      <p role="status" className="text-muted-foreground">
+        Loading contract…
+      </p>
+    );
+
+  const crumbs = [
+    { label: account?.name ?? "Account", href: "/quote-to-cash/account" },
+    { label: order?.number ?? "Order", href: `/quote-to-cash/orders/${contract.orderId}` },
+    { label: contract.number },
+  ];
+  const locked = isLocked(contract.status);
+  const saveFirst = dirty ? "Save your changes first." : undefined;
+
+  return (
+    <>
+      <Breadcrumbs items={crumbs} />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold">
+            Contract {contract.number}{" "}
+            <Badge className="ml-2 align-middle">{STATUS_LABEL[contract.status]}</Badge>
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Master Services Agreement and Order Form for{" "}
+            <Link
+              href={`/quote-to-cash/orders/${contract.orderId}`}
+              className="text-link underline"
+            >
+              {order?.number}
+            </Link>
+            . Version {contract.version}, updated {formatWhen(contract.updatedAt)}.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {contract.status === "draft" ? (
+            <Button
+              onClick={() => void transition("in_review")}
+              disabled={busy || dirty}
+              title={saveFirst}
+            >
+              Send for review
+            </Button>
+          ) : null}
+          {contract.status === "in_review" ? (
+            <>
+              <Button
+                variant="outline"
+                onClick={() => void transition("draft")}
+                disabled={busy || dirty}
+                title={saveFirst}
+              >
+                Back to draft
+              </Button>
+              <Button
+                onClick={() => void transition("approved")}
+                disabled={busy || dirty}
+                title={saveFirst}
+              >
+                Approve
+              </Button>
+            </>
+          ) : null}
+          {contract.status === "approved" ? (
+            <Button variant="outline" onClick={() => void transition("in_review")} disabled={busy}>
+              Reopen for review
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="mt-4">
+        <Stepper status={contract.status} />
+      </div>
+      <div aria-live="polite" className="mt-3 min-h-5 text-sm">
+        {actionError ? (
+          <p role="alert" className="text-danger">
+            {actionError}
+          </p>
+        ) : null}
+        {dirty && (contract.status === "draft" || contract.status === "in_review") ? (
+          <p className="text-muted-foreground">Save a version before changing status.</p>
+        ) : null}
+      </div>
+      {contract.status === "approved" ? (
+        <p role="status" className="mt-2 rounded-md border border-border bg-muted p-3 text-sm">
+          Approved. The document is read-only. Reopen for review to edit it.
+        </p>
+      ) : null}
+      {locked ? (
+        <p role="status" className="mt-2 rounded-md border border-border bg-muted p-3 text-sm">
+          This contract is {STATUS_LABEL[contract.status].toLowerCase()} and locked. Edits are no
+          longer possible.
+        </p>
+      ) : null}
+
+      <div className="mt-5">
+        <ContractEditor contract={contract} onSaved={onSaved} onDirtyChange={setDirty} />
+      </div>
+
+      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <VersionHistory contract={contract} />
+        <div className="grid content-start gap-6">
+          <RelatedRecords type="contract" id={contract.id} refreshKey={relatedKey} />
+          <section
+            aria-labelledby="history-h"
+            className="rounded-xl border border-border bg-card p-4"
+          >
+            <h2 id="history-h" className="text-base font-semibold">
+              Status history
+            </h2>
+            <ol className="mt-2 grid gap-1.5 text-sm">
+              {contract.history.map((h, i) => (
+                <li key={i}>
+                  <span className="font-medium">{STATUS_LABEL[h.to]}</span>{" "}
+                  <span className="text-muted-foreground">
+                    by {h.by}, {formatWhen(h.at)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}

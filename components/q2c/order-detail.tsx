@@ -1,15 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { orderTotal } from "@/components/q2c/orders-view";
+import { RelatedRecords } from "@/components/q2c/related-records";
 import { ScheduleTable, TraceTable } from "@/components/q2c/trace-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Account } from "@/lib/accounts/schema";
-import { apiFetch } from "@/lib/api/client";
+import { ApiClientError, apiFetch } from "@/lib/api/client";
+import type { Contract } from "@/lib/contracts/types";
+import { FileSignature } from "lucide-react";
 import { formatBps, formatMoney } from "@/lib/money";
 import type { Order } from "@/lib/orders/types";
 import { useQtcUi } from "@/lib/q2c/store";
@@ -19,6 +23,8 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const [account, setAccount] = useState<Account | null>(null);
   const [error, setError] = useState<string | null>(null);
   const showMargin = useQtcUi((s) => s.showMargin);
+  const router = useRouter();
+  const [generating, setGenerating] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -38,6 +44,28 @@ export function OrderDetail({ orderId }: { orderId: string }) {
       cancelled = true;
     };
   }, [orderId]);
+
+  async function generateContract() {
+    setGenerating(true);
+    setError(null);
+    try {
+      const c = await apiFetch<Contract>("/api/v1/contracts", {
+        method: "POST",
+        body: { orderId },
+      });
+      router.push(`/quote-to-cash/contracts/${c.id}`);
+    } catch (e) {
+      if (e instanceof ApiClientError && e.body?.error.code === "contract_exists") {
+        const id = (e.body.error.details as { contractId?: string } | undefined)?.contractId;
+        if (id) {
+          router.push(`/quote-to-cash/contracts/${id}`);
+          return;
+        }
+      }
+      setError(e instanceof Error ? e.message : "Could not generate contract");
+      setGenerating(false);
+    }
+  }
 
   async function removeLine(lineId: string) {
     try {
@@ -217,9 +245,22 @@ export function OrderDetail({ orderId }: { orderId: string }) {
             </div>
           ) : null}
         </dl>
-        <p className="mt-4 text-xs text-muted-foreground">
-          Contract generation, redlines and signing arrive in the next milestones.
-        </p>
+        <Button
+          className="mt-4 w-full"
+          onClick={generateContract}
+          disabled={generating || order.lines.length === 0}
+        >
+          <FileSignature aria-hidden className="size-4" />
+          {generating ? "Generating…" : "Generate contract"}
+        </Button>
+        {order.lines.length === 0 ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Add at least one line to generate a contract.
+          </p>
+        ) : null}
+        <div className="mt-6">
+          <RelatedRecords type="order" id={order.id} refreshKey={generating ? 1 : 0} />
+        </div>
       </section>
     </>
   );
