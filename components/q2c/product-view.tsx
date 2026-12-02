@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, ShoppingCart } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { ConfigPanel } from "@/components/q2c/config-panel";
+import { DeskViewer } from "@/components/q2c/desk/desk-viewer";
 import { ScheduleTable, TraceTable } from "@/components/q2c/trace-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -240,6 +241,8 @@ export function ProductView({ productId }: { productId: string }) {
               </Field>
             ) : null}
           </div>
+
+          {product.viewer === "desk" ? <DeskViewer selection={selection} /> : null}
 
           {product.config && evaluation ? (
             <ConfigPanel

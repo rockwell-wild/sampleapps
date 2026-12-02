@@ -1,0 +1,159 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const DESK_URL = "/quote-to-cash/catalog/altis-desk";
+
+async function axe(page: Page) {
+  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(
+    r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`),
+  ).toEqual([]);
+}
+
+test.describe("3D desk configurator", () => {
+  test("renders a WebGL canvas and updates model and price together", async ({ page }) => {
+    const external: string[] = [];
+    const origin = new URL(String(test.info().project.use.baseURL)).origin;
+    page.on("request", (r) => {
+      const u = r.url();
+      if (!u.startsWith(origin) && !u.startsWith("data:") && !u.startsWith("blob:"))
+        external.push(u);
+    });
+    await page.goto(DESK_URL);
+    const viewer = page.getByTestId("desk-viewer");
+    await expect(viewer).toHaveAttribute("data-mode", "3d");
+    await expect(page.getByTestId("desk-canvas").locator("canvas")).toBeVisible();
+
+    const desc = page.getByTestId("desk-description");
+    await expect(desc).toHaveText(
+      "Standing desk, 150 centimetre oak top, black frame, no accessory.",
+    );
+    const before = await page.getByTestId("net-total").textContent();
+
+    await page.getByLabel(/^180 cm/).check();
+    // Model description and price both reflect the change at once (same React render).
+    await expect(desc).toContainText("180 centimetre");
+    await expect(page.getByTestId("net-total")).not.toHaveText(before!);
+
+    await page.getByLabel(/^Walnut/).check();
+    await page.getByLabel(/^White\s*\+\$20/).check(); // white frame
+    await page.getByLabel(/^Monitor arm/).check();
+    await expect(desc).toHaveText(
+      "Standing desk, 180 centimetre walnut top, white frame, monitor arm.",
+    );
+    // list 480 + 120 + 80 + 20 + 95 = 795 per desk, 4 desks = 3,180
+    await expect(page.getByTestId("net-total")).toHaveText("$3,180.00");
+
+    expect(external).toEqual([]);
+    await axe(page);
+  });
+
+  test("camera presets are keyboard operable and expose pressed state", async ({ page }) => {
+    await page.goto(DESK_URL);
+    await expect(page.getByTestId("desk-canvas").locator("canvas")).toBeVisible();
+    const front = page.getByRole("button", { name: "Front" });
+    await front.focus();
+    await page.keyboard.press("Enter");
+    await expect(front).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Perspective" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  test("option rules still explain themselves next to the viewer", async ({ page }) => {
+    await page.goto(DESK_URL);
+    await page.getByLabel(/^120 cm/).check();
+    await expect(page.getByLabel(/Cable tray/)).toHaveAttribute("aria-disabled", "true");
+    await expect(page.getByText("The cable tray does not fit the 120 cm top.")).toBeVisible();
+    await expect(page.getByTestId("desk-description")).toContainText("120 centimetre");
+  });
+
+  test("falls back to a static view when WebGL is unavailable", async ({ page }) => {
+    await page.addInitScript(() => {
+      const orig = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (
+        this: HTMLCanvasElement,
+        type: string,
+        ...rest: unknown[]
+      ) {
+        if (type === "webgl" || type === "webgl2" || type === "experimental-webgl") return null;
+        return (orig as (...a: unknown[]) => unknown).call(this, type, ...rest) as never;
+      } as typeof orig;
+    });
+    await page.goto(DESK_URL);
+    const viewer = page.getByTestId("desk-viewer");
+    await expect(viewer).toHaveAttribute("data-mode", "static");
+    await expect(page.getByTestId("desk-static")).toBeVisible();
+    await expect(page.getByText(/Interactive 3D is unavailable/)).toBeVisible();
+    await expect(page.locator("canvas")).toHaveCount(0);
+
+    // the static view still follows the configuration
+    const topRect = page.getByTestId("desk-static").locator("rect").nth(1); // after the floor rect
+    const before = await topRect.getAttribute("fill");
+    await page.getByLabel(/^Walnut/).check();
+    await expect(topRect).not.toHaveAttribute("fill", before!);
+    await expect(page.getByTestId("desk-description")).toContainText("walnut");
+    await axe(page);
+  });
+
+  test("reduced motion: static by default, 3D is opt-in and never animates when idle", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(() => {
+      let n = 0;
+      const raf = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (cb) => {
+        n++;
+        return raf(cb);
+      };
+      (window as unknown as { __raf: () => number }).__raf = () => n;
+    });
+    await page.goto(DESK_URL);
+    await expect(page.getByTestId("desk-viewer")).toHaveAttribute("data-mode", "static");
+    await expect(page.getByText(/reduced motion/)).toBeVisible();
+    await expect(page.locator("canvas")).toHaveCount(0);
+    await axe(page);
+
+    await page.getByRole("button", { name: "Show interactive 3D view" }).click();
+    await expect(page.getByTestId("desk-viewer")).toHaveAttribute("data-mode", "3d");
+    await expect(page.getByTestId("desk-canvas").locator("canvas")).toBeVisible();
+
+    // Idle: frameloop="demand" means no render loop is running.
+    await page.waitForTimeout(800);
+    const a = await page.evaluate(() => (window as unknown as { __raf: () => number }).__raf());
+    await page.waitForTimeout(1500);
+    const b = await page.evaluate(() => (window as unknown as { __raf: () => number }).__raf());
+    expect(b - a).toBeLessThanOrEqual(2);
+
+    await page.getByRole("button", { name: "Switch to static view" }).click();
+    await expect(page.getByTestId("desk-viewer")).toHaveAttribute("data-mode", "static");
+  });
+
+  test("the 3D bundle is lazy: other products do not download it", async ({ page }) => {
+    const bytes = async (url: string) => {
+      let total = 0;
+      const pending: Promise<void>[] = [];
+      const onResp = (res: import("@playwright/test").Response) => {
+        if (res.request().resourceType() === "script") {
+          pending.push(
+            res
+              .body()
+              .then((b) => void (total += b.length))
+              .catch(() => undefined),
+          );
+        }
+      };
+      page.on("response", onResp);
+      await page.goto(url);
+      await page.waitForLoadState("networkidle");
+      await Promise.all(pending);
+      page.off("response", onResp);
+      return total;
+    };
+    const other = await bytes("/quote-to-cash/catalog/pinecrest-analytics");
+    const desk = await bytes(DESK_URL);
+    expect(desk - other).toBeGreaterThan(400_000); // three.js + R3F + drei only on the desk page
+  });
+});

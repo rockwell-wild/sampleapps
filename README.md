@@ -65,3 +65,14 @@ The result lists violations and a per-option state. An unselected option is **di
 ## API (milestone 2)
 
 `/api/v1/accounts` (list, create, get, `PATCH` with optional `rev` check, regenerate), `/api/v1/catalog/products`, `/api/v1/pricing/quote`, `/api/v1/orders` (+ lines). Records live per session in Redis with a sliding 24h TTL and a 200-record cap.
+
+## 3D configurator (`lib/desk`, `components/q2c/desk`)
+
+The Altis desk uses the same rules engine and pricing engine as every other product. `buildDesk(selection)` is a pure function that turns the selection into a parts list (boxes and cylinders, in metres). Two renderers consume it:
+
+- `desk-canvas.tsx`: React Three Fiber and drei, procedural geometry only (no model, texture or HDR files, no external requests). `frameloop="demand"`, so it renders only when an option, camera preset or orbit gesture changes. There is no auto-rotation.
+- `desk-static.tsx`: an SVG front elevation drawn from the same parts, so the two views cannot disagree.
+
+`desk-viewer.tsx` picks the renderer. The three.js bundle is lazy-loaded (`React.lazy`) and only fetched on the desk page, and only when the 3D view is shown. The static view is used while the bundle loads, when WebGL is unavailable or the scene fails, and by default under `prefers-reduced-motion` (with an "Show interactive 3D view" opt-in). The canvas is `aria-hidden`; assistive tech gets a live text description, and camera angles are keyboard-operable buttons.
+
+Price and model update in the same React render because both derive from one `selection` state.
