@@ -13,6 +13,8 @@
     "format": "prettier --write ."
   },
   "dependencies": {
+    "@ai-sdk/groq": "^4.0.90",
+    "@ai-sdk/react": "^4.0.192",
     "@handlewithcare/prosemirror-suggest-changes": "0.1.8",
     "@radix-ui/react-slot": "^1.5.0",
     "@react-three/drei": "^10.7.9",
@@ -21,6 +23,8 @@
     "@upstash/redis": "^1.41.1",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",
+    "ai": "^7.0.187",
+    "botid": "^1.5.14",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "diff": "^9.0.0",

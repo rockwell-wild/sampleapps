@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/api/client";
 import { ApiPanel, usePanelInsets } from "@/components/q2c/api-panel/api-panel";
+import { ChatDrawer, ChatToggle } from "@/components/q2c/chat/chat-drawer";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -103,6 +104,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
               {resetError}
             </p>
           ) : null}
+          <ChatToggle />
           <Button variant="outline" size="sm" onClick={reset} disabled={resetting}>
             <RotateCcw aria-hidden className="size-4" />
             Reset demo
@@ -113,6 +115,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
       <ApiPanel />
+      <ChatDrawer />
     </div>
   );
 }

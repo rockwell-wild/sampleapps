@@ -29,6 +29,9 @@ export default defineConfig({
           ALLOW_MEMORY_STORE: "1",
           SESSION_SECRET: "test-secret-test-secret-test-secret-123",
           RATE_LIMIT_MULTIPLIER: "100",
+          // Scripted assistant model and no bot check: test server only (both are ignored on Vercel).
+          ALLOW_CHAT_MOCK: "1",
+          CHAT_BOTID: "off",
         },
       },
 });

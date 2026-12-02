@@ -1,0 +1,54 @@
+import "server-only";
+
+/**
+ * Chatbot limits. Defaults match the agreed plan; the daily token budget is env-configurable and
+ * the model is chosen with GROQ_MODEL.
+ */
+export const CHAT = {
+  /** Groq's tool-use table lists this as tool-calling capable; cost/quality choice documented in the README. */
+  defaultModel: "openai/gpt-oss-120b",
+  maxOutputTokens: 800,
+  maxToolCallsPerTurn: 8,
+  maxMessageChars: 2000,
+  /** Messages sent to the model (older ones stay stored but are not replayed). */
+  historyWindow: 12,
+  /** Messages kept per session. */
+  storedMessages: 40,
+  maxStoredBytes: 200 * 1024,
+  /** The loop stops once one turn has used this many tokens. */
+  turnTokenCap: 24_000,
+  /** Reserved against the budgets before a turn starts; settled with real usage afterwards. */
+  turnReserve: 12_000,
+  ipDailyTokens: 60_000,
+  defaultDailyBudget: 500_000,
+  requestTimeoutMs: 45_000,
+  maxToolOutputChars: 6_000,
+  pendingTtlMs: 10 * 60 * 1000,
+  maxPending: 10,
+} as const;
+
+const flag = (v: string | undefined, dflt: boolean) =>
+  v === undefined || v === "" ? dflt : !["0", "false", "off", "no"].includes(v.toLowerCase());
+
+/** Kill switch: CHAT_ENABLED=false disables the assistant without a redeploy of code. */
+export const chatEnabled = (): boolean => flag(process.env.CHAT_ENABLED, true);
+
+export const dailyBudget = (): number => {
+  const n = Number(process.env.CHAT_DAILY_TOKEN_BUDGET);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : CHAT.defaultDailyBudget;
+};
+
+export const modelId = (): string => process.env.GROQ_MODEL?.trim() || CHAT.defaultModel;
+
+export const groqKeyConfigured = (): boolean => Boolean(process.env.GROQ_API_KEY);
+
+/** The scripted test model: only when explicitly enabled and never on Vercel. */
+export const mockModelEnabled = (): boolean =>
+  process.env.ALLOW_CHAT_MOCK === "1" && !process.env.VERCEL;
+
+/**
+ * Bot protection is enforced everywhere except an explicit test-server opt-out (CHAT_BOTID=off).
+ * The opt-out is ignored on Vercel, so it can never weaken a deployment.
+ */
+export const botIdEnforced = (): boolean =>
+  Boolean(process.env.VERCEL) || process.env.CHAT_BOTID !== "off";

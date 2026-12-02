@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { useApiLog } from "@/lib/api/log-store";
 import { startLogSync } from "@/lib/api/log-sync";
 import { clampSize, maxSize, MIN_PANEL, resizeByKey, sizeFromPointer } from "@/lib/api/panel-size";
+import { CHAT_WIDTH, useChatUi } from "@/lib/chat/ui-store";
 import { cn } from "@/lib/utils";
 import { PanelBody } from "./panel-body";
 import { usePanel } from "./panel-store";
@@ -41,8 +42,13 @@ export function usePanelInsets(): { paddingBottom?: number; paddingRight?: numbe
   const size = usePanel((s) => s.size);
   const minimized = usePanel((s) => s.minimized);
   const popped = usePanel((s) => s.popped);
-  if (minimized || popped !== "none") return {};
-  return dock === "bottom" ? { paddingBottom: size.bottom } : { paddingRight: size.right };
+  const chatOpen = useChatUi((s) => s.open);
+  const chat = chatOpen ? CHAT_WIDTH : 0;
+  const open = !minimized && popped === "none";
+  if (!open) return chat ? { paddingRight: chat } : {};
+  return dock === "bottom"
+    ? { paddingBottom: size.bottom, ...(chat ? { paddingRight: chat } : {}) }
+    : { paddingRight: size.right + chat };
 }
 
 export function ApiPanel() {
@@ -53,6 +59,8 @@ export function ApiPanel() {
   const { setDock, setSize, setMinimized, setPopped } = usePanel.getState();
   const count = useApiLog((s) => s.events.length);
   const viewport = useViewport();
+  const chatOpen = useChatUi((s) => s.open);
+  const chatOffset = chatOpen ? CHAT_WIDTH : 0;
   const pipSupported = useSyncExternalStore(noop, hasPip, () => false);
   const [note, setNote] = useState("");
   const [pipWin, setPipWin] = useState<Window | null>(null);
@@ -185,7 +193,7 @@ export function ApiPanel() {
 
   if (minimized) {
     return (
-      <div className="fixed bottom-3 right-3 z-40">
+      <div className="fixed bottom-3 z-40" style={{ right: 12 + chatOffset }}>
         <button
           type="button"
           aria-expanded={false}
@@ -227,7 +235,9 @@ export function ApiPanel() {
         "fixed z-40 border-border bg-card shadow-2xl",
         bottom ? "inset-x-0 bottom-0 border-t" : "inset-y-0 right-0 border-l",
       )}
-      style={bottom ? { height: current } : { width: current }}
+      style={
+        bottom ? { height: current, right: chatOffset } : { width: current, right: chatOffset }
+      }
     >
       <div
         role="separator"
