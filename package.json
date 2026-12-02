@@ -42,6 +42,7 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "recharts": "^3.11.3",
+    "relatives-tree": "^3.2.2",
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.7.3",
     "three": "^0.187.0",

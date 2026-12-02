@@ -1,0 +1,384 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { UserPlus } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DataMenu } from "@/components/family/data-menu";
+import { PersonPanel } from "@/components/family/person-panel";
+import { PrivacyBanner } from "@/components/family/privacy-banner";
+import { ChecksPanel, PeopleList, RelationshipFinder } from "@/components/family/side-panels";
+import { TreeCanvas } from "@/components/family/tree-canvas";
+import { buildGraph } from "@/lib/family/graph";
+import { EMPTY_LAYOUT, layoutTree, type ViewMode } from "@/lib/family/layout";
+import { searchPeople } from "@/lib/family/search";
+import { useFamily } from "@/lib/family/store";
+import { displayName } from "@/lib/family/types";
+import { validateTree } from "@/lib/family/validate";
+import { cn } from "@/lib/utils";
+
+const MODES: Array<{ id: ViewMode; label: string; hint: string }> = [
+  {
+    id: "family",
+    label: "Whole family",
+    hint: "Ancestors, descendants, partners and siblings around the centered person",
+  },
+  { id: "ancestors", label: "Ancestors", hint: "Only the centered person and their ancestors" },
+  {
+    id: "descendants",
+    label: "Descendants",
+    hint: "Only the centered person and their descendants",
+  },
+];
+
+type Tab = "person" | "people" | "relationship" | "checks";
+
+export function FamilyApp() {
+  const status = useFamily((s) => s.status);
+  const tree = useFamily((s) => s.tree);
+  const focusId = useFamily((s) => s.focusId);
+  const selectedId = useFamily((s) => s.selectedId);
+  const mode = useFamily((s) => s.mode);
+  const collapsed = useFamily((s) => s.collapsed);
+  const notice = useFamily((s) => s.notice);
+  const [tab, setTab] = useState<Tab>("person");
+  const [printSvg, setPrintSvg] = useState<string | null>(null);
+
+  useEffect(() => {
+    void useFamily.getState().init();
+  }, []);
+
+  const graph = useMemo(() => buildGraph(tree), [tree]);
+  const layout = useMemo(() => {
+    if (!focusId || !tree.people[focusId]) return EMPTY_LAYOUT;
+    try {
+      return layoutTree(tree, { rootId: focusId, mode, collapsed: new Set(collapsed) }, graph);
+    } catch {
+      return EMPTY_LAYOUT;
+    }
+  }, [tree, focusId, mode, collapsed, graph]);
+  const warnings = useMemo(() => validateTree(tree), [tree]);
+
+  // Selecting someone opens their details (adjusting state during render, not in an effect).
+  const [seenSelected, setSeenSelected] = useState(selectedId);
+  if (selectedId !== seenSelected) {
+    setSeenSelected(selectedId);
+    if (selectedId) setTab("person");
+  }
+
+  // Printing: render the static SVG into a print-only region, open the dialog, then clean up.
+  useEffect(() => {
+    if (!printSvg) return;
+    const done = () => setPrintSvg(null);
+    window.addEventListener("afterprint", done, { once: true });
+    const t = setTimeout(() => window.print(), 50);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("afterprint", done);
+    };
+  }, [printSvg]);
+
+  const fitKey = `${focusId}|${mode}|${collapsed.join(",")}|${status}`;
+  const focusName = focusId && tree.people[focusId] ? displayName(tree.people[focusId]!) : null;
+  const peopleCount = Object.keys(tree.people).length;
+
+  return (
+    <>
+      <main
+        id="main"
+        className="mx-auto flex w-full max-w-[96rem] flex-1 flex-col gap-4 px-4 py-6 print:hidden"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <nav aria-label="Breadcrumb" className="text-sm">
+              <Link className="text-link underline underline-offset-4" href="/">
+                All sample apps
+              </Link>
+            </nav>
+            <h1 className="text-2xl font-bold">Family Tree Builder</h1>
+          </div>
+          {tree.sample ? (
+            <Badge data-testid="sample-badge" className="text-sm">
+              Sample data: a fictional family. Any resemblance to real people is coincidental.
+            </Badge>
+          ) : null}
+        </div>
+
+        <PrivacyBanner />
+
+        <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" onClick={() => useFamily.getState().addPersonAndSelect()}>
+              <UserPlus className="size-4" aria-hidden="true" /> Add person
+            </Button>
+            <div
+              role="group"
+              aria-label="Tree view"
+              className="flex overflow-hidden rounded-md border border-border"
+            >
+              {MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  title={m.hint}
+                  aria-pressed={mode === m.id}
+                  onClick={() => useFamily.getState().setMode(m.id)}
+                  className={cn(
+                    "h-10 px-3 text-sm",
+                    mode === m.id ? "bg-primary text-primary-foreground" : "bg-card hover:bg-muted",
+                  )}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            <SearchBox />
+          </div>
+          <DataMenu onPrint={setPrintSvg} />
+        </div>
+
+        <div role="status" aria-live="polite" className="min-h-6 text-sm">
+          {notice ? (
+            <span
+              className={notice.kind === "error" ? "text-[var(--danger)]" : "text-muted-foreground"}
+              data-testid="notice"
+            >
+              {notice.text}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="grid min-h-[34rem] grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
+          <section aria-label="Tree" className="flex min-h-[28rem] min-w-0 flex-col gap-2">
+            <p className="text-sm text-muted-foreground" data-testid="tree-summary">
+              {status === "loading"
+                ? "Loading your saved tree..."
+                : focusName
+                  ? `Centered on ${focusName}. Showing ${layout.nodes.length} of ${peopleCount} people.`
+                  : `${peopleCount} people.`}{" "}
+              Drag to pan, scroll or use the buttons to zoom. Arrow keys move between people, Enter
+              opens details, F centers the tree, C collapses descendants.
+            </p>
+            {layout.engine === "fallback" &&
+            layout.nodes.length > 1 &&
+            (layout.ignoredLinks.length || layout.ignoredPartners.length) ? (
+              <p role="note" className="text-sm text-[var(--warning)]">
+                Some links form a loop or an unusual structure, so a simplified layout is used. See
+                the Checks tab.
+              </p>
+            ) : null}
+            <div className="min-h-0 flex-1">
+              <TreeCanvas
+                data={tree}
+                graph={graph}
+                layout={layout}
+                focusId={focusId}
+                selectedId={selectedId}
+                collapsed={collapsed}
+                canCollapse={mode !== "ancestors"}
+                fitKey={fitKey}
+                onSelect={(id) => useFamily.getState().select(id)}
+                onToggleCollapse={(id) => useFamily.getState().toggleCollapsed(id)}
+                onFocusPerson={(id) => useFamily.getState().setFocus(id)}
+              />
+            </div>
+          </section>
+
+          <aside
+            aria-label="Details"
+            className="flex flex-col gap-3 rounded-lg border border-border p-3"
+          >
+            <Tabs
+              value={tab}
+              onChange={setTab}
+              tabs={[
+                { id: "person", label: "Person" },
+                { id: "people", label: "People" },
+                { id: "relationship", label: "Relationship" },
+                { id: "checks", label: warnings.length ? `Checks (${warnings.length})` : "Checks" },
+              ]}
+            />
+            <div
+              role="tabpanel"
+              id={`panel-${tab}`}
+              aria-labelledby={`tab-${tab}`}
+              tabIndex={-1}
+              className="min-w-0"
+            >
+              {tab === "person" ? (
+                selectedId ? (
+                  <PersonPanel personId={selectedId} />
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Select a person in the tree or the People tab to see and edit their details.
+                  </p>
+                )
+              ) : null}
+              {tab === "people" ? <PeopleList /> : null}
+              {tab === "relationship" ? <RelationshipFinder /> : null}
+              {tab === "checks" ? <ChecksPanel /> : null}
+            </div>
+          </aside>
+        </div>
+      </main>
+      {/* Print-only copy of the current view: static, light themed SVG generated from escaped text. */}
+      <div
+        id="print-sheet"
+        className="hidden print:block [&>svg]:h-auto [&>svg]:w-full"
+        dangerouslySetInnerHTML={{ __html: printSvg ?? "" }}
+      />
+    </>
+  );
+}
+
+function Tabs<T extends string>({
+  value,
+  onChange,
+  tabs,
+}: {
+  value: T;
+  onChange: (t: T) => void;
+  tabs: Array<{ id: T; label: string }>;
+}) {
+  const refs = useRef(new Map<T, HTMLButtonElement>());
+  const onKey = (e: React.KeyboardEvent) => {
+    const i = tabs.findIndex((t) => t.id === value);
+    const j =
+      e.key === "ArrowRight"
+        ? (i + 1) % tabs.length
+        : e.key === "ArrowLeft"
+          ? (i - 1 + tabs.length) % tabs.length
+          : e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? tabs.length - 1
+              : -1;
+    if (j < 0) return;
+    e.preventDefault();
+    onChange(tabs[j]!.id);
+    refs.current.get(tabs[j]!.id)?.focus();
+  };
+  return (
+    <div
+      role="tablist"
+      aria-label="Details sections"
+      className="flex flex-wrap gap-1 border-b border-border pb-2"
+      onKeyDown={onKey}
+    >
+      {tabs.map((t) => (
+        <button
+          key={t.id}
+          ref={(el) => void (el ? refs.current.set(t.id, el) : refs.current.delete(t.id))}
+          role="tab"
+          id={`tab-${t.id}`}
+          type="button"
+          aria-selected={value === t.id}
+          aria-controls={`panel-${t.id}`}
+          tabIndex={value === t.id ? 0 : -1}
+          onClick={() => onChange(t.id)}
+          className={cn(
+            "rounded-md px-3 py-1.5 text-sm",
+            value === t.id ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+          )}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function SearchBox() {
+  const tree = useFamily((s) => s.tree);
+  const setFocus = useFamily((s) => s.setFocus);
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const results = useMemo(
+    () => (q.trim() ? searchPeople(tree.people, q, 8) : []),
+    [tree.people, q],
+  );
+  const pick = (id: string) => {
+    setFocus(id);
+    setQ("");
+    setOpen(false);
+  };
+  return (
+    <div className="relative min-w-56 flex-1" role="search">
+      <label htmlFor="tree-search" className="sr-only">
+        Search the tree
+      </label>
+      <input
+        id="tree-search"
+        type="search"
+        value={q}
+        placeholder="Search by name, place or note"
+        autoComplete="off"
+        role="combobox"
+        aria-expanded={open && results.length > 0}
+        aria-controls="tree-search-results"
+        aria-autocomplete="list"
+        aria-activedescendant={
+          open && results[active] ? `search-opt-${results[active]!.id}` : undefined
+        }
+        onChange={(e) => {
+          setQ(e.target.value);
+          setActive(0);
+          setOpen(true);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && results[active]) {
+            e.preventDefault();
+            pick(results[active]!.id);
+          } else if (e.key === "ArrowDown" && results.length) {
+            e.preventDefault();
+            setOpen(true);
+            setActive((a) => (a + 1) % results.length);
+          } else if (e.key === "ArrowUp" && results.length) {
+            e.preventDefault();
+            setActive((a) => (a - 1 + results.length) % results.length);
+          } else if (e.key === "Escape") setOpen(false);
+        }}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground"
+      />
+      {open && q.trim() ? (
+        <ul
+          id="tree-search-results"
+          role="listbox"
+          aria-label="Search results"
+          className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-md border border-border bg-card p-1 shadow-lg"
+        >
+          {results.length ? (
+            results.map((p, i) => (
+              <li
+                key={p.id}
+                id={`search-opt-${p.id}`}
+                role="option"
+                aria-selected={i === active}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(p.id)}
+                className={cn(
+                  "cursor-pointer rounded px-2 py-1.5 text-sm hover:bg-muted",
+                  i === active && "bg-muted",
+                )}
+              >
+                {displayName(p)}
+              </li>
+            ))
+          ) : (
+            <li
+              role="option"
+              aria-selected={false}
+              aria-disabled="true"
+              className="px-2 py-1.5 text-sm text-muted-foreground"
+            >
+              No matches
+            </li>
+          )}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
