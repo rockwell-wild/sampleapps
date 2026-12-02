@@ -1,0 +1,102 @@
+import "server-only";
+import { z } from "zod";
+import { generateAccountFields } from "@/lib/accounts/generate";
+import { accountPatchSchema, type Account } from "@/lib/accounts/schema";
+import { conflict, notFound, ApiError } from "@/lib/api/errors";
+import { defineEndpoint, json } from "@/lib/api/endpoint";
+import { getRecord, listRecords, newId, putRecord } from "@/lib/data/records";
+
+const MAX_ACCOUNTS = 20;
+const now = () => new Date().toISOString();
+
+export const listAccounts = defineEndpoint({
+  name: "accounts.list",
+  method: "GET",
+  path: "/api/v1/accounts",
+  async run(ctx) {
+    return json({ data: await listRecords<Account>(ctx, "account") });
+  },
+});
+
+export const getAccount = defineEndpoint({
+  name: "accounts.get",
+  method: "GET",
+  path: "/api/v1/accounts/:id",
+  async run(ctx) {
+    const a = await getRecord<Account>(ctx, "account", ctx.params.id!);
+    if (!a) throw notFound("Account");
+    return json(a);
+  },
+});
+
+/** Create a new account with generated fictional data. A custom seed makes it reproducible. */
+export const createAccount = defineEndpoint({
+  name: "accounts.create",
+  method: "POST",
+  path: "/api/v1/accounts",
+  input: z.strictObject({ seed: z.string().trim().min(1).max(40).optional() }),
+  async run(ctx, input) {
+    const existing = await listRecords<Account>(ctx, "account");
+    if (existing.length >= MAX_ACCOUNTS)
+      throw new ApiError(409, "limit_reached", `At most ${MAX_ACCOUNTS} accounts per demo session`);
+    const seed = input.seed ?? crypto.randomUUID().slice(0, 8);
+    const t = now();
+    const account: Account = {
+      id: newId("acc"),
+      seed,
+      rev: 1,
+      createdAt: t,
+      updatedAt: t,
+      ...generateAccountFields(seed),
+    };
+    await putRecord(ctx, "account", account, true);
+    return json(account, 201);
+  },
+});
+
+export const patchAccount = defineEndpoint({
+  name: "accounts.patch",
+  method: "PATCH",
+  path: "/api/v1/accounts/:id",
+  input: accountPatchSchema,
+  async run(ctx, input) {
+    const a = await getRecord<Account>(ctx, "account", ctx.params.id!);
+    if (!a) throw notFound("Account");
+    if (input.rev !== undefined && input.rev !== a.rev) {
+      throw conflict("This account was changed elsewhere. Reload and try again.");
+    }
+    const { rev: _rev, address, billingContact, ...rest } = input;
+    void _rev;
+    const updated: Account = {
+      ...a,
+      ...rest,
+      address: { ...a.address, ...address },
+      billingContact: { ...a.billingContact, ...billingContact },
+      rev: a.rev + 1,
+      updatedAt: now(),
+    };
+    await putRecord(ctx, "account", updated, false);
+    return json(updated);
+  },
+});
+
+/** Replace all generated fields with a fresh random draw (same id). */
+export const regenerateAccount = defineEndpoint({
+  name: "accounts.regenerate",
+  method: "POST",
+  path: "/api/v1/accounts/:id/regenerate",
+  async run(ctx) {
+    const a = await getRecord<Account>(ctx, "account", ctx.params.id!);
+    if (!a) throw notFound("Account");
+    const seed = crypto.randomUUID().slice(0, 8);
+    const updated: Account = {
+      ...a,
+      ...generateAccountFields(seed),
+      seed,
+      rev: a.rev + 1,
+      updatedAt: now(),
+    };
+    await putRecord(ctx, "account", updated, false);
+    return json(updated);
+  },
+});

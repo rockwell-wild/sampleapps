@@ -1,0 +1,33 @@
+import type { CustomerType } from "@/lib/catalog/types";
+import type { Currency } from "@/lib/money";
+import type { PricedLine } from "@/lib/pricing/types";
+
+export interface OrderLine {
+  id: string;
+  productId: string;
+  productName: string;
+  sku: string;
+  qty: number;
+  termMonths: number;
+  /** Normalized selection (includes auto-included options). */
+  selection?: Record<string, string[]>;
+  customerType: CustomerType;
+  /** The full priced result at the time the line was added (explainable trace included). */
+  pricing: PricedLine;
+  asOf: string;
+  addedAt: string;
+}
+
+export interface Order {
+  id: string;
+  number: string;
+  accountId: string;
+  currency: Currency;
+  status: "draft";
+  lines: OrderLine[];
+  rev: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const MAX_LINES_PER_ORDER = 25;

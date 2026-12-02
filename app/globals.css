@@ -12,6 +12,14 @@
   --primary-foreground: #ffffff;
   --link: #1d4ed8;
   --ring: #1d4ed8;
+  --danger: #b91c1c;
+  --success: #15803d;
+  --warning: #92400e;
+  --chart-total: #1d4ed8;
+  --chart-up: #15803d;
+  --chart-down: #b91c1c;
+  --chart-alt: #7c3aed;
+  --chart-grid: #cbd5e1;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -26,6 +34,14 @@
     --primary-foreground: #ffffff;
     --link: #9db8ff;
     --ring: #9db8ff;
+    --danger: #f87171;
+    --success: #4ade80;
+    --warning: #fbbf24;
+    --chart-total: #6b93ff;
+    --chart-up: #4ade80;
+    --chart-down: #f87171;
+    --chart-alt: #c4b5fd;
+    --chart-grid: #2c3552;
   }
 }
 
@@ -40,6 +56,9 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-link: var(--link);
   --color-ring: var(--ring);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -65,4 +84,18 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Recharts: theme via CSS (SVG presentation attributes cannot resolve var()). */
+.recharts-text,
+.recharts-cartesian-axis-tick-value,
+.recharts-legend-item-text {
+  fill: var(--foreground) !important;
+}
+.recharts-cartesian-axis-line,
+.recharts-cartesian-axis-tick-line {
+  stroke: var(--muted-foreground);
+}
+.recharts-cartesian-grid line {
+  stroke: var(--chart-grid);
 }

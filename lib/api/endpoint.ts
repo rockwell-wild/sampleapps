@@ -71,7 +71,14 @@ async function readBodyLimited(req: Request, max: number): Promise<string | null
   const chunks: Uint8Array[] = [];
   let total = 0;
   for (;;) {
-    const { done, value } = await reader.read();
+    let chunk: ReadableStreamReadResult<Uint8Array>;
+    try {
+      chunk = await reader.read();
+    } catch {
+      // Client aborted or the stream failed mid-body: a client error, not a server fault.
+      throw new ApiError(400, "bad_request", "Request body could not be read");
+    }
+    const { done, value } = chunk;
     if (done) break;
     total += value.byteLength;
     if (total > max) {
@@ -215,10 +222,10 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
         };
         return respond(503, body);
       }
-      // Never log request bodies or secrets, only the error class and request id.
+      // Never log request bodies or secrets: only the error class, message and request id.
       console.error(`[api] ${def.name} failed`, {
         requestId,
-        error: err instanceof Error ? err.name : "unknown",
+        error: err instanceof Error ? `${err.name}: ${err.message}` : "unknown",
       });
       const body: ApiErrorBody = {
         error: { code: "internal_error", message: "Internal error", requestId },

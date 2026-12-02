@@ -24,8 +24,8 @@ test("skip link is first in tab order and works", async ({ page }) => {
 test("app cards navigate", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: /Open Quote-to-Cash/ }).click();
-  await expect(page).toHaveURL(/\/quote-to-cash$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Quote-to-Cash" })).toBeVisible();
+  await expect(page).toHaveURL(/\/quote-to-cash\/account$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
 });
 
 test("session cookie is minted for quote-to-cash and the API, never for family-tree", async ({
