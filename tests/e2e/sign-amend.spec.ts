@@ -1,3 +1,4 @@
+import { drawSignature, sendForReview } from "../helpers/contract-ui";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -44,7 +45,7 @@ async function ownDraftContract(page: Page) {
 }
 
 async function reviewAndApprove(page: Page) {
-  await page.getByRole("button", { name: "Send for review" }).click();
+  await sendForReview(page);
   await page.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByRole("button", { name: "Sign", exact: true })).toBeVisible();
 }
@@ -53,6 +54,7 @@ async function signWith(page: Page, name = "Pat Example") {
   await page.getByRole("button", { name: "Sign", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Type your full name").fill(name);
+  await drawSignature(page, dialog);
   await dialog.getByLabel(/I have read this document/).check();
   await dialog.getByRole("button", { name: "Sign contract" }).click();
   await expect(page.getByTestId("signature-panel")).toBeVisible();
@@ -85,6 +87,8 @@ test.describe("click to sign", () => {
     await dialog.getByLabel("Type your full name").fill("Pat Example");
     await expect(dialog.getByRole("button", { name: "Sign contract" })).toBeDisabled();
     await dialog.getByLabel(/I have read this document/).check();
+    await expect(dialog.getByRole("button", { name: "Sign contract" })).toBeDisabled(); // nothing drawn yet
+    await drawSignature(page, dialog);
     await expect(dialog.getByRole("button", { name: "Sign contract" })).toBeEnabled();
     await dialog.getByRole("button", { name: "Sign contract" }).click();
 
@@ -95,6 +99,8 @@ test.describe("click to sign", () => {
       "step",
     );
     await expect(page.getByTestId("sig-name")).toHaveText("Pat Example");
+    await expect(page.getByTestId("sig-drawn")).toBeVisible();
+    await expect(page.getByTestId("sig-mark-hash")).toHaveText(/^[0-9a-f]{64}$/);
     await expect(page.getByTestId("sig-hash")).toHaveText(hash); // exactly what the signer saw
     await expect(page.getByText(/and locked. Edits are no longer possible/)).toBeVisible();
     await expect(page.getByTestId("contract-editor")).toHaveAttribute("data-editable", "false");
@@ -374,5 +380,22 @@ test.describe("related records across the chain", () => {
       "Contract CTR-0001",
     );
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("CTR-0001");
+  });
+});
+
+test.describe("typed signature", () => {
+  test("keyboard users can sign with their typed name instead of drawing", async ({ page }) => {
+    await ownDraftContract(page);
+    await reviewAndApprove(page);
+    await page.getByRole("button", { name: "Sign", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Type your full name").fill("Kit Keyboard");
+    await dialog.getByLabel("Use my typed name").check();
+    await expect(dialog.getByTestId("typed-signature")).toHaveText("Kit Keyboard");
+    await dialog.getByLabel(/I have read this document/).check();
+    await dialog.getByRole("button", { name: "Sign contract" }).click();
+    await expect(page.getByTestId("signature-panel")).toBeVisible();
+    await expect(page.getByTestId("sig-drawn")).toHaveCount(0);
+    await expect(page.getByTestId("sig-mark-hash")).toHaveCount(0);
   });
 });

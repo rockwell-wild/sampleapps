@@ -1,4 +1,5 @@
 import "server-only";
+import type { SignatureMark } from "@/lib/contracts/signature-mark";
 import { ApiError } from "@/lib/api/errors";
 import type { HandlerCtx } from "@/lib/api/endpoint";
 import { createAssetsForOrder } from "@/lib/assets/service";
@@ -84,7 +85,7 @@ export async function createContractRecord(ctx: HandlerCtx, a: NewContractArgs):
 export async function signContract(
   ctx: HandlerCtx,
   c: Contract,
-  args: { name: string; documentHash: string },
+  args: { name: string; documentHash: string; mark?: SignatureMark },
 ): Promise<Contract> {
   const node = parseDoc(c.doc);
   const pending = pendingChangeCount(node);
@@ -140,6 +141,8 @@ export async function signContract(
       documentHash,
       ipAddress: block.ipAddress,
       userAgent: block.userAgent,
+      mark: args.mark ?? { kind: "typed" },
+      ...(args.mark?.kind === "drawn" ? { markHash: await hashDocument(args.mark) } : {}),
     },
     history: [
       ...c.history,
@@ -150,7 +153,7 @@ export async function signContract(
       ...c.audit,
       auditEvent(
         "signed",
-        `Signed by ${args.name}. Document hash ${documentHash.slice(0, 16)}…`,
+        `Signed by ${args.name} (${args.mark?.kind === "drawn" ? "drawn signature" : "typed name"}). Document hash ${documentHash.slice(0, 16)}…`,
         args.name,
         t,
       ),

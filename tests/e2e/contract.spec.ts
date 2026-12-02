@@ -1,3 +1,4 @@
+import { sendForReview } from "../helpers/contract-ui";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -395,7 +396,7 @@ test.describe("state machine and locking", () => {
     await page.getByRole("button", { name: "Save version" }).click();
     await expect(page.getByText("Saved as version 2.")).toBeVisible();
 
-    await page.getByRole("button", { name: "Send for review" }).click();
+    await sendForReview(page);
     await expect(stepper.getByRole("listitem").filter({ hasText: "In Review" })).toHaveAttribute(
       "aria-current",
       "step",
@@ -534,5 +535,58 @@ test.describe("optional terms picklist", () => {
       .getByRole("button", { name: /Optional contract terms/ })
       .click();
     await axe(page);
+  });
+});
+
+test.describe("review invites", () => {
+  test("invite a reviewer: email preview, shareable link, and the link opens as that reviewer who can approve", async ({
+    page,
+  }) => {
+    await openNewContract(page);
+    await page.getByRole("button", { name: "Send for review" }).click();
+    const dialog = page.getByRole("dialog", { name: /for review/ });
+    await dialog.getByLabel("Reviewer name").fill("Rae Reviewer");
+    await dialog.getByLabel("Reviewer email").fill("rae@example.com");
+    await dialog.getByLabel("Message (optional)").fill("Please check the fees.");
+    const preview = dialog.getByTestId("email-preview");
+    await expect(preview).toContainText("Rae Reviewer <rae@example.com>");
+    await expect(preview).toContainText("Please check the fees.");
+    await expect(preview).toContainText("not actually sent");
+    await axe(page);
+
+    // validation
+    await dialog.getByLabel("Reviewer email").fill("nope");
+    await dialog.getByRole("button", { name: "Send invite" }).click();
+    await expect(dialog.getByText("Enter a valid email address")).toBeVisible();
+    await dialog.getByLabel("Reviewer email").fill("rae@example.com");
+    await dialog.getByRole("button", { name: "Send invite" }).click();
+
+    const list = dialog.getByTestId("reviewer-list");
+    await expect(list).toContainText("Rae Reviewer");
+    await expect(list).toContainText(/\/quote-to-cash\/contracts\/ctr_\w+\?reviewer=rev_\w+/);
+    await axe(page);
+    await dialog.getByRole("link", { name: "Open as Rae Reviewer" }).click();
+
+    // opened as the reviewer, who approves under their own name
+    await expect(page.getByTestId("reviewer-banner")).toContainText("Rae Reviewer");
+    await expect(
+      page.getByTestId("status-stepper").getByRole("listitem").filter({ hasText: "In Review" }),
+    ).toHaveAttribute("aria-current", "step");
+    await page.getByRole("button", { name: "Approve" }).click();
+    await expect(page.getByText("Approved. The document is read-only")).toBeVisible();
+    await expect(page.getByText(/Approved\s+by Rae Reviewer/)).toBeVisible();
+    await expect(page.getByTestId("audit-trail")).toContainText("Reviewer invited");
+  });
+
+  test("invited reviewers can be added again while in review", async ({ page }) => {
+    await openNewContract(page);
+    await sendForReview(page);
+    await page.getByRole("button", { name: "Invite reviewer" }).click();
+    const dialog = page.getByRole("dialog", { name: /for review/ });
+    await expect(dialog.getByTestId("reviewer-list")).toContainText("rae@example.com");
+    await dialog.getByLabel("Reviewer name").fill("Sam Second");
+    await dialog.getByLabel("Reviewer email").fill("rae@example.com");
+    await dialog.getByRole("button", { name: "Invite another reviewer" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("already invited");
   });
 });

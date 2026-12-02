@@ -9,6 +9,7 @@ import {
   createContractRecord,
   signContract,
 } from "@/lib/contracts/service";
+import { signatureMarkSchema } from "@/lib/contracts/signature-mark";
 import { canTransition, isEditable, nextStatuses } from "@/lib/contracts/state";
 import { TERM_IDS } from "@/lib/contracts/optional-terms";
 import { generateContractDoc } from "@/lib/contracts/template";
@@ -20,8 +21,9 @@ import {
   type ContractStatus,
   type ContractVersion,
   type Reply,
+  type Reviewer,
 } from "@/lib/contracts/types";
-import { getRecord, listRecords, putRecord, todayIso } from "@/lib/data/records";
+import { getRecord, listRecords, newId, putRecord, todayIso } from "@/lib/data/records";
 import {
   changeIdGenerator,
   listChanges,
@@ -252,10 +254,21 @@ export const transitionContract = defineEndpoint({
   name: "contracts.transition",
   method: "POST",
   path: "/api/v1/contracts/:id/transition",
-  input: z.strictObject({ to: z.enum(["draft", "in_review", "approved"]) }),
+  input: z.strictObject({
+    to: z.enum(["draft", "in_review", "approved"]),
+    /** Act as an invited reviewer (from a shared review link). */
+    reviewerId: z
+      .string()
+      .regex(/^rev_[a-z0-9]{8}$/)
+      .optional(),
+  }),
   async run(ctx, input) {
     const c = await loadContract(ctx);
     const to = input.to as ContractStatus;
+    const reviewer = input.reviewerId
+      ? (c.reviewers ?? []).find((r) => r.id === input.reviewerId)
+      : undefined;
+    if (input.reviewerId && !reviewer) throw notFound("Reviewer not found");
     if (!canTransition(c.status, to)) {
       throw new ApiError(409, "invalid_transition", `Cannot move from ${c.status} to ${to}`, {
         allowed: nextStatuses(c.status),
@@ -273,16 +286,87 @@ export const transitionContract = defineEndpoint({
       }
     }
     const t = now();
+    const by = reviewer?.name ?? "You";
     const next: Contract = {
       ...c,
       status: to,
-      history: [...c.history, { at: t, from: c.status, to, by: "You" }],
-      audit: [...c.audit, auditEvent("status_changed", `${c.status} to ${to}`, "You", t)],
+      reviewers:
+        reviewer && to === "approved"
+          ? (c.reviewers ?? []).map((r) =>
+              r.id === reviewer.id ? { ...r, status: "approved", approvedAt: t } : r,
+            )
+          : c.reviewers,
+      history: [...c.history, { at: t, from: c.status, to, by }],
+      audit: [...c.audit, auditEvent("status_changed", `${c.status} to ${to}`, by, t)],
       rev: c.rev + 1,
       updatedAt: t,
     };
     await putRecord(ctx, "contract", next, false);
     return json(next);
+  },
+});
+
+const MAX_REVIEWERS = 10;
+
+/**
+ * Invite a reviewer. In-app only: records the invite (and moves a draft into review); the client shows
+ * an email preview and a shareable link. No email is ever sent, so this cannot be used to relay mail.
+ */
+export const inviteReviewer = defineEndpoint({
+  name: "contracts.invite",
+  method: "POST",
+  path: "/api/v1/contracts/:id/invites",
+  input: z.strictObject({
+    name: z.string().trim().min(2).max(80),
+    email: z.string().trim().toLowerCase().email().max(120),
+    message: z.string().trim().max(500).optional(),
+  }),
+  async run(ctx, input) {
+    const c = await loadContract(ctx);
+    if (c.status !== "draft" && c.status !== "in_review") {
+      throw new ApiError(
+        409,
+        "invalid_transition",
+        "Reviewers can only be invited before approval",
+        {
+          status: c.status,
+        },
+      );
+    }
+    const existing = c.reviewers ?? [];
+    if (existing.length >= MAX_REVIEWERS) {
+      throw new ApiError(409, "limit_reached", `At most ${MAX_REVIEWERS} reviewers per contract`);
+    }
+    if (existing.some((r) => r.email === input.email)) {
+      throw new ApiError(409, "already_invited", "That email address is already invited");
+    }
+    const t = now();
+    const reviewer: Reviewer = {
+      id: newId("rev"),
+      name: input.name,
+      email: input.email,
+      message: input.message ?? "",
+      invitedAt: t,
+      status: "invited",
+    };
+    const moving = c.status === "draft";
+    const next: Contract = {
+      ...c,
+      status: "in_review",
+      reviewers: [...existing, reviewer],
+      history: moving
+        ? [...c.history, { at: t, from: "draft", to: "in_review", by: "You" }]
+        : c.history,
+      audit: [
+        ...c.audit,
+        auditEvent("reviewer_invited", `Invited ${reviewer.name} (${reviewer.email})`, "You", t),
+        ...(moving ? [auditEvent("status_changed", "draft to in_review", "You", t)] : []),
+      ],
+      rev: c.rev + 1,
+      updatedAt: t,
+    };
+    await putRecord(ctx, "contract", next, false);
+    return json(next, 201);
   },
 });
 
@@ -369,6 +453,7 @@ export const signContractEndpoint = defineEndpoint({
     typedName: z.string().trim().min(2).max(80),
     consent: z.literal(true),
     documentHash: z.string().regex(/^[0-9a-f]{64}$/),
+    mark: signatureMarkSchema.optional(),
   }),
   async run(ctx, input) {
     const c = await loadContract(ctx);
@@ -383,7 +468,11 @@ export const signContractEndpoint = defineEndpoint({
       );
     }
     return json(
-      await signContract(ctx, c, { name: input.typedName, documentHash: input.documentHash }),
+      await signContract(ctx, c, {
+        name: input.typedName,
+        documentHash: input.documentHash,
+        mark: input.mark,
+      }),
     );
   },
 });

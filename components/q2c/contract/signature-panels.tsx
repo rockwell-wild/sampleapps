@@ -1,5 +1,6 @@
 import { ShieldCheck } from "lucide-react";
 import type { Contract } from "@/lib/contracts/types";
+import { PAD_H, PAD_W, strokesToPath } from "@/lib/contracts/signature-mark";
 import { formatWhen } from "./bubbles";
 
 export function SignaturePanel({ contract }: { contract: Contract }) {
@@ -15,6 +16,28 @@ export function SignaturePanel({ contract }: { contract: Contract }) {
         <ShieldCheck aria-hidden className="size-4" />
         Signature
       </h2>
+      {s.mark?.kind === "drawn" ? (
+        <svg
+          viewBox={`0 0 ${PAD_W} ${PAD_H}`}
+          role="img"
+          aria-label={`Drawn signature of ${s.name}`}
+          data-testid="sig-drawn"
+          className="mt-2 w-full rounded-md border border-border bg-white"
+        >
+          <path
+            d={strokesToPath(s.mark.strokes)}
+            fill="none"
+            stroke="#0f172a"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ) : (
+        <p className="mt-2 rounded-md border border-border bg-muted p-3 font-serif text-2xl italic">
+          {s.name}
+        </p>
+      )}
       <dl className="mt-2 grid gap-1.5 text-sm">
         <div>
           <dt className="text-xs text-muted-foreground">Signed by</dt>
@@ -36,6 +59,14 @@ export function SignaturePanel({ contract }: { contract: Contract }) {
           <dt className="text-xs text-muted-foreground">User agent (fictional)</dt>
           <dd>{s.userAgent}</dd>
         </div>
+        {s.markHash ? (
+          <div>
+            <dt className="text-xs text-muted-foreground">Signature SHA-256</dt>
+            <dd className="break-all font-mono text-xs" data-testid="sig-mark-hash">
+              {s.markHash}
+            </dd>
+          </div>
+        ) : null}
         <div>
           <dt className="text-xs text-muted-foreground">Document SHA-256</dt>
           <dd className="break-all font-mono text-xs" data-testid="sig-hash">
@@ -52,6 +83,7 @@ const LABEL: Record<Contract["audit"][number]["type"], string> = {
   version_saved: "Version saved",
   suggestion: "Suggested edit",
   change_resolved: "Change resolved",
+  reviewer_invited: "Reviewer invited",
   status_changed: "Status changed",
   signed: "Signed",
   activated: "Activated",

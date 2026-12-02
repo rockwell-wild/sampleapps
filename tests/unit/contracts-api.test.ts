@@ -131,6 +131,84 @@ describe("contract generation", () => {
   });
 });
 
+const invite = (c: any, body: any) =>
+  call(ep.inviteReviewer, "POST", `/api/v1/contracts/${c.id}/invites`, body, { id: c.id });
+
+describe("review invites", () => {
+  async function draft() {
+    const { order } = await orderWithLines();
+    return (await newContract(order.id)).body;
+  }
+  it("records the invite, moves a draft into review and audits it", async () => {
+    const c = await draft();
+    const r = await invite(c, {
+      name: "Rae Reviewer",
+      email: "Rae@Example.com",
+      message: "Please look",
+    });
+    expect(r.status).toBe(201);
+    expect(r.body.status).toBe("in_review");
+    expect(r.body.reviewers).toHaveLength(1);
+    expect(r.body.reviewers[0]).toMatchObject({
+      name: "Rae Reviewer",
+      email: "rae@example.com",
+      message: "Please look",
+      status: "invited",
+    });
+    expect(r.body.reviewers[0].id).toMatch(/^rev_[a-z0-9]{8}$/);
+    expect(r.body.history.at(-1)).toMatchObject({ from: "draft", to: "in_review" });
+    expect(r.body.audit.map((a: any) => a.type)).toContain("reviewer_invited");
+    // a second reviewer does not change the status again
+    const r2 = await invite(r.body, { name: "Sam Second", email: "sam@example.com" });
+    expect(r2.body.reviewers).toHaveLength(2);
+    expect(r2.body.history).toHaveLength(r.body.history.length);
+  });
+  it("validates input, refuses duplicates, the eleventh reviewer and invites after approval", async () => {
+    const c = await draft();
+    expect((await invite(c, { name: "R", email: "rae@example.com" })).status).toBe(422);
+    expect((await invite(c, { name: "Rae", email: "not-an-email" })).status).toBe(422);
+    expect((await invite(c, { name: "Rae", email: "a@example.com", extra: 1 })).status).toBe(422);
+    expect(
+      (await invite(c, { name: "Rae", email: "a@example.com", message: "x".repeat(501) })).status,
+    ).toBe(422);
+    await invite(c, { name: "Rae", email: "a@example.com" });
+    const dup = await invite(c, { name: "Rae Again", email: "A@example.com" });
+    expect(dup.status).toBe(409);
+    expect(dup.body.error.code).toBe("already_invited");
+    for (let i = 0; i < 9; i++)
+      await invite(c, { name: `Person ${i}`, email: `p${i}@example.com` });
+    const over = await invite(c, { name: "Too Many", email: "z@example.com" });
+    expect(over.status).toBe(409);
+    expect(over.body.error.code).toBe("limit_reached");
+    await transition(c.id, "approved");
+    expect((await invite(c, { name: "Late One", email: "late@example.com" })).status).toBe(409);
+  });
+  it("lets an invited reviewer approve under their own name; unknown reviewers are refused", async () => {
+    const c = await draft();
+    const r = (await invite(c, { name: "Rae Reviewer", email: "rae@example.com" })).body;
+    const id = r.reviewers[0].id;
+    const bad = await call(
+      ep.transitionContract,
+      "POST",
+      `/api/v1/contracts/${c.id}/transition`,
+      { to: "approved", reviewerId: "rev_zzzzzzzz" },
+      { id: c.id },
+    );
+    expect(bad.status).toBe(404);
+    const ok = await call(
+      ep.transitionContract,
+      "POST",
+      `/api/v1/contracts/${c.id}/transition`,
+      { to: "approved", reviewerId: id },
+      { id: c.id },
+    );
+    expect(ok.status).toBe(200);
+    expect(ok.body.status).toBe("approved");
+    expect(ok.body.history.at(-1).by).toBe("Rae Reviewer");
+    expect(ok.body.reviewers[0].status).toBe("approved");
+  });
+});
+
 describe("saving versions", () => {
   it("creates a version per save, skips no-op saves, and enforces rev", async () => {
     const { order } = await orderWithLines();

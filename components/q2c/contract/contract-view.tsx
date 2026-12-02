@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { FilePenLine, PenLine } from "lucide-react";
+import { FilePenLine, PenLine, Send, UserPlus } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { RelatedRecords } from "@/components/q2c/related-records";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { formatWhen } from "./bubbles";
 import { AmendDialog } from "./amend-dialog";
 import { AuditTrail, SignaturePanel } from "./signature-panels";
+import { ReviewDialog } from "./review-dialog";
 import { SignDialog } from "./sign-dialog";
 import { VersionHistory } from "./version-history";
 
@@ -63,7 +64,14 @@ function Stepper({ status }: { status: ContractStatus }) {
   );
 }
 
-export function ContractView({ contractId }: { contractId: string }) {
+export function ContractView({
+  contractId,
+  reviewerId = null,
+}: {
+  contractId: string;
+  /** Set when the page was opened from a reviewer invite link. */
+  reviewerId?: string | null;
+}) {
   const [contract, setContract] = useState<Contract | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
@@ -74,6 +82,7 @@ export function ContractView({ contractId }: { contractId: string }) {
   const [relatedKey, setRelatedKey] = useState(0);
   const [showSign, setShowSign] = useState(false);
   const [showAmend, setShowAmend] = useState(false);
+  const [showReview, setShowReview] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -102,6 +111,8 @@ export function ContractView({ contractId }: { contractId: string }) {
     setRelatedKey((k) => k + 1);
   }, []);
 
+  const reviewer = (contract?.reviewers ?? []).find((r) => r.id === reviewerId);
+
   async function transition(to: "draft" | "in_review" | "approved") {
     if (!contract) return;
     setBusy(true);
@@ -110,7 +121,7 @@ export function ContractView({ contractId }: { contractId: string }) {
       setContract(
         await apiFetch<Contract>(`/api/v1/contracts/${contract.id}/transition`, {
           method: "POST",
-          body: { to },
+          body: { to, ...(reviewer ? { reviewerId: reviewer.id } : {}) },
         }),
       );
     } catch (e) {
@@ -175,16 +186,17 @@ export function ContractView({ contractId }: { contractId: string }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {contract.status === "draft" ? (
-            <Button
-              onClick={() => void transition("in_review")}
-              disabled={busy || dirty}
-              title={saveFirst}
-            >
+            <Button onClick={() => setShowReview(true)} disabled={busy || dirty} title={saveFirst}>
+              <Send aria-hidden className="size-4" />
               Send for review
             </Button>
           ) : null}
           {contract.status === "in_review" ? (
             <>
+              <Button variant="outline" onClick={() => setShowReview(true)} disabled={busy}>
+                <UserPlus aria-hidden className="size-4" />
+                Invite reviewer
+              </Button>
               <Button
                 variant="outline"
                 onClick={() => void transition("draft")}
@@ -239,6 +251,18 @@ export function ContractView({ contractId }: { contractId: string }) {
           <p className="text-muted-foreground">Save a version before changing status.</p>
         ) : null}
       </div>
+      {reviewer ? (
+        <p
+          role="status"
+          className="mt-2 rounded-md border border-border bg-muted p-3 text-sm"
+          data-testid="reviewer-banner"
+        >
+          You are viewing this as reviewer <strong>{reviewer.name}</strong> ({reviewer.email}).
+          {contract.status === "in_review"
+            ? " Approving records the approval under your name."
+            : null}
+        </p>
+      ) : null}
       {contract.status === "approved" ? (
         <p role="status" className="mt-2 rounded-md border border-border bg-muted p-3 text-sm">
           Approved. The document is read-only. Reopen for review to edit it.
@@ -320,6 +344,17 @@ export function ContractView({ contractId }: { contractId: string }) {
             setContract(c);
             setRelatedKey((k) => k + 1);
             setShowSign(false);
+          }}
+        />
+      ) : null}
+      {showReview ? (
+        <ReviewDialog
+          contract={contract}
+          accountName={account?.name ?? "the customer"}
+          onClose={() => setShowReview(false)}
+          onChange={(c) => {
+            setContract(c);
+            setRelatedKey((k) => k + 1);
           }}
         />
       ) : null}

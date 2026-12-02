@@ -158,6 +158,40 @@ describe("click to sign", () => {
     expect(a.configSummary).toContain("Edition: Professional");
   });
 
+  it("stores a drawn signature mark with its own hash and shows it in the audit", async () => {
+    const { contract } = await approvedContract();
+    const strokes = [
+      [
+        [10, 20],
+        [40, 60],
+        [90, 30],
+      ],
+      [[100, 100]],
+    ];
+    const r = await sign(contract, { mark: { kind: "drawn", strokes } });
+    expect(r.status).toBe(200);
+    expect(r.body.signature.mark).toEqual({ kind: "drawn", strokes });
+    expect(r.body.signature.markHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(r.body.audit.at(-2).detail).toContain("drawn signature");
+  });
+  it("defaults to a typed mark and rejects malformed or oversize drawn marks", async () => {
+    const { contract } = await approvedContract();
+    for (const mark of [
+      { kind: "drawn", strokes: [] },
+      { kind: "drawn", strokes: [[[999, 1]]] },
+      { kind: "drawn", strokes: [[[1.5, 1]]] },
+      { kind: "drawn", strokes: [[[1, 1]]], svg: "<svg onload=x>" },
+      { kind: "drawn", strokes: Array.from({ length: 41 }, () => [[1, 1]]) },
+      { kind: "image", data: "data:image/png;base64,AAAA" },
+    ]) {
+      expect((await sign(contract, { mark })).status).toBe(422);
+    }
+    expect((await get(contract.id)).status).toBe("approved");
+    const ok = await sign(contract);
+    expect(ok.body.signature.mark).toEqual({ kind: "typed" });
+    expect(ok.body.signature.markHash).toBeUndefined();
+  });
+
   it("requires approval, consent, a name and the correct hash", async () => {
     const { contract } = await approvedContract();
     const draft = (
