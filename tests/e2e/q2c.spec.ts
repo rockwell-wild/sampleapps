@@ -192,7 +192,7 @@ test.describe("order flow", () => {
     await expect(page.getByRole("button", { name: "Add to order" })).toBeEnabled();
     await page.getByRole("button", { name: "Add to order" }).click();
     await expect(page.getByText(/Added to ORD-000[2-9]/)).toBeVisible();
-    await page.getByRole("link", { name: "View order" }).click();
+    await page.getByRole("link", { name: "Go to order" }).click();
 
     await expect(page.getByRole("heading", { level: 1, name: /^ORD-000[2-9]$/ })).toBeVisible();
     await expect(page.getByRole("heading", { level: 3, name: "Marlowe Care Plan" })).toBeVisible();

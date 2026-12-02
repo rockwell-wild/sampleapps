@@ -18,6 +18,8 @@ import {
   type AccountFields,
 } from "@/lib/accounts/schema";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
+import { AccountSwitcher } from "@/components/q2c/account-switcher";
+import { pickCurrent, setStoredAccountId } from "@/lib/q2c/current-account";
 import type { Order } from "@/lib/orders/types";
 
 type Errors = Record<string, string>;
@@ -52,6 +54,7 @@ export function AccountView() {
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
   const adopt = useCallback((a: Account) => {
+    setStoredAccountId(a.id);
     setAccount(a);
     setForm(pick(a));
     setTouched({});
@@ -62,13 +65,16 @@ export function AccountView() {
     (async () => {
       try {
         const { data } = await apiFetch<{ data: Account[] }>("/api/v1/accounts");
-        const a = data.length
-          ? data[data.length - 1]!
-          : await apiFetch<Account>("/api/v1/accounts", {
-              method: "POST",
-              body: { withSampleHistory: true },
-            });
-        if (!cancelled) adopt(a);
+        const a =
+          pickCurrent(data) ??
+          (await apiFetch<Account>("/api/v1/accounts", {
+            method: "POST",
+            body: { withSampleHistory: true },
+          }));
+        if (!cancelled) {
+          setStoredAccountId(a.id);
+          adopt(a);
+        }
       } catch (e) {
         if (!cancelled)
           setMessage({
@@ -196,6 +202,7 @@ export function AccountView() {
       <Breadcrumbs
         items={[{ label: "Quote-to-Cash" }, { label: "Account" }, { label: account.name }]}
       />
+      <AccountSwitcher currentId={account.id} refreshKey={account.rev} onSelect={adopt} />
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">Account</h1>

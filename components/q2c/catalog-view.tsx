@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Search } from "lucide-react";
+import { ArrowRight, Search } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/field";
@@ -11,7 +11,7 @@ import { CATEGORIES, type Category, type ProductKind } from "@/lib/catalog/types
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
-interface Summary {
+export interface CatalogSummary {
   id: string;
   sku: string;
   name: string;
@@ -31,10 +31,14 @@ const KIND_LABEL: Record<ProductKind, string> = {
   uplift: "Renewal uplift",
 };
 
-export function CatalogView() {
+/**
+ * The product list arrives with the page (server rendered), so tiles are visible immediately. Search and
+ * category filters call the catalog API (debounced), so the API panel shows real traffic.
+ */
+export function CatalogView({ products }: { products: CatalogSummary[] }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<Category | "">("");
-  const [items, setItems] = useState<Summary[] | null>(null);
+  const [items, setItems] = useState<CatalogSummary[]>(products);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -45,7 +49,7 @@ export function CatalogView() {
         if (query.trim()) qs.set("query", query.trim());
         if (category) qs.set("category", category);
         try {
-          const { data } = await apiFetch<{ data: Summary[] }>(
+          const { data } = await apiFetch<{ data: CatalogSummary[] }>(
             `/api/v1/catalog/products${qs.size ? `?${qs}` : ""}`,
             { signal: ctrl.signal },
           );
@@ -68,8 +72,8 @@ export function CatalogView() {
       <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Catalog" }]} />
       <h1 className="text-2xl font-bold">Catalog</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        {items ? `${items.length} product${items.length === 1 ? "" : "s"}` : "Loading…"}. List
-        prices shown in USD per unit.
+        {items.length} product{items.length === 1 ? "" : "s"}. Select a product to configure and
+        price it. List prices shown in USD per unit.
       </p>
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -116,16 +120,20 @@ export function CatalogView() {
       ) : null}
 
       <ul className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Products">
-        {items?.map((p) => (
-          <li key={p.id} className="rounded-xl border border-border bg-card p-5">
+        {items.map((p) => (
+          <li
+            key={p.id}
+            className="group relative flex flex-col rounded-xl border border-border bg-card p-5 transition-shadow focus-within:ring-2 focus-within:ring-[var(--ring)] hover:shadow-md"
+          >
             <div className="flex flex-wrap gap-2">
               <Badge>{p.category}</Badge>
               <Badge>{KIND_LABEL[p.kind]}</Badge>
             </div>
             <h2 className="mt-3 text-lg font-semibold">
+              {/* The link's ::after covers the whole tile, so clicking anywhere opens the product. */}
               <Link
                 href={`/quote-to-cash/catalog/${p.id}`}
-                className="underline-offset-4 hover:underline"
+                className="outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']"
               >
                 {p.name}
               </Link>
@@ -136,10 +144,13 @@ export function CatalogView() {
               {p.billing === "annual" ? " per year" : ""}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">SKU {p.sku}</p>
+            <p className="mt-auto flex items-center gap-1 pt-4 text-sm font-medium text-link group-hover:underline">
+              Configure and price <ArrowRight aria-hidden className="size-4" />
+            </p>
           </li>
         ))}
       </ul>
-      {items && items.length === 0 ? (
+      {items.length === 0 ? (
         <p role="status" className="mt-6 text-muted-foreground">
           No products match your search.
         </p>
