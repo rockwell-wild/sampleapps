@@ -42,9 +42,11 @@ const firstPerson = (t: TreeData) => Object.keys(t.people)[0] ?? null;
 export const useFamily = create<FamilyState>((set, get) => ({
   status: "loading",
   persistent: true,
-  tree: emptyTree(),
+  // Start from the sample so the server-rendered page matches what a first-time visitor sees (no layout
+  // shift when the saved tree is loaded). A returning visitor's own tree replaces it right after hydration.
+  tree: sampleTree(),
   history: [],
-  focusId: null,
+  focusId: SAMPLE_FOCUS_ID,
   selectedId: null,
   mode: "family",
   collapsed: [],
