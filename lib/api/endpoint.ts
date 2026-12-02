@@ -1,0 +1,284 @@
+import "server-only";
+import { z } from "zod";
+import { consume, type LimitResult } from "@/lib/rate-limit";
+import { BODY_LIMITS, type PolicyName } from "@/lib/rate-limit/policies";
+import { getStore, NotConfiguredError, type Store } from "@/lib/store";
+import { resolveSession } from "@/lib/session/server";
+import { ApiError } from "./errors";
+import {
+  HEADER_REQUEST_ID,
+  HEADER_SOURCE,
+  type ApiErrorBody,
+  type ApiLogEvent,
+  type ApiSource,
+} from "./types";
+
+export interface HandlerCtx {
+  requestId: string;
+  sid: string;
+  ip: string;
+  source: ApiSource;
+  store: Store;
+  params: Record<string, string>;
+}
+
+export interface HandlerResult<T = unknown> {
+  status: number;
+  body: T;
+}
+
+export const json = <T>(body: T, status = 200): HandlerResult<T> => ({ status, body });
+
+export interface EndpointDef<S extends z.ZodType | undefined, O> {
+  name: string;
+  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  /** Documentation path, e.g. /api/v1/accounts/:id. Used in the API panel. */
+  path: string;
+  /** Input schema (strict). For GET it validates the query string. */
+  input?: S;
+  maxBodyBytes?: number;
+  run: (
+    ctx: HandlerCtx,
+    input: S extends z.ZodType ? z.output<S> : undefined,
+  ) => Promise<HandlerResult<O>>;
+}
+
+export function defineEndpoint<S extends z.ZodType | undefined, O>(
+  def: EndpointDef<S, O>,
+): EndpointDef<S, O> {
+  return def;
+}
+
+/* ----------------------------- request helpers ---------------------------- */
+
+export function clientIp(req: Request): string {
+  const h = req.headers;
+  const vercel = h.get("x-vercel-forwarded-for");
+  if (vercel) return vercel.split(",")[0]!.trim();
+  const real = h.get("x-real-ip");
+  if (real) return real.trim();
+  const xff = h.get("x-forwarded-for");
+  if (xff) return xff.split(",")[0]!.trim();
+  return "unknown";
+}
+
+async function readBodyLimited(req: Request, max: number): Promise<string | null> {
+  const declared = req.headers.get("content-length");
+  if (declared && Number(declared) > max)
+    throw new ApiError(413, "payload_too_large", "Request body too large");
+  if (!req.body) return null;
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel().catch(() => undefined);
+      throw new ApiError(413, "payload_too_large", "Request body too large");
+    }
+    chunks.push(value);
+  }
+  if (total === 0) return null;
+  const buf = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) {
+    buf.set(c, off);
+    off += c.byteLength;
+  }
+  return new TextDecoder().decode(buf);
+}
+
+function rateHeaders(r: LimitResult | null): Record<string, string> {
+  if (!r) return {};
+  return {
+    "ratelimit-limit": String(r.limit),
+    "ratelimit-remaining": String(Math.max(0, r.remaining)),
+    "ratelimit-reset": String(Math.max(0, Math.ceil((r.resetAt - Date.now()) / 1000))),
+  };
+}
+
+function tooMany(policy: PolicyName, r: LimitResult): ApiError {
+  const retry = Math.max(1, Math.ceil((r.resetAt - Date.now()) / 1000));
+  return new ApiError(
+    429,
+    "rate_limited",
+    "Too many requests. Please slow down.",
+    { policy },
+    {
+      ...rateHeaders(r),
+      "retry-after": String(retry),
+    },
+  );
+}
+
+/* ------------------------------ route adapter ----------------------------- */
+
+type RouteCtx = { params?: Promise<Record<string, string | string[]>> };
+
+/** Wrap an endpoint as a Next.js route handler with all abuse controls applied. */
+export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, O>) {
+  const isWrite = def.method !== "GET";
+
+  return async function route(req: Request, routeCtx?: RouteCtx): Promise<Response> {
+    const started = Date.now();
+    const requestId = req.headers.get(HEADER_REQUEST_ID) ?? crypto.randomUUID();
+    const url = new URL(req.url);
+    const source: ApiSource = req.headers.get(HEADER_SOURCE) === "chatbot" ? "chatbot" : "ui";
+    let rl: LimitResult | null = null;
+
+    const respond = (status: number, body: unknown, extra: Record<string, string> = {}) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: {
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+          [HEADER_REQUEST_ID]: requestId,
+          "server-timing": `app;dur=${Date.now() - started}`,
+          ...rateHeaders(rl),
+          ...extra,
+        },
+      });
+
+    try {
+      const ip = clientIp(req);
+
+      const ipLimit = await consume("apiIp", ip);
+      rl = ipLimit;
+      if (!ipLimit.ok) throw tooMany("apiIp", ipLimit);
+
+      const session = await resolveSession(req);
+      if (!session) throw new ApiError(401, "no_session", "No valid session");
+
+      if (session.isNew) {
+        const created = await consume("sessionCreateIp", ip);
+        if (!created.ok) throw tooMany("sessionCreateIp", created);
+      }
+      const sLimit = await consume("apiSession", session.sid);
+      if (!sLimit.ok) throw tooMany("apiSession", sLimit);
+      if (isWrite) {
+        const wLimit = await consume("apiWriteSession", session.sid);
+        if (!wLimit.ok) throw tooMany("apiWriteSession", wLimit);
+      }
+
+      let raw: unknown = undefined;
+      if (def.method === "GET") {
+        raw = Object.fromEntries(url.searchParams);
+      } else {
+        const text = await readBodyLimited(req, def.maxBodyBytes ?? BODY_LIMITS.default);
+        if (text !== null) {
+          try {
+            raw = JSON.parse(text);
+          } catch {
+            throw new ApiError(400, "invalid_json", "Body must be valid JSON");
+          }
+        }
+      }
+
+      let input: unknown = undefined;
+      if (def.input) {
+        const parsed = def.input.safeParse(raw ?? {});
+        if (!parsed.success) {
+          throw new ApiError(
+            422,
+            "validation_failed",
+            "Input validation failed",
+            z.flattenError(parsed.error as z.ZodError),
+          );
+        }
+        input = parsed.data;
+      } else if (raw !== undefined && def.method !== "GET") {
+        throw new ApiError(422, "validation_failed", "This endpoint takes no body");
+      }
+
+      const params: Record<string, string> = {};
+      for (const [k, v] of Object.entries((await routeCtx?.params) ?? {})) {
+        params[k] = Array.isArray(v) ? v.join("/") : v;
+      }
+
+      const result = await def.run(
+        { requestId, sid: session.sid, ip, source, store: getStore(), params },
+        input as never,
+      );
+      return respond(result.status, result.body);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        const body: ApiErrorBody = {
+          error: { code: err.code, message: err.message, requestId, details: err.details },
+        };
+        return respond(err.status, body, err.headers);
+      }
+      if (err instanceof NotConfiguredError) {
+        const body: ApiErrorBody = {
+          error: { code: "not_configured", message: "Service temporarily unavailable", requestId },
+        };
+        return respond(503, body);
+      }
+      // Never log request bodies or secrets, only the error class and request id.
+      console.error(`[api] ${def.name} failed`, {
+        requestId,
+        error: err instanceof Error ? err.name : "unknown",
+      });
+      const body: ApiErrorBody = {
+        error: { code: "internal_error", message: "Internal error", requestId },
+      };
+      return respond(500, body);
+    }
+  };
+}
+
+/* --------------------- in-process invocation (chatbot) -------------------- */
+
+/**
+ * Call an endpoint's handler directly (no HTTP) while producing the same log event the
+ * UI panel shows. Validation and ctx are the caller's responsibility (the chat route has
+ * already enforced session, rate limits, and budget).
+ */
+export async function invoke<S extends z.ZodType | undefined, O>(
+  def: EndpointDef<S, O>,
+  ctx: Omit<HandlerCtx, "source">,
+  rawInput: unknown,
+  resolvedPath: string = def.path,
+): Promise<{ result: HandlerResult<O | ApiErrorBody>; event: ApiLogEvent }> {
+  const at = Date.now();
+  let result: HandlerResult<O | ApiErrorBody>;
+  try {
+    let input: unknown = undefined;
+    if (def.input) {
+      const parsed = def.input.safeParse(rawInput ?? {});
+      if (!parsed.success) {
+        throw new ApiError(
+          422,
+          "validation_failed",
+          "Input validation failed",
+          z.flattenError(parsed.error as z.ZodError),
+        );
+      }
+      input = parsed.data;
+    }
+    result = await def.run({ ...ctx, source: "chatbot" }, input as never);
+  } catch (err) {
+    const e = err instanceof ApiError ? err : new ApiError(500, "internal_error", "Internal error");
+    result = {
+      status: e.status,
+      body: {
+        error: { code: e.code, message: e.message, requestId: ctx.requestId, details: e.details },
+      },
+    };
+  }
+  return {
+    result,
+    event: {
+      id: ctx.requestId,
+      at,
+      method: def.method,
+      path: resolvedPath,
+      status: result.status,
+      latencyMs: Date.now() - at,
+      source: "chatbot",
+      request: rawInput ?? null,
+      response: result.body,
+    },
+  };
+}
