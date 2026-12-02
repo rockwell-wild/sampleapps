@@ -42,7 +42,10 @@ export function OrdersView() {
       ) : null}
       {orders && orders.length > 0 ? (
         <div className="mt-6 overflow-x-auto">
-          <table className="w-full min-w-[32rem] border-collapse text-sm">
+          <table
+            className="w-full min-w-[32rem] border-collapse text-sm"
+            data-testid="orders-table"
+          >
             <caption className="sr-only">Orders in this demo session</caption>
             <thead>
               <tr className="border-b border-border text-left">

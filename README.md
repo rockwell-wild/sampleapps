@@ -92,3 +92,31 @@ Price and model update in the same React render because both derive from one `se
 **Safety.** The schema has no link or image nodes, so a document cannot carry URLs or remote content. Server-side `parseDoc` rejects anything outside the schema, saves are capped at 256 KB and 20 versions, and `rev` checks prevent lost updates.
 
 **Intentionally simplified.** One reviewer identity ("You"), no real-time collaboration, no table-structure tracking beyond what the library provides, and the diff is plain text (no formatting diff).
+
+## Signing, assets and amendments (`lib/signing`, `lib/assets`, `lib/amendments`)
+
+**Click to sign.** Only an Approved contract with no pending tracked changes can be signed. The modal shows the typed-name signature, an explicit consent checkbox, the timestamp, and an audit block: a fictional IP (always an RFC 5737 documentation address), a fictional user agent, and the **SHA-256 of the canonical JSON of the final document** (`lib/hash.ts`: sorted keys, so equal documents always hash the same). The browser computes the hash for display; the server recomputes it and refuses the signature (409 `hash_mismatch`) if it differs, so a signer can only sign what they saw. Nothing about the visitor's device is recorded. On signature the contract becomes Active (history records Signed then Active), the order becomes Active, and one asset per line is created with a snapshot of the configuration and the full price trace. The document is locked from then on, enforced on the server.
+
+**Audit trail.** Every contract keeps an ordered audit log: creation, each saved version, suggestions, accepted or rejected changes, status changes, signature and activation.
+
+**Assets** are "what has been sold": product, configuration snapshot, quantity, term start and end, full-term net price, status, and a revision history of every amendment that touched them.
+
+**Amendments** start from an active contract and come in two modes, both reviewed and signed with the same flow as any contract:
+
+- _Contract terms_: the amendment contract starts as an exact copy of the signed document, so every edit is a redline against it. The signed original never changes.
+- _Line items_: add, remove, change quantity, upgrade configuration, with co-term. The pure engine `computeDelta` prices each change and returns a delta grouped as added, removed and changed.
+
+Proration rules (all integer math, rounded half away from zero, days not months):
+
+- remove, change quantity or upgrade a recurring asset: `(new full-term net - old full-term net) x remainingDays / termDays`, so only the unexpired part of the term is charged or credited;
+- add with co-term: the 12-month net of the new item `x remainingDays / 365`, ending with the latest recurring end date on the contract;
+- add without co-term: the full new-term net;
+- hardware is never prorated: it can be added or increased, not removed.
+
+The amendment document is generated from the delta, then reviewed, approved and signed. On signature the plan produced alongside the delta is applied to the ledger (no repricing), and the amendment links to its parent contract.
+
+**Sample history.** The first time the Account page creates your account it also seeds a prior customer: an Active contract that started five months ago with a platform subscription, analytics seats, a renewal-uplift license and hardware, all with assets. Amendments on it show real proration without any setup. Reset demo clears everything and reseeds.
+
+**Related records** link Account, Orders, Contracts, Assets and Amendments in every direction (`GET /api/v1/related`).
+
+**Known simplification.** Signing writes several records in sequence rather than in one transaction (the contract record is written last). Production would use a Redis `MULTI` transaction.

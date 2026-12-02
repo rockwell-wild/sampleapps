@@ -1,6 +1,8 @@
 import "server-only";
 import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
+import type { Amendment } from "@/lib/amendments/types";
+import type { Asset } from "@/lib/assets/types";
 import { notFound } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
 import { STATUS_LABEL } from "@/lib/contracts/state";
@@ -8,7 +10,7 @@ import type { Contract } from "@/lib/contracts/types";
 import { getRecord, listRecords } from "@/lib/data/records";
 import type { Order } from "@/lib/orders/types";
 
-export type RelatedType = "account" | "order" | "contract";
+export type RelatedType = "account" | "order" | "contract" | "asset" | "amendment";
 
 export interface RelatedItem {
   type: RelatedType;
@@ -19,14 +21,14 @@ export interface RelatedItem {
   href: string;
 }
 
-const accountItem = (a: Account, relation: string): RelatedItem => ({
+const accountItem = (a: Account, relation = "Account"): RelatedItem => ({
   type: "account",
   id: a.id,
   label: a.name,
   relation,
   href: "/quote-to-cash/account",
 });
-const orderItem = (o: Order, relation: string): RelatedItem => ({
+const orderItem = (o: Order, relation = "Order"): RelatedItem => ({
   type: "order",
   id: o.id,
   label: o.number,
@@ -34,50 +36,119 @@ const orderItem = (o: Order, relation: string): RelatedItem => ({
   relation,
   href: `/quote-to-cash/orders/${o.id}`,
 });
-const contractItem = (c: Contract, relation: string): RelatedItem => ({
+const contractItem = (c: Contract, relation = "Contract"): RelatedItem => ({
   type: "contract",
   id: c.id,
   label: c.number,
   status: STATUS_LABEL[c.status],
-  relation,
+  relation: c.kind === "amendment" && relation === "Contract" ? "Amend. contract" : relation,
   href: `/quote-to-cash/contracts/${c.id}`,
 });
+const assetItem = (a: Asset, relation = "Asset"): RelatedItem => ({
+  type: "asset",
+  id: a.id,
+  label: `${a.number} ${a.productName}`,
+  status: a.status,
+  relation,
+  href: `/quote-to-cash/assets/${a.id}`,
+});
+const amendmentItem = (a: Amendment, relation = "Amendment"): RelatedItem => ({
+  type: "amendment",
+  id: a.id,
+  label: a.number,
+  status: a.status === "active" ? "applied" : "draft",
+  relation,
+  href: `/quote-to-cash/amendments/${a.id}`,
+});
 
-/** Cross-links derived from foreign keys: Account to Orders to Contracts (assets and amendments arrive in M5). */
+/**
+ * Cross-links derived from foreign keys across the whole chain:
+ * Account to Orders to Contracts to Assets to Amendments.
+ */
 export const listRelated = defineEndpoint({
   name: "related.list",
   method: "GET",
   path: "/api/v1/related",
   input: z.strictObject({
-    type: z.enum(["account", "order", "contract"]),
+    type: z.enum(["account", "order", "contract", "asset", "amendment"]),
     id: z.string().regex(/^[a-z]{3}_[a-z0-9]{8}$/),
   }),
   async run(ctx, input) {
-    const [orders, contracts] = await Promise.all([
+    const [orders, contracts, assets, amendments] = await Promise.all([
       listRecords<Order>(ctx, "order"),
       listRecords<Contract>(ctx, "contract"),
+      listRecords<Asset>(ctx, "asset"),
+      listRecords<Amendment>(ctx, "amendment"),
     ]);
     const out: RelatedItem[] = [];
+    const account = (id: string) => getRecord<Account>(ctx, "account", id);
+
     if (input.type === "account") {
-      const a = await getRecord<Account>(ctx, "account", input.id);
+      const a = await account(input.id);
       if (!a) throw notFound("Account");
-      for (const o of orders.filter((o) => o.accountId === a.id)) out.push(orderItem(o, "Order"));
-      for (const c of contracts.filter((c) => c.accountId === a.id))
-        out.push(contractItem(c, "Contract"));
+      orders.filter((o) => o.accountId === a.id).forEach((o) => out.push(orderItem(o)));
+      contracts.filter((c) => c.accountId === a.id).forEach((c) => out.push(contractItem(c)));
+      assets.filter((x) => x.accountId === a.id).forEach((x) => out.push(assetItem(x)));
+      amendments.filter((x) => x.accountId === a.id).forEach((x) => out.push(amendmentItem(x)));
     } else if (input.type === "order") {
       const o = orders.find((x) => x.id === input.id);
       if (!o) throw notFound("Order");
-      const a = await getRecord<Account>(ctx, "account", o.accountId);
-      if (a) out.push(accountItem(a, "Account"));
-      for (const c of contracts.filter((c) => c.orderId === o.id))
-        out.push(contractItem(c, "Contract"));
-    } else {
+      const a = await account(o.accountId);
+      if (a) out.push(accountItem(a));
+      contracts.filter((c) => c.orderId === o.id).forEach((c) => out.push(contractItem(c)));
+      assets.filter((x) => x.orderId === o.id).forEach((x) => out.push(assetItem(x)));
+      amendments.filter((x) => x.orderId === o.id).forEach((x) => out.push(amendmentItem(x)));
+    } else if (input.type === "contract") {
       const c = contracts.find((x) => x.id === input.id);
       if (!c) throw notFound("Contract");
       const o = orders.find((x) => x.id === c.orderId);
-      if (o) out.push(orderItem(o, "Order"));
-      const a = await getRecord<Account>(ctx, "account", c.accountId);
-      if (a) out.push(accountItem(a, "Account"));
+      if (o) out.push(orderItem(o));
+      const a = await account(c.accountId);
+      if (a) out.push(accountItem(a));
+      if (c.parentContractId) {
+        const p = contracts.find((x) => x.id === c.parentContractId);
+        if (p) out.push(contractItem(p, "Amends"));
+      }
+      if (c.amendmentId) {
+        const am = amendments.find((x) => x.id === c.amendmentId);
+        if (am) out.push(amendmentItem(am, "Amendment"));
+      }
+      if (c.kind === "master") {
+        amendments
+          .filter((x) => x.parentContractId === c.id)
+          .forEach((x) => out.push(amendmentItem(x, "Amended by")));
+        assets.filter((x) => x.contractId === c.id).forEach((x) => out.push(assetItem(x)));
+      }
+    } else if (input.type === "asset") {
+      const x = assets.find((y) => y.id === input.id);
+      if (!x) throw notFound("Asset");
+      const c = contracts.find((y) => y.id === x.contractId);
+      if (c) out.push(contractItem(c, "Contract"));
+      const o = orders.find((y) => y.id === x.orderId);
+      if (o) out.push(orderItem(o));
+      const a = await account(x.accountId);
+      if (a) out.push(accountItem(a));
+      const ids = new Set([
+        ...(x.origin.type === "amendment" ? [x.origin.id] : []),
+        ...x.revisions.map((r) => r.amendmentId),
+      ]);
+      amendments
+        .filter((y) => ids.has(y.id))
+        .forEach((y) => out.push(amendmentItem(y, "Changed by")));
+    } else {
+      const am = amendments.find((y) => y.id === input.id);
+      if (!am) throw notFound("Amendment");
+      const parent = contracts.find((y) => y.id === am.parentContractId);
+      if (parent) out.push(contractItem(parent, "Amends"));
+      const own = am.contractId ? contracts.find((y) => y.id === am.contractId) : null;
+      if (own) out.push(contractItem(own, "Amend. contract"));
+      const o = orders.find((y) => y.id === am.orderId);
+      if (o) out.push(orderItem(o));
+      const a = await account(am.accountId);
+      if (a) out.push(accountItem(a));
+      assets
+        .filter((y) => y.origin.id === am.id || y.revisions.some((r) => r.amendmentId === am.id))
+        .forEach((y) => out.push(assetItem(y, "Asset")));
     }
     return json({ data: out });
   },

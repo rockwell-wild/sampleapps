@@ -38,12 +38,45 @@ export interface StatusEvent {
   by: string;
 }
 
+export interface Signature {
+  name: string;
+  signedAt: string;
+  consent: true;
+  /** SHA-256 of the canonical JSON of the final document. */
+  documentHash: string;
+  /** Fictional documentation-range IP and user agent (never the visitor's). */
+  ipAddress: string;
+  userAgent: string;
+}
+
+export interface AuditEvent {
+  at: string;
+  type:
+    | "created"
+    | "version_saved"
+    | "suggestion"
+    | "change_resolved"
+    | "status_changed"
+    | "signed"
+    | "activated"
+    | "amendment_applied";
+  detail: string;
+  actor: string;
+}
+
 export interface Contract {
   id: string;
   number: string;
   orderId: string;
   accountId: string;
-  kind: "master";
+  kind: "master" | "amendment";
+  /** Date the contract takes effect (ISO). */
+  effectiveDate: string;
+  parentContractId: string | null;
+  amendmentId: string | null;
+  signature: Signature | null;
+  /** Everything that happened to this contract, oldest first. */
+  audit: AuditEvent[];
   status: ContractStatus;
   /** Working document, including pending tracked changes and comment marks. */
   doc: PMJson;

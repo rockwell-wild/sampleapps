@@ -17,7 +17,7 @@ async function openNewContract(
   await expect(page.getByLabel("Company name")).not.toHaveValue("");
   const accounts = await (await page.request.get("/api/v1/accounts")).json();
   const order = await (
-    await page.request.post("/api/v1/orders", { data: { accountId: accounts.data[0].id } })
+    await page.request.post("/api/v1/orders", { data: { accountId: accounts.data.at(-1).id } })
   ).json();
   for (const l of lines) await page.request.post(`/api/v1/orders/${order.id}/lines`, { data: l });
   const contract = await (
@@ -47,7 +47,7 @@ test.describe("contract generation", () => {
     await expect(page.getByLabel("Company name")).not.toHaveValue("");
     const accounts = await (await page.request.get("/api/v1/accounts")).json();
     const order = await (
-      await page.request.post("/api/v1/orders", { data: { accountId: accounts.data[0].id } })
+      await page.request.post("/api/v1/orders", { data: { accountId: accounts.data.at(-1).id } })
     ).json();
     await page.request.post(`/api/v1/orders/${order.id}/lines`, {
       data: { productId: "tidewell-growth", qty: 200, termMonths: 36 },
@@ -90,7 +90,7 @@ test.describe("contract generation", () => {
     // the order now links to its contract; a second generate goes to the existing one
     await page.goto(`/quote-to-cash/orders/${order.id}`);
     await expect(
-      page.getByTestId("related-records").getByRole("link", { name: "CTR-0001" }),
+      page.getByTestId("related-records").getByRole("link", { name: "CTR-0002", exact: true }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Generate contract" }).click();
     await page.waitForURL(/\/contracts\/ctr_/);
@@ -102,13 +102,13 @@ test.describe("contract generation", () => {
       .getByRole("navigation", { name: "Quote-to-Cash" })
       .getByRole("link", { name: "Contracts" })
       .click();
-    await expect(page.getByRole("link", { name: "CTR-0001" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "CTR-0002", exact: true })).toBeVisible();
     await page.goto("/quote-to-cash/account");
     await expect(
       page.getByTestId("related-records").getByRole("link", { name: order.number }),
     ).toBeVisible();
     await expect(
-      page.getByTestId("related-records").getByRole("link", { name: "CTR-0001" }),
+      page.getByTestId("related-records").getByRole("link", { name: "CTR-0002", exact: true }),
     ).toBeVisible();
   });
 });

@@ -23,7 +23,9 @@ export interface Order {
   number: string;
   accountId: string;
   currency: Currency;
-  status: "draft";
+  status: "draft" | "active";
+  /** Set when the order's contract is signed. */
+  contractId?: string | null;
   lines: OrderLine[];
   rev: number;
   createdAt: string;

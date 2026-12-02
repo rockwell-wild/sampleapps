@@ -1,0 +1,208 @@
+import "server-only";
+import { z } from "zod";
+import type { Account } from "@/lib/accounts/schema";
+import { computeDelta } from "@/lib/amendments/engine";
+import { generateAmendmentDoc } from "@/lib/amendments/doc";
+import { ledgerForOrder } from "@/lib/amendments/service";
+import { MAX_OPS, type Amendment, type AmendmentOp } from "@/lib/amendments/types";
+import { ApiError, notFound } from "@/lib/api/errors";
+import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
+import { createContractRecord } from "@/lib/contracts/service";
+import type { Contract } from "@/lib/contracts/types";
+import { isIsoDate } from "@/lib/dates";
+import { getRecord, listRecords, newId, putRecord, todayIso } from "@/lib/data/records";
+import { selectionSchema } from "./schemas";
+
+const now = () => new Date().toISOString();
+const iso = z.string().refine(isIsoDate, "Use a valid date (YYYY-MM-DD)");
+const assetId = z.string().regex(/^ast_[a-z0-9]{8}$/);
+
+const opSchema = z.discriminatedUnion("op", [
+  z.strictObject({
+    op: z.literal("add"),
+    productId: z.string().regex(/^[a-z0-9_-]{1,40}$/),
+    qty: z.number().int().min(1).max(100_000),
+    termMonths: z.number().int().min(0).max(120),
+    selection: selectionSchema.optional(),
+    coTerm: z.boolean(),
+  }),
+  z.strictObject({ op: z.literal("remove"), assetId }),
+  z.strictObject({
+    op: z.literal("changeQty"),
+    assetId,
+    qty: z.number().int().min(1).max(100_000),
+  }),
+  z.strictObject({ op: z.literal("upgrade"), assetId, selection: selectionSchema }),
+]);
+
+async function loadAmendment(ctx: HandlerCtx): Promise<Amendment> {
+  const a = await getRecord<Amendment>(ctx, "amendment", ctx.params.id!);
+  if (!a) throw notFound("Amendment");
+  return a;
+}
+
+async function priceOps(ctx: HandlerCtx, a: Amendment, ops: AmendmentOp[], effectiveDate: string) {
+  const account = await getRecord<Account>(ctx, "account", a.accountId);
+  if (!account) throw notFound("Account");
+  const assets = await ledgerForOrder(ctx, a.orderId);
+  const r = computeDelta({
+    assets,
+    ops,
+    effectiveDate,
+    currency: account.currency,
+    customerType: account.customerType,
+  });
+  if (!r.ok)
+    throw new ApiError(422, "invalid_amendment", "The changes are not valid", { errors: r.errors });
+  return { delta: r.delta, account };
+}
+
+export const listAmendments = defineEndpoint({
+  name: "amendments.list",
+  method: "GET",
+  path: "/api/v1/amendments",
+  async run(ctx) {
+    return json({ data: await listRecords<Amendment>(ctx, "amendment") });
+  },
+});
+
+export const getAmendment = defineEndpoint({
+  name: "amendments.get",
+  method: "GET",
+  path: "/api/v1/amendments/:id",
+  async run(ctx) {
+    return json(await loadAmendment(ctx));
+  },
+});
+
+/** Start an amendment on an active contract: edit the terms (redline vs signed) or change the line items. */
+export const createAmendment = defineEndpoint({
+  name: "amendments.create",
+  method: "POST",
+  path: "/api/v1/contracts/:id/amendments",
+  input: z.strictObject({ mode: z.enum(["terms", "lines"]), effectiveDate: iso.optional() }),
+  async run(ctx, input) {
+    const parent = await getRecord<Contract>(ctx, "contract", ctx.params.id!);
+    if (!parent) throw notFound("Contract");
+    if (parent.kind !== "master" || parent.status !== "active") {
+      throw new ApiError(409, "not_amendable", "Only an active (signed) contract can be amended");
+    }
+    const existing = await listRecords<Amendment>(ctx, "amendment");
+    const open = existing.find((a) => a.parentContractId === parent.id && a.status === "draft");
+    if (open)
+      throw new ApiError(409, "amendment_in_progress", "Finish or sign the open amendment first", {
+        amendmentId: open.id,
+        contractId: open.contractId,
+      });
+    const t = now();
+    const effectiveDate = input.effectiveDate ?? todayIso();
+    const forParent = existing.filter((a) => a.parentContractId === parent.id).length;
+    const amendment: Amendment = {
+      id: newId("amd"),
+      number: `AMD-${String(existing.length + 1).padStart(4, "0")}`,
+      mode: input.mode,
+      status: "draft",
+      parentContractId: parent.id,
+      contractId: null,
+      accountId: parent.accountId,
+      orderId: parent.orderId,
+      effectiveDate,
+      ops: [],
+      delta: null,
+      rev: 1,
+      createdAt: t,
+      updatedAt: t,
+      appliedAt: null,
+    };
+    if (input.mode === "terms") {
+      // The amendment contract starts as an exact copy of the signed document, so every edit is a redline against it.
+      const c = await createContractRecord(ctx, {
+        kind: "amendment",
+        number: `${parent.number}-A${forParent + 1}`,
+        orderId: parent.orderId,
+        accountId: parent.accountId,
+        doc: parent.doc,
+        effectiveDate,
+        parentContractId: parent.id,
+        amendmentId: amendment.id,
+        note: `Copied from signed ${parent.number} for terms amendment`,
+      });
+      amendment.contractId = c.id;
+    }
+    await putRecord(ctx, "amendment", amendment, true);
+    return json(amendment, 201);
+  },
+});
+
+/** Set the line-item changes and effective date. The server recomputes the prorated delta. */
+export const patchAmendment = defineEndpoint({
+  name: "amendments.patch",
+  method: "PATCH",
+  path: "/api/v1/amendments/:id",
+  input: z.strictObject({
+    effectiveDate: iso.optional(),
+    ops: z.array(opSchema).max(MAX_OPS).optional(),
+    rev: z.number().int().nonnegative().optional(),
+  }),
+  async run(ctx, input) {
+    const a = await loadAmendment(ctx);
+    if (a.mode !== "lines")
+      throw new ApiError(409, "not_lines_mode", "Only line-item amendments have changes to edit");
+    if (a.contractId)
+      throw new ApiError(
+        409,
+        "locked",
+        "The amendment contract has been created; edit its document instead",
+      );
+    if (input.rev !== undefined && input.rev !== a.rev)
+      throw new ApiError(
+        409,
+        "conflict",
+        "This amendment changed elsewhere. Reload and try again.",
+      );
+    const ops = (input.ops ?? a.ops) as AmendmentOp[];
+    const effectiveDate = input.effectiveDate ?? a.effectiveDate;
+    const { delta } = await priceOps(ctx, a, ops, effectiveDate);
+    const next: Amendment = { ...a, ops, effectiveDate, delta, rev: a.rev + 1, updatedAt: now() };
+    await putRecord(ctx, "amendment", next, false);
+    return json(next);
+  },
+});
+
+/** Freeze the changes into an amendment document that goes through review and signature. */
+export const createAmendmentContract = defineEndpoint({
+  name: "amendments.createContract",
+  method: "POST",
+  path: "/api/v1/amendments/:id/contract",
+  async run(ctx) {
+    const a = await loadAmendment(ctx);
+    if (a.mode !== "lines")
+      throw new ApiError(409, "not_lines_mode", "Terms amendments already have a contract");
+    if (a.contractId)
+      throw new ApiError(409, "contract_exists", "The amendment contract already exists", {
+        contractId: a.contractId,
+      });
+    if (a.ops.length === 0) throw new ApiError(409, "no_changes", "Add at least one change first");
+    const { delta, account } = await priceOps(ctx, a, a.ops, a.effectiveDate);
+    const parent = await getRecord<Contract>(ctx, "contract", a.parentContractId);
+    if (!parent) throw notFound("Contract");
+    const forParent = (await listRecords<Amendment>(ctx, "amendment")).filter(
+      (x) => x.parentContractId === parent.id,
+    ).length;
+    const doc = generateAmendmentDoc({ account, parent, amendment: a, delta });
+    const c = await createContractRecord(ctx, {
+      kind: "amendment",
+      number: `${parent.number}-A${forParent}`,
+      orderId: parent.orderId,
+      accountId: parent.accountId,
+      doc,
+      effectiveDate: a.effectiveDate,
+      parentContractId: parent.id,
+      amendmentId: a.id,
+      note: `Generated from ${a.number} line changes`,
+    });
+    const next: Amendment = { ...a, delta, contractId: c.id, rev: a.rev + 1, updatedAt: now() };
+    await putRecord(ctx, "amendment", next, false);
+    return json({ amendment: next, contract: c }, 201);
+  },
+});
