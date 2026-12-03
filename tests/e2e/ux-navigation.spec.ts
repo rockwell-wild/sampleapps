@@ -9,7 +9,7 @@ test("catalog tiles are visible immediately and the whole tile opens the product
   const tile = tiles.first();
   const box = (await tile.boundingBox())!;
   // Click the tile's empty lower-right corner, not the title.
-  await page.mouse.click(box.x + box.width - 12, box.y + box.height - 12);
+  await page.mouse.click(box.x + box.width - 24, box.y + box.height - 24);
   await expect(page).toHaveURL(/\/quote-to-cash\/catalog\/[\w-]+$/);
 });
 

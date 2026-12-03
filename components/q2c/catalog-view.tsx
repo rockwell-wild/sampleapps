@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, Search } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
+import { ProductArt } from "@/components/q2c/product-art";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/field";
 import { apiFetch } from "@/lib/api/client";
@@ -123,30 +124,33 @@ export function CatalogView({ products }: { products: CatalogSummary[] }) {
         {items.map((p) => (
           <li
             key={p.id}
-            className="lift group relative flex flex-col rounded-2xl border border-border bg-card p-6 focus-within:ring-2 focus-within:ring-[var(--ring)]"
+            className="lift group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card focus-within:ring-2 focus-within:ring-[var(--ring)]"
           >
-            <div className="flex flex-wrap gap-2">
-              <Badge>{p.category}</Badge>
-              <Badge>{KIND_LABEL[p.kind]}</Badge>
+            <ProductArt productId={p.id} category={p.category} className="aspect-[16/10] w-full" />
+            <div className="flex flex-1 flex-col p-6 pt-5">
+              <div className="flex flex-wrap gap-2">
+                <Badge>{p.category}</Badge>
+                <Badge>{KIND_LABEL[p.kind]}</Badge>
+              </div>
+              <h2 className="mt-3 text-lg font-semibold">
+                {/* The link's ::after covers the whole tile, so clicking anywhere opens the product. */}
+                <Link
+                  href={`/quote-to-cash/catalog/${p.id}`}
+                  className="outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']"
+                >
+                  {p.name}
+                </Link>
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">{p.description}</p>
+              <p className="mt-3 text-sm">
+                From <strong>{formatMoney(p.listUnitMinor, "USD")}</strong> per {p.unit}
+                {p.billing === "annual" ? " per year" : ""}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">SKU {p.sku}</p>
+              <p className="mt-auto flex items-center gap-1 pt-4 text-sm font-medium text-link group-hover:underline">
+                Configure and price <ArrowRight aria-hidden className="size-4" />
+              </p>
             </div>
-            <h2 className="mt-3 text-lg font-semibold">
-              {/* The link's ::after covers the whole tile, so clicking anywhere opens the product. */}
-              <Link
-                href={`/quote-to-cash/catalog/${p.id}`}
-                className="outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']"
-              >
-                {p.name}
-              </Link>
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">{p.description}</p>
-            <p className="mt-3 text-sm">
-              From <strong>{formatMoney(p.listUnitMinor, "USD")}</strong> per {p.unit}
-              {p.billing === "annual" ? " per year" : ""}
-            </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">SKU {p.sku}</p>
-            <p className="mt-auto flex items-center gap-1 pt-4 text-sm font-medium text-link group-hover:underline">
-              Configure and price <ArrowRight aria-hidden className="size-4" />
-            </p>
           </li>
         ))}
       </ul>
