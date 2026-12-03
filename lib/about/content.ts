@@ -156,7 +156,7 @@ export const ABOUT: Record<AppId, AboutContent> = {
       "Tax, currency conversion and payment are out of scope; invoices are not generated.",
       "E-signature records a hash and a typed name, not a certified signature.",
       "Seed data is generated and fictional. Pricing is generic and not any vendor's schema.",
-      "Model prices used for the daily cost cap are estimates and should be verified before relying on them.",
+      "The assistant is capped in tokens, not dollars. Model prices (in the README) explain the cost of those caps and should be re-checked before relying on a dollar figure.",
     ],
   },
   family: {

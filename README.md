@@ -150,7 +150,18 @@ A developer panel that shows every API call as it happens: method, path, status 
 
 A tool-calling chatbot built with the Vercel AI SDK (v7) and the direct `@ai-sdk/groq` provider, authenticated with `GROQ_API_KEY`. The key is read in one server-only function (`lib/chat/model.ts`), never logged, never sent to the browser, and never included in a response.
 
-**Model.** `GROQ_MODEL`, default `openai/gpt-oss-120b`. Groq's tool-use documentation lists it as supporting local tool calling, and third-party price listings put it around $0.15 per million input and $0.60 per million output tokens, the best quality per cost among the listed tool-capable models. I could not read Groq's own pricing page from the build environment, so treat those prices as unverified and check Groq's pricing page before relying on a dollar figure; the hard cap below is in tokens, not dollars. The gpt-oss models do not do parallel tool calls, which suits the 8-call cap. Any other tool-capable Groq model works by changing the env var.
+**Model.** `GROQ_MODEL`, default `openai/gpt-oss-120b`: Groq lists it as supporting local tool calling, and it has the best quality per cost among the tool-capable models below. The gpt-oss models do not do parallel tool calls, which suits the 8-call cap. Any other tool-capable Groq model works by changing the env var. Prices (USD per 1M tokens, supplied by the project owner from Groq's pricing page on 2026-12-03; they live in `lib/chat/model-prices.ts`, re-check them before relying on a dollar figure):
+
+| Model                      | Input  | Output | Cached input |
+| -------------------------- | ------ | ------ | ------------ |
+| Llama 3.1 8B Instant       | $0.05  | $0.08  |              |
+| GPT-OSS 20B                | $0.075 | $0.30  | $0.0375      |
+| GPT-OSS Safeguard 20B      | $0.075 | $0.30  |              |
+| **GPT-OSS 120B** (default) | $0.15  | $0.60  | $0.075       |
+| Llama 3.3 70B Versatile    | $0.59  | $0.79  |              |
+| Qwen 3.6 27B               | $0.60  | $3.00  |              |
+
+The caps are in tokens, so cost is bounded whatever the price. Worst case, billing every token at the dearer rate: the default 500,000-token daily budget costs at most $0.30 a day on GPT-OSS 120B (about $9 over 30 days), $0.40 on Llama 3.3 70B and $1.50 on Qwen 3.6 27B; one turn at the 24,000-token cap is at most about $0.014 on the default model. Real spend is lower because input tokens are cheaper than output tokens.
 
 **Tools** map one-to-one to the handlers the UI uses (`runEndpoint` calls the same `defineEndpoint` handlers in-process, with the same validation, and reports each call to the API panel as a chatbot call): create and update account, create order, search catalog, configure product (rules), price line, add line, generate contract, read contract, suggest a contract edit (a tracked change attributed to "Assistant"), accept or reject a change, send for signature, sign, amend contract terms, amend line items, list and search records, list related records. After a change, the result is shown inline as a record card with an Open link; contract edits include a mini redline preview.
 
