@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { SlidersHorizontal, Trash2 } from "lucide-react";
 import { KeyFigures, RecordHeader, RecordLayout } from "@/components/q2c/record-layout";
+import { HistoryPanel } from "@/components/q2c/history-panel";
 import { ApprovalCard } from "@/components/q2c/approval-card";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { orderTotal } from "@/components/q2c/orders-view";
@@ -355,6 +356,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               ) : null}
             </section>
             <RelatedRecords type="order" id={order.id} refreshKey={generating ? 1 : 0} />
+            <HistoryPanel history={order.history} />
             <ActivityPanel
               kind="order"
               id={order.id}
