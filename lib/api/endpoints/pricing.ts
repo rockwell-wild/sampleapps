@@ -6,13 +6,14 @@ import { defineEndpoint, json } from "@/lib/api/endpoint";
 import { getProduct } from "@/lib/catalog";
 import { getRecord, todayIso } from "@/lib/data/records";
 import { priceProductById } from "@/lib/pricing";
-import { lineInputSchema } from "./schemas";
+import { adjustSchema, lineInputSchema } from "./schemas";
 
 export const quoteLine = defineEndpoint({
   name: "pricing.quote",
   method: "POST",
   path: "/api/v1/pricing/quote",
   input: lineInputSchema.extend({
+    adjust: adjustSchema.optional(),
     accountId: z
       .string()
       .regex(/^acc_[a-z0-9]{8}$/)
@@ -39,6 +40,7 @@ export const quoteLine = defineEndpoint({
       selection: input.selection,
       customerType,
       asOf: input.asOf ?? todayIso(),
+      adjust: input.adjust,
     });
     if (!result) throw notFound("Product");
     if (!result.ok) {

@@ -1,7 +1,13 @@
 import type { Product } from "@/lib/catalog/types";
 import { allocate, BPS, formatMoney, marginBps, mulDiv, pct, type Currency } from "@/lib/money";
 import { evaluate, pricedOptions, type Selection } from "@/lib/rules";
-import type { PriceInput, PriceResult, ScheduleRow, TraceStep } from "./types";
+import {
+  APPROVAL_DISCOUNT_BPS,
+  type PriceInput,
+  type PriceResult,
+  type ScheduleRow,
+  type TraceStep,
+} from "./types";
 
 /**
  * Pure, deterministic pricing engine. No I/O, no clock (asOf is injected), no floats.
@@ -50,6 +56,9 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
       ]);
     }
   }
+  if (input.adjust?.rampBps && !product.ramp) return fail(["This product has no ramp to edit"]);
+  if (input.adjust?.upliftAnnualBps !== undefined && !product.uplift)
+    return fail(["This product has no renewal uplift to edit"]);
   const qty = input.qty;
   const scale = (x: number) => (annual ? mulDiv(x, termMonths, 12) : x);
 
@@ -140,7 +149,11 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
       if (product.ramp.years.length !== nYears) {
         return fail([`This ramp covers ${product.ramp.years.length} years`]);
       }
-      const rows: ScheduleRow[] = product.ramp.years.map((y) => {
+      const custom = input.adjust?.rampBps;
+      if (custom && custom.length !== nYears)
+        return fail([`The ramp needs one percentage for each of the ${nYears} years`]);
+      const years = product.ramp.years.map((y, i) => ({ ...y, bps: custom ? custom[i]! : y.bps }));
+      const rows: ScheduleRow[] = years.map((y) => {
         const rQty = product.ramp!.dimension === "quantity" ? mulDiv(qty, y.bps, BPS) : qty;
         const rUnit = product.ramp!.dimension === "price" ? mulDiv(unit, y.bps, BPS) : unit;
         return {
@@ -159,13 +172,13 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
       const delta = rampedTotal - running;
       running = rampedTotal;
       const snapshot = running;
-      const desc = product.ramp.years.map((y) => `Y${y.year} ${y.bps / 100}%`).join(", ");
+      const desc = years.map((y) => `Y${y.year} ${y.bps / 100}%`).join(", ");
       pending.push(() =>
         push({
           id: "ramp",
           kind: "ramp",
           label: "Ramp schedule",
-          reason: `${product.ramp!.dimension === "quantity" ? "Committed quantity" : "Unit price"} ramps: ${desc}`,
+          reason: `${product.ramp!.dimension === "quantity" ? "Committed quantity" : "Unit price"} ramps: ${desc}${custom ? " (edited for this deal)" : ""}`,
           deltaMinor: delta,
           applied: true,
           runningMinor: snapshot,
@@ -173,7 +186,9 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
       );
       schedule = rows;
     } else if (product.uplift) {
-      const { annualBps, capBps } = product.uplift;
+      const { capBps } = product.uplift;
+      const annualBps = input.adjust?.upliftAnnualBps ?? product.uplift.annualBps;
+      const edited = input.adjust?.upliftAnnualBps !== undefined;
       const cap = BPS + capBps;
       let factor = BPS;
       const rows: ScheduleRow[] = [];
@@ -212,7 +227,7 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
           id: "uplift",
           kind: "uplift",
           label: "Renewal uplift",
-          reason: `${annualBps / 100}% per renewal year, capped at ${capBps / 100}% over year 1.${capText}`,
+          reason: `${annualBps / 100}% per renewal year${edited ? " (edited for this deal)" : ""}, capped at ${capBps / 100}% over year 1.${capText}`,
           deltaMinor: delta,
           applied: nYears > 1,
           runningMinor: snapshot,
@@ -303,6 +318,26 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
     }
   }
 
+  /* ------------------------------ manual discount ------------------------- */
+  const manualBps = input.adjust?.discountBps ?? 0;
+  if (manualBps > 0) {
+    const delta = -pct(running, manualBps);
+    running += delta;
+    const snapshot = running;
+    const note = input.adjust?.discountReason?.trim();
+    pending.push(() =>
+      push({
+        id: "discount",
+        kind: "discount",
+        label: `Negotiated discount (${manualBps / 100}%)`,
+        reason: `${note ? `${note}. ` : ""}${manualBps > APPROVAL_DISCOUNT_BPS ? `Above ${APPROVAL_DISCOUNT_BPS / 100}%: needs approval.` : "Within your approval limit."}`,
+        deltaMinor: delta,
+        applied: true,
+        runningMinor: snapshot,
+      }),
+    );
+  }
+
   /* ----------------------------------- net -------------------------------- */
   const net = running;
   pending.push(() =>
@@ -363,6 +398,10 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
 
   const effective = net - rebate;
   const warnings: string[] = [];
+  if (manualBps > APPROVAL_DISCOUNT_BPS)
+    warnings.push(
+      `A ${manualBps / 100}% discount needs approval (limit ${APPROVAL_DISCOUNT_BPS / 100}%).`,
+    );
   if (net < costTotal) warnings.push("Net price is below cost.");
   else if (effective < costTotal) warnings.push("Effective net after rebate is below cost.");
 

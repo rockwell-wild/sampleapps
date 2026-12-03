@@ -1,3 +1,4 @@
+import type { Contract } from "@/lib/contracts/types";
 import "server-only";
 import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
@@ -7,7 +8,7 @@ import { getProduct } from "@/lib/catalog";
 import { getRecord, listRecords, newId, putRecord, todayIso } from "@/lib/data/records";
 import { MAX_LINES_PER_ORDER, type Order, type OrderLine } from "@/lib/orders/types";
 import { priceProductById } from "@/lib/pricing";
-import { lineInputSchema } from "./schemas";
+import { adjustSchema, lineInputSchema } from "./schemas";
 
 const now = () => new Date().toISOString();
 
@@ -113,6 +114,49 @@ export const addOrderLine = defineEndpoint({
     };
     await putRecord(ctx, "order", updated, false);
     return json(updated, 201);
+  },
+});
+
+/** Change the deal terms on one line (discount, uplift, ramp). Reprices server-side; only while the order is a draft. */
+export const adjustOrderLine = defineEndpoint({
+  name: "orders.adjustLine",
+  method: "PATCH",
+  path: "/api/v1/orders/:id/lines/:lineId",
+  input: adjustSchema,
+  async run(ctx, input) {
+    const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
+    if (!order) throw notFound("Order");
+    const hasContract = (await listRecords<Contract>(ctx, "contract")).some(
+      (c) => c.orderId === order.id,
+    );
+    if (order.status !== "draft" || order.contractId || hasContract)
+      throw new ApiError(409, "order_locked", "Pricing is locked once the order has a contract");
+    const line = order.lines.find((l) => l.id === ctx.params.lineId);
+    if (!line) throw notFound("Line");
+    const adjust = Object.keys(input).length ? input : undefined;
+    const pricing = priceProductById(line.productId, order.currency, {
+      qty: line.qty,
+      termMonths: line.termMonths,
+      selection: line.selection,
+      customerType: line.customerType,
+      asOf: line.asOf,
+      adjust,
+    });
+    if (!pricing || !pricing.ok)
+      throw new ApiError(
+        422,
+        "invalid_adjustment",
+        "These terms do not apply to this line",
+        pricing && !pricing.ok ? { errors: pricing.errors } : undefined,
+      );
+    const updated: Order = {
+      ...order,
+      lines: order.lines.map((l) => (l.id === line.id ? { ...l, pricing, adjust } : l)),
+      rev: order.rev + 1,
+      updatedAt: now(),
+    };
+    await putRecord(ctx, "order", updated, false);
+    return json(updated);
   },
 });
 
