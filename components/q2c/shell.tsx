@@ -71,8 +71,10 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               const Icon = item.icon;
               const cls = cn(
-                "flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm",
-                active ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                "flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors",
+                active
+                  ? "bg-muted font-semibold text-foreground"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 !item.ready && "text-muted-foreground",
               );
               return (
@@ -100,7 +102,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex flex-wrap items-center justify-end gap-3 border-b border-border px-6 py-2">
+        <div className="glass sticky top-0 z-30 flex flex-wrap items-center justify-end gap-3 border-b border-border px-6 py-2">
           {resetError ? (
             <p role="alert" className="text-sm text-danger">
               {resetError}
@@ -114,7 +116,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
           </Button>
         </div>
         <JourneyBar />
-        <main id="main" className="min-w-0 flex-1 px-6 py-6">
+        <main id="main" className="min-w-0 flex-1 px-6 py-8 pb-24">
           {children}
         </main>
       </div>

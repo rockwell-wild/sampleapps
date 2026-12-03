@@ -123,7 +123,7 @@ export function CatalogView({ products }: { products: CatalogSummary[] }) {
         {items.map((p) => (
           <li
             key={p.id}
-            className="group relative flex flex-col rounded-xl border border-border bg-card p-5 transition-shadow focus-within:ring-2 focus-within:ring-[var(--ring)] hover:shadow-md"
+            className="lift group relative flex flex-col rounded-2xl border border-border bg-card p-6 focus-within:ring-2 focus-within:ring-[var(--ring)]"
           >
             <div className="flex flex-wrap gap-2">
               <Badge>{p.category}</Badge>
@@ -133,7 +133,7 @@ export function CatalogView({ products }: { products: CatalogSummary[] }) {
               {/* The link's ::after covers the whole tile, so clicking anywhere opens the product. */}
               <Link
                 href={`/quote-to-cash/catalog/${p.id}`}
-                className="outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']"
+                className="outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']"
               >
                 {p.name}
               </Link>
