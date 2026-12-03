@@ -13,7 +13,7 @@ export function TraceTable({
 }) {
   return (
     <div
-      className="overflow-x-auto"
+      className="relative overflow-x-auto"
       role="region"
       aria-label="Price trace, scrollable"
       tabIndex={0}
@@ -95,7 +95,7 @@ export function ScheduleTable({
 }) {
   return (
     <div
-      className="overflow-x-auto"
+      className="relative overflow-x-auto"
       role="region"
       aria-label={`${caption}, scrollable`}
       tabIndex={0}

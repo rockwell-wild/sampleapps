@@ -58,7 +58,7 @@ export function KeyFigures({
 
 export function RecordLayout({ main, rail }: { main: ReactNode; rail: ReactNode }) {
   return (
-    <div className="mt-6 grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
+    <div className="mt-6 grid min-w-0 gap-8 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_21rem]">
       <div className="min-w-0 grid-cols-[minmax(0,1fr)]">{main}</div>
       <aside
         aria-label="Summary and related records"

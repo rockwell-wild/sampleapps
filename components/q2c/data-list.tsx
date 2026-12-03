@@ -308,7 +308,7 @@ export function DataList<T>({
             ))}
           </div>
         ) : null}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <details className="relative" data-testid="views-menu">
             <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-2 rounded-full border border-border bg-card px-3 text-sm hover:bg-muted">
               <Bookmark aria-hidden className="size-4" /> Views
@@ -512,7 +512,7 @@ export function DataList<T>({
         </p>
       ) : null}
 
-      <div className="mt-2 overflow-x-auto">
+      <div className="mt-2 relative overflow-x-auto">
         <table className="w-full min-w-[32rem] border-collapse text-sm" data-testid={testId}>
           <caption className="sr-only">{caption}</caption>
           <thead>

@@ -142,7 +142,7 @@ export function ActivityPanel({
                 <div>
                   <p>
                     {e.href ? (
-                      <Link href={e.href} className="text-primary hover:underline">
+                      <Link href={e.href} className="text-link underline-offset-2 hover:underline">
                         {e.title}
                       </Link>
                     ) : (

@@ -167,7 +167,7 @@ export function ProductView({ productId }: { productId: string }) {
           category={product.category}
           className="aspect-[16/10] w-full max-w-60 shrink-0 rounded-2xl"
         />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-64">
           <h1 className="text-3xl font-semibold">{product.name}</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{product.description}</p>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -200,7 +200,7 @@ export function ProductView({ productId }: { productId: string }) {
         </section>
       ) : null}
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="mt-6 grid gap-8 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_22rem]">
         <section aria-labelledby="config-h" className="grid content-start gap-6">
           <h2 id="config-h" className="text-lg font-semibold">
             Configure
@@ -410,7 +410,7 @@ export function ProductView({ productId }: { productId: string }) {
       </div>
 
       {ok ? (
-        <div className="mt-10 grid gap-10">
+        <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-10">
           <section aria-labelledby="wf-h">
             <h2 id="wf-h" className="mb-3 text-lg font-semibold">
               Price waterfall
@@ -426,7 +426,7 @@ export function ProductView({ productId }: { productId: string }) {
           </section>
 
           {ok.schedule.length ? (
-            <section aria-labelledby="sched-h" className="grid gap-4">
+            <section aria-labelledby="sched-h" className="grid grid-cols-[minmax(0,1fr)] gap-4">
               <h2 id="sched-h" className="text-lg font-semibold">
                 {product.ramp ? "Ramp schedule" : "Renewal schedule"}
               </h2>

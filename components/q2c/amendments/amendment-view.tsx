@@ -35,7 +35,12 @@ function DeltaTable({
 }) {
   if (!lines.length) return null;
   return (
-    <div className="overflow-x-auto">
+    <div
+      className="relative overflow-x-auto"
+      tabIndex={0}
+      role="region"
+      aria-label={`${title}, scrollable`}
+    >
       <table className="w-full min-w-[40rem] border-collapse text-sm">
         <caption className="mb-1 text-left text-sm font-semibold">{title}</caption>
         <thead>
@@ -317,7 +322,7 @@ export function AmendmentView({ amendmentId }: { amendmentId: string }) {
         }
       />
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="mt-6 grid gap-8 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-8">
           {amendment.mode === "terms" ? (
             <p className="rounded-md border border-border bg-muted p-3 text-sm">
@@ -334,7 +339,12 @@ export function AmendmentView({ amendmentId }: { amendmentId: string }) {
                   Assets on {parent.number}. Choose what to change; the delta below is prorated by
                   days to the end of each term.
                 </p>
-                <div className="overflow-x-auto">
+                <div
+                  className="relative overflow-x-auto"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="What has been sold, scrollable"
+                >
                   <table
                     className="w-full min-w-[46rem] border-collapse text-sm"
                     data-testid="ledger"

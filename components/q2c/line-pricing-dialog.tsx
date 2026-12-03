@@ -252,7 +252,7 @@ export function LinePricingDialog({
                 {w}
               </p>
             ))}
-            <div className="mt-3 overflow-x-auto">
+            <div className="mt-3 relative overflow-x-auto">
               <TraceTable steps={preview.steps} currency={order.currency} showMargin={showMargin} />
             </div>
             {preview.invoices && preview.invoices.length > 1 ? (

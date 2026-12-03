@@ -49,7 +49,7 @@ export function AssetDetail({ assetId }: { assetId: string }) {
         title={`${asset.number} ${asset.productName}`}
         status={<StatusChip status={asset.status === "active" ? "Active" : "Removed"} />}
       />
-      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="mt-6 grid gap-8 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-8">
           <section aria-labelledby="snap-h">
             <h2 id="snap-h" className="mb-2 text-lg font-semibold">
@@ -107,7 +107,7 @@ export function AssetDetail({ assetId }: { assetId: string }) {
             <h2 id="trace-h" className="mb-2 text-lg font-semibold">
               Price trace at signing
             </h2>
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <TraceTable steps={asset.pricing.steps} currency={c} showMargin={showMargin} />
             </div>
             {asset.pricing.schedule.length ? (

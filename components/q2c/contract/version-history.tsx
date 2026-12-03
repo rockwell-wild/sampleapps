@@ -57,7 +57,12 @@ export function VersionHistory({ contract }: { contract: Contract }) {
       <h2 id="versions-h" className="text-base font-semibold">
         Version history
       </h2>
-      <div className="mt-3 overflow-x-auto">
+      <div
+        className="mt-3 relative overflow-x-auto"
+        tabIndex={0}
+        role="region"
+        aria-label="Version history, scrollable"
+      >
         <table className="w-full min-w-[28rem] border-collapse text-sm">
           <caption className="sr-only">Saved versions of this contract</caption>
           <thead>

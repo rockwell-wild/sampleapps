@@ -598,7 +598,7 @@ export default function ContractEditor({ contract, onSaved, onDirtyChange }: Pro
         </>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid gap-6 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div>
           <div
             ref={hostRef}
