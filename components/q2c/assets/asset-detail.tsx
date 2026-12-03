@@ -1,12 +1,12 @@
 "use client";
 
+import { StatusChip } from "@/components/ui/status-chip";
 import { useEffect, useState } from "react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { formatWhen } from "@/components/q2c/contract/bubbles";
 import { ActivityPanel } from "@/components/q2c/activity-panel";
 import { RelatedRecords } from "@/components/q2c/related-records";
 import { ScheduleTable, TraceTable } from "@/components/q2c/trace-table";
-import { Badge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/api/client";
 import type { Asset } from "@/lib/assets/types";
 import { formatMoney } from "@/lib/money";
@@ -46,7 +46,10 @@ export function AssetDetail({ assetId }: { assetId: string }) {
       />
       <h1 className="text-2xl font-bold">
         {asset.number} {asset.productName}{" "}
-        <Badge className="ml-2 align-middle capitalize">{asset.status}</Badge>
+        <StatusChip
+          className="ml-2 align-middle"
+          status={asset.status === "active" ? "Active" : "Removed"}
+        />
       </h1>
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-8">

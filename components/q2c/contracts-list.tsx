@@ -1,11 +1,11 @@
 "use client";
 
+import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { DataList, type Column } from "@/components/q2c/data-list";
 import { useAccountNames } from "@/components/q2c/use-account-names";
-import { Badge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/api/client";
 import { STATUS_LABEL } from "@/lib/contracts/state";
 import type { Contract } from "@/lib/contracts/types";
@@ -44,7 +44,7 @@ export function ContractsList() {
       id: "status",
       header: "Status",
       sort: (c) => STATUS_LABEL[c.status],
-      cell: (c) => <Badge>{STATUS_LABEL[c.status]}</Badge>,
+      cell: (c) => <StatusChip status={STATUS_LABEL[c.status]} />,
     },
     {
       id: "kind",

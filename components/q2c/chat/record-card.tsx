@@ -1,6 +1,6 @@
+import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import type { ChatCard } from "@/lib/chat/types";
 
 /** A record shown inline in the chat, with an Open link. */
@@ -14,7 +14,11 @@ export function RecordCard({ card }: { card: ChatCard }) {
     >
       <header className="flex flex-wrap items-center gap-2">
         <h3 className="font-semibold">{card.title}</h3>
-        {card.status ? <Badge>{card.status}</Badge> : null}
+        {card.status ? (
+          <StatusChip
+            status={card.status.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())}
+          />
+        ) : null}
       </header>
       {card.subtitle ? <p className="text-xs text-muted-foreground">{card.subtitle}</p> : null}
       {card.facts?.length ? (

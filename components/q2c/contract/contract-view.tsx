@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusChip } from "@/components/ui/status-chip";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -8,7 +9,6 @@ import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { ActivityPanel } from "@/components/q2c/activity-panel";
 import { RelatedRecords } from "@/components/q2c/related-records";
 import { DeleteRecord } from "@/components/q2c/delete-record";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Account } from "@/lib/accounts/schema";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
@@ -173,7 +173,7 @@ export function ContractView({
         <div>
           <h1 className="text-2xl font-bold">
             {contract.kind === "amendment" ? "Amendment contract" : "Contract"} {contract.number}{" "}
-            <Badge className="ml-2 align-middle">{STATUS_LABEL[contract.status]}</Badge>
+            <StatusChip className="ml-2 align-middle" status={STATUS_LABEL[contract.status]} />
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Master Services Agreement and Order Form for{" "}

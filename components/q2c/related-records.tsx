@@ -1,8 +1,8 @@
 "use client";
 
+import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/api/client";
 import type { RelatedItem, RelatedType } from "@/lib/api/endpoints/related";
 
@@ -57,7 +57,11 @@ export function RelatedRecords({
               <Link href={r.href} className="text-link underline underline-offset-2">
                 {r.label}
               </Link>
-              {r.status ? <Badge className="capitalize">{r.status}</Badge> : null}
+              {r.status ? (
+                <StatusChip
+                  status={r.status.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())}
+                />
+              ) : null}
             </li>
           ))}
         </ul>

@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
@@ -52,7 +53,7 @@ export function OrdersView() {
       id: "status",
       header: "Status",
       sort: (o) => o.status,
-      cell: (o) => <span className="capitalize">{o.status}</span>,
+      cell: (o) => <StatusChip status={o.status === "draft" ? "Draft" : "Active"} />,
     },
     {
       id: "lines",
