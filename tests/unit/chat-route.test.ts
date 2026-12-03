@@ -470,6 +470,19 @@ describe("confirmation is enforced by the server, never by the model", () => {
     expect(dup.pending).toBeUndefined();
   });
 
+  it("tasks: the assistant can add one and list what is open, through the real endpoints", async () => {
+    const made = toolOutputs(await turn("Add a task: Call the customer due 2026-12-20"))[0]!;
+    expect(made).toMatchObject({
+      ok: true,
+      data: { title: "Call the customer", dueDate: "2026-12-20" },
+    });
+    const listed = toolOutputs(await turn("Show my tasks"))[0]!;
+    expect(listed.ok).toBe(true);
+    expect(listed.data.tasks.map((t: any) => t.title)).toContain("Call the customer");
+    const bad = toolOutputs(await turn("Add a task: Late due 2026-13-99"))[0]!;
+    expect(bad).toMatchObject({ ok: false });
+  });
+
   it("amend terms and amend lines also wait for confirmation, then run through the real handlers", async () => {
     const { id } = await approvedContract();
     await approve(id);

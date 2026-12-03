@@ -32,6 +32,10 @@ const GROUPS: Record<string, { words: RegExp; tools: string[] }> = {
       "invite_reviewer",
     ],
   },
+  tasks: {
+    words: /\b(tasks?|to-?do|remind\w*|due|follow-?ups?|deadlines?)\b/i,
+    tools: ["list_tasks", "create_task"],
+  },
   amend: {
     words: /\b(amend\w*|upgrade|remove|co-?term|renew\w*|assets?|active|reduce|increase)\b/i,
     tools: ["amend_contract", "amend_lines", "list_related"],
