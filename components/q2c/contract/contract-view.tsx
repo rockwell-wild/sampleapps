@@ -1,5 +1,6 @@
 "use client";
 
+import { RecordHeader } from "@/components/q2c/record-layout";
 import { StatusChip } from "@/components/ui/status-chip";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -169,13 +170,11 @@ export function ContractView({
   return (
     <>
       <Breadcrumbs items={crumbs} />
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">
-            {contract.kind === "amendment" ? "Amendment contract" : "Contract"} {contract.number}{" "}
-            <StatusChip className="ml-2 align-middle" status={STATUS_LABEL[contract.status]} />
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+      <RecordHeader
+        title={`${contract.kind === "amendment" ? "Amendment contract" : "Contract"} ${contract.number}`}
+        status={<StatusChip status={STATUS_LABEL[contract.status]} />}
+        meta={
+          <>
             Master Services Agreement and Order Form for{" "}
             <Link
               href={`/quote-to-cash/orders/${contract.orderId}`}
@@ -184,70 +183,76 @@ export function ContractView({
               {order?.number}
             </Link>
             . Version {contract.version}, updated {formatWhen(contract.updatedAt)}.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {contract.kind === "master" &&
-          ["draft", "in_review", "approved"].includes(contract.status) ? (
-            <DeleteRecord
-              kind="contract"
-              id={contract.id}
-              label={contract.number}
-              after="/quote-to-cash/contracts"
-            />
-          ) : null}
-          {contract.status === "draft" ? (
-            <Button onClick={() => setShowReview(true)} disabled={busy || dirty} title={saveFirst}>
-              <Send aria-hidden className="size-4" />
-              Send for review
-            </Button>
-          ) : null}
-          {contract.status === "in_review" ? (
-            <>
-              <Button variant="outline" onClick={() => setShowReview(true)} disabled={busy}>
-                <UserPlus aria-hidden className="size-4" />
-                Invite reviewer
-              </Button>
+          </>
+        }
+        actions={
+          <>
+            {contract.kind === "master" &&
+            ["draft", "in_review", "approved"].includes(contract.status) ? (
+              <DeleteRecord
+                kind="contract"
+                id={contract.id}
+                label={contract.number}
+                after="/quote-to-cash/contracts"
+              />
+            ) : null}
+            {contract.status === "draft" ? (
               <Button
-                variant="outline"
-                onClick={() => void transition("draft")}
+                onClick={() => setShowReview(true)}
                 disabled={busy || dirty}
                 title={saveFirst}
               >
-                Back to draft
+                <Send aria-hidden className="size-4" />
+                Send for review
               </Button>
-              <Button
-                onClick={() => void transition("approved")}
-                disabled={busy || dirty}
-                title={saveFirst}
-              >
-                Approve
+            ) : null}
+            {contract.status === "in_review" ? (
+              <>
+                <Button variant="outline" onClick={() => setShowReview(true)} disabled={busy}>
+                  <UserPlus aria-hidden className="size-4" />
+                  Invite reviewer
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => void transition("draft")}
+                  disabled={busy || dirty}
+                  title={saveFirst}
+                >
+                  Back to draft
+                </Button>
+                <Button
+                  onClick={() => void transition("approved")}
+                  disabled={busy || dirty}
+                  title={saveFirst}
+                >
+                  Approve
+                </Button>
+              </>
+            ) : null}
+            {contract.status === "approved" ? (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => void transition("in_review")}
+                  disabled={busy}
+                >
+                  Reopen for review
+                </Button>
+                <Button onClick={() => setShowSign(true)} disabled={busy}>
+                  <PenLine aria-hidden className="size-4" />
+                  Sign
+                </Button>
+              </>
+            ) : null}
+            {contract.status === "active" && contract.kind === "master" ? (
+              <Button onClick={() => setShowAmend(true)}>
+                <FilePenLine aria-hidden className="size-4" />
+                Amend
               </Button>
-            </>
-          ) : null}
-          {contract.status === "approved" ? (
-            <>
-              <Button
-                variant="outline"
-                onClick={() => void transition("in_review")}
-                disabled={busy}
-              >
-                Reopen for review
-              </Button>
-              <Button onClick={() => setShowSign(true)} disabled={busy}>
-                <PenLine aria-hidden className="size-4" />
-                Sign
-              </Button>
-            </>
-          ) : null}
-          {contract.status === "active" && contract.kind === "master" ? (
-            <Button onClick={() => setShowAmend(true)}>
-              <FilePenLine aria-hidden className="size-4" />
-              Amend
-            </Button>
-          ) : null}
-        </div>
-      </div>
+            ) : null}
+          </>
+        }
+      />
 
       <div className="mt-4">
         <Stepper status={contract.status} />
