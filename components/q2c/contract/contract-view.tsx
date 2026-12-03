@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { FilePenLine, PenLine, Send, UserPlus } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
+import { ActivityPanel } from "@/components/q2c/activity-panel";
 import { RelatedRecords } from "@/components/q2c/related-records";
 import { DeleteRecord } from "@/components/q2c/delete-record";
 import { Badge } from "@/components/ui/badge";
@@ -324,6 +325,7 @@ export function ContractView({
         <div className="grid content-start gap-6">
           <SignaturePanel contract={contract} />
           <RelatedRecords type="contract" id={contract.id} refreshKey={relatedKey} />
+          <ActivityPanel kind="contract" id={contract.id} refreshKey={relatedKey} />
           <section
             aria-labelledby="history-h"
             className="rounded-xl border border-border bg-card p-4"

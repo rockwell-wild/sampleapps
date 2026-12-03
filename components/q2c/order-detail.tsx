@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { orderTotal } from "@/components/q2c/orders-view";
+import { ActivityPanel } from "@/components/q2c/activity-panel";
 import { RelatedRecords } from "@/components/q2c/related-records";
 import { ScheduleTable, TraceTable } from "@/components/q2c/trace-table";
 import { DeleteRecord } from "@/components/q2c/delete-record";
@@ -283,6 +284,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         ) : null}
         <div className="mt-6">
           <RelatedRecords type="order" id={order.id} refreshKey={generating ? 1 : 0} />
+          <ActivityPanel kind="order" id={order.id} refreshKey={generating ? 1 : 0} />
         </div>
       </section>
     </>
