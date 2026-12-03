@@ -36,7 +36,9 @@ test("edit pricing on an order line: discount, preview, approval flag, save, loc
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Deal terms edited")).toBeVisible();
   await page.getByText("Price trace", { exact: true }).click();
-  await expect(page.getByText("Negotiated discount (10%)")).toBeVisible();
+  await expect(
+    page.getByRole("table").getByText("Negotiated discount (10%)").first(),
+  ).toBeVisible();
 
   // once a contract exists, pricing is locked
   await page.request.post("/api/v1/contracts", { data: { orderId: order.id } });

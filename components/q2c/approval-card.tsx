@@ -10,9 +10,22 @@ import {
   APPROVAL_LABEL,
   approvalLines,
   approvalState,
+  deepestDiscountBps,
   type ApprovalState,
 } from "@/lib/orders/approval";
 import type { Order } from "@/lib/orders/types";
+
+/** Names the period when the deepest discount comes from a per-period (ramp) discount. */
+function periodNote(l: Order["lines"][number]): string {
+  const per = l.adjust?.periodDiscountBps;
+  if (!per?.length) return "";
+  const max = deepestDiscountBps(l);
+  if ((l.adjust?.discountBps ?? 0) >= max) return "";
+  const unit = { yearly: "year", quarterly: "quarter", monthly: "month" }[
+    l.adjust?.rampPeriod ?? "yearly"
+  ];
+  return ` in ${unit} ${per.indexOf(max) + 1}`;
+}
 
 const TONE: Record<ApprovalState, Tone> = {
   not_required: "neutral",
@@ -68,7 +81,7 @@ export function ApprovalCard({ order, onChange }: { order: Order; onChange: (o: 
             <li key={l.id} className="flex justify-between gap-3">
               <span className="min-w-0 truncate">{l.productName}</span>
               <span className="shrink-0 tabular-nums">
-                {formatBps(l.adjust?.discountBps ?? 0)} off,{" "}
+                {formatBps(deepestDiscountBps(l))} off{periodNote(l)},{" "}
                 {formatMoney(l.pricing.netTotalMinor, order.currency)}
               </span>
             </li>

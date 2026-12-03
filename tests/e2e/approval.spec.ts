@@ -40,3 +40,31 @@ test("a discount over 20% blocks the contract until requested and approved", asy
   await generate.click();
   await expect(page).toHaveURL(/\/contracts\/ctr_/);
 });
+
+test("a per-period ramp discount over 20% shows its real percent and the price waterfall", async ({
+  page,
+}) => {
+  await page.goto("/quote-to-cash/account");
+  await expect(page.getByLabel("Company name")).not.toHaveValue("");
+  const accounts = await (await page.request.get("/api/v1/accounts")).json();
+  const order = await (
+    await page.request.post("/api/v1/orders", { data: { accountId: accounts.data[0].id } })
+  ).json();
+  const withLine = await (
+    await page.request.post(`/api/v1/orders/${order.id}/lines`, {
+      data: { productId: "tidewell-growth", qty: 200, termMonths: 36 },
+    })
+  ).json();
+  await page.request.patch(`/api/v1/orders/${order.id}/lines/${withLine.lines[0].id}`, {
+    data: { periodDiscountBps: [0, 1000, 2500], discountReason: "Ramp deal" },
+  });
+
+  await page.goto(`/quote-to-cash/orders/${order.id}`);
+  const card = page.getByTestId("approval-card");
+  await expect(card).toContainText("Approval required");
+  await expect(card).toContainText("25.0% off in year 3");
+  await expect(card).not.toContainText("0.0% off");
+
+  await page.getByText("Price trace").first().click();
+  await expect(page.getByRole("img", { name: /waterfall/i }).first()).toBeVisible();
+});

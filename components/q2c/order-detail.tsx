@@ -12,6 +12,7 @@ import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { orderTotal } from "@/components/q2c/orders-view";
 import { ActivityPanel } from "@/components/q2c/activity-panel";
 import { RelatedRecords } from "@/components/q2c/related-records";
+import dynamic from "next/dynamic";
 import { ScheduleTable, TraceTable } from "@/components/q2c/trace-table";
 import { LinePricingDialog } from "@/components/q2c/line-pricing-dialog";
 import { DeleteRecord } from "@/components/q2c/delete-record";
@@ -32,6 +33,14 @@ const termsLabel = (o: Order) => {
   if (t.length === 0) return "None";
   return t.length === 1 ? (t[0] ? `${t[0]} months` : "One-time") : "Mixed";
 };
+
+const WaterfallChart = dynamic(
+  () => import("@/components/q2c/charts").then((m) => m.WaterfallChart),
+  {
+    ssr: false,
+    loading: () => <p className="text-sm text-muted-foreground">Loading chart…</p>,
+  },
+);
 
 export function OrderDetail({ orderId }: { orderId: string }) {
   const [order, setOrder] = useState<Order | null>(null);
@@ -263,6 +272,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                         Price trace
                       </summary>
                       <div className="mt-3 grid gap-4">
+                        <WaterfallChart steps={l.pricing.steps} currency={order.currency} />
                         <TraceTable
                           steps={l.pricing.steps}
                           currency={order.currency}
