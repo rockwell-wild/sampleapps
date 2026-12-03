@@ -104,7 +104,7 @@ test.describe("click to sign", () => {
     await expect(page.getByTestId("sig-hash")).toHaveText(hash); // exactly what the signer saw
     await expect(page.getByText(/and locked. Edits are no longer possible/)).toBeVisible();
     await expect(page.getByTestId("contract-editor")).toHaveAttribute("data-editable", "false");
-    await expect(page.getByRole("button", { name: "Save version" })).toBeDisabled();
+    await expect(page.getByRole("toolbar", { name: "Document tools" })).toBeHidden();
     const trail = page.getByTestId("audit-trail");
     await expect(trail).toContainText("Signed");
     await expect(trail).toContainText("Order activated and assets created");
