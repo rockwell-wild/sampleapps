@@ -29,3 +29,18 @@ test("example data: the multi-currency portfolio and the 240 line order", async 
   await expect(page).toHaveURL(/\/orders\/ord_[a-z0-9]+\/sheet$/);
   await expect(page.getByTestId("sheet-stats").getByText("240", { exact: true })).toBeVisible();
 });
+
+test("example data: closed-won deals, waiting contracts and amendments", async ({ page }) => {
+  await page.goto("/quote-to-cash/settings");
+  await page.getByRole("button", { name: "Load closed-won deals" }).click();
+  await expect(page).toHaveURL(/\/quote-to-cash\/contracts$/);
+  const table = page.getByRole("table", { name: "Contracts in this demo session" });
+  await expect(table.getByText("In Review").first()).toBeVisible();
+  await expect(table.getByText("Approved").first()).toBeVisible();
+  await expect(table.getByText("Active").first()).toBeVisible();
+
+  await page.goto("/quote-to-cash/amendments");
+  const amds = page.getByRole("table", { name: /Amendments/ });
+  await expect(amds.getByText("Applied").first()).toBeVisible();
+  await expect(amds.getByText("Draft").first()).toBeVisible();
+});

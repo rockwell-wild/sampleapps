@@ -29,7 +29,7 @@ export const TOURS: TourDef[] = [
       {
         id: "samples",
         title: "Load the example portfolio",
-        body: "In Settings, load the multi-currency portfolio: customers in Japan (yen, which has no minor units), Germany (euro) and the UK (pound), each with a signed contract, assets, a renewal coming up, a note and a task. Orders then shows totals per currency and in USD at fixed demo rates.",
+        body: "In Settings, load the multi-currency portfolio: customers in Japan (yen, which has no minor units), Germany (euro) and the UK (pound), each with a signed contract, assets, a renewal coming up, a note and a task. Orders then shows totals per currency and in USD at fixed demo rates. Also load the closed-won deals: six signed deals with their negotiated discounts, contracts waiting in review and approval, and signed and open amendments.",
         href: "/quote-to-cash/settings",
         cta: "Open Settings",
         seconds: 25,

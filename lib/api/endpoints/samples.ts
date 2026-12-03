@@ -9,7 +9,7 @@ export const loadSample = defineEndpoint({
   name: "samples.load",
   method: "POST",
   path: "/api/v1/samples",
-  input: z.strictObject({ kind: z.enum(["portfolio", "large-order"]) }),
+  input: z.strictObject({ kind: z.enum(["portfolio", "large-order", "deals"]) }),
   async run(ctx, input) {
     const r = await seedSample(ctx, input.kind);
     if (!r)
