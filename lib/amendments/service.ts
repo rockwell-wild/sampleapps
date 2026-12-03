@@ -1,3 +1,4 @@
+import type { Order } from "@/lib/orders/types";
 import "server-only";
 import { ApiError } from "@/lib/api/errors";
 import type { HandlerCtx } from "@/lib/api/endpoint";
@@ -36,11 +37,14 @@ export async function applyAmendment(
     const account = await getRecord<Account>(ctx, "account", amendment.accountId);
     if (!account) throw new ApiError(404, "not_found", "Account not found");
     const assets = await ledgerForOrder(ctx, amendment.orderId);
+    // The order keeps the currency it was sold in, even if the account's currency changed since.
+    const currency =
+      (await getRecord<Order>(ctx, "order", amendment.orderId))?.currency ?? account.currency;
     const result = computeDelta({
       assets,
       ops: amendment.ops,
       effectiveDate: amendment.effectiveDate,
-      currency: account.currency,
+      currency,
       customerType: account.customerType,
     });
     if (!result.ok)
@@ -63,7 +67,7 @@ export async function applyAmendment(
           order: {
             id: amendment.orderId,
             accountId: amendment.accountId,
-            currency: account.currency,
+            currency,
           },
           contractId: amendment.parentContractId,
           lineId: `${amendment.id}_${i}`,
