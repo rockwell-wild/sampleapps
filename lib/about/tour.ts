@@ -16,7 +16,7 @@ export interface TourDef {
 export const TOURS: TourDef[] = [
   {
     id: "q2c",
-    title: "Quote-to-Cash, about 6 minutes",
+    title: "Quote-to-Cash, about 7 minutes",
     steps: [
       {
         id: "account",
@@ -56,6 +56,14 @@ export const TOURS: TourDef[] = [
         body: "Load the 240 line order from Settings and open its pricing sheet. Edit quantity, term and discount in place with the keyboard, select many lines and discount them at once, filter to the lines that need approval or sit below cost, paste rows by SKU, and export to CSV. Every change is repriced on the server.",
         href: "/quote-to-cash/settings",
         cta: "Open Settings",
+        seconds: 40,
+      },
+      {
+        id: "approval",
+        title: "Approve big discounts, then print the quote",
+        body: "A discount above 20% blocks contract generation until it is requested and approved (you play both roles here). The approval covers those exact prices and lapses if they change, and every step lands in the order timeline. Then open Quote on the order for a print-ready document: Print, then Save as PDF.",
+        href: "/quote-to-cash/orders",
+        cta: "Open Orders",
         seconds: 40,
       },
       {
