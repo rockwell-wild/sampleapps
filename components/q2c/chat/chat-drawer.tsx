@@ -37,7 +37,7 @@ export function ChatToggle() {
       data-testid="chat-toggle"
     >
       <MessagesSquare aria-hidden className="size-4" />
-      Assistant
+      <span className="max-sm:sr-only">Assistant</span>
     </Button>
   );
 }

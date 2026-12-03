@@ -113,18 +113,18 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="glass sticky top-0 z-30 flex flex-wrap items-center justify-end gap-3 border-b border-border px-6 py-2">
+        <div className="glass sticky top-0 z-30 flex flex-wrap items-center justify-end gap-3 border-b border-border px-4 py-2 sm:px-6">
           {resetError ? (
             <p role="alert" className="text-sm text-danger">
               {resetError}
             </p>
           ) : null}
           <CommandPalette />
-          <AboutDrawer app="q2c" />
+          <AboutDrawer app="q2c" iconOnlyOnPhone />
           {settings.assistant ? <ChatToggle /> : null}
           <Button variant="outline" size="sm" onClick={reset} disabled={resetting}>
             <RotateCcw aria-hidden className="size-4" />
-            Reset demo
+            <span className="max-sm:sr-only">Reset demo</span>
           </Button>
         </div>
         <JourneyBar />

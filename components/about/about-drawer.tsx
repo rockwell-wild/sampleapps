@@ -8,7 +8,13 @@ import { Dialog } from "@/components/ui/dialog";
 import { ABOUT, type AppId } from "@/lib/about/content";
 
 /** Side drawer (native modal dialog) describing how an app is built, its stack and what is simplified. */
-export function AboutDrawer({ app }: { app: AppId }) {
+export function AboutDrawer({
+  app,
+  iconOnlyOnPhone = false,
+}: {
+  app: AppId;
+  iconOnlyOnPhone?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const c = ABOUT[app];
   return (
@@ -20,7 +26,8 @@ export function AboutDrawer({ app }: { app: AppId }) {
         onClick={() => setOpen(true)}
         data-testid={`about-${app}`}
       >
-        <Info aria-hidden className="size-4" /> About this app
+        <Info aria-hidden className="size-4" />{" "}
+        <span className={iconOnlyOnPhone ? "max-sm:sr-only" : undefined}>About this app</span>
       </Button>
       <Dialog
         open={open}
