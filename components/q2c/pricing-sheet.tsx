@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ClipboardPaste, Download, Sparkles, Trash2 } from "lucide-react";
+import { ClipboardPaste, Columns3, Download, Percent, Sparkles, Trash2 } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { LinePricingDialog } from "@/components/q2c/line-pricing-dialog";
 import { Button } from "@/components/ui/button";
@@ -22,16 +22,30 @@ import { cn } from "@/lib/utils";
 const ROW_H = 40;
 const OVERSCAN = 8;
 
-type SortKey = "n" | "product" | "qty" | "term" | "list" | "disc" | "net" | "margin";
+type SortKey =
+  | "n"
+  | "product"
+  | "qty"
+  | "term"
+  | "list"
+  | "disc"
+  | "net"
+  | "margin"
+  | "cost"
+  | "profit"
+  | "uplift"
+  | "category";
 interface Col {
   id: string;
   label: string;
   width: number;
   align?: "right";
   sort?: SortKey;
-  edit?: "qty" | "term" | "disc";
+  edit?: "qty" | "term" | "disc" | "uplift" | "billing";
+  /** Optional columns can be hidden from the view menu. */
+  optional?: boolean;
 }
-const COLS: Col[] = [
+const ALL_COLS: Col[] = [
   { id: "sel", label: "Select", width: 44 },
   { id: "n", label: "#", width: 56, sort: "n", align: "right" },
   { id: "product", label: "Product", width: 250, sort: "product" },
@@ -41,10 +55,64 @@ const COLS: Col[] = [
   { id: "disc", label: "Discount %", width: 110, sort: "disc", align: "right", edit: "disc" },
   { id: "net", label: "Net", width: 140, sort: "net", align: "right" },
   { id: "margin", label: "Margin", width: 90, sort: "margin", align: "right" },
+  {
+    id: "category",
+    label: "Category",
+    width: 110,
+    sort: "category",
+    optional: true,
+  },
+  {
+    id: "uplift",
+    label: "Renewal uplift %",
+    width: 140,
+    sort: "uplift",
+    align: "right",
+    edit: "uplift",
+    optional: true,
+  },
+  { id: "ramp", label: "Ramp", width: 150, optional: true },
+  {
+    id: "billing",
+    label: "Billing",
+    width: 100,
+    edit: "billing",
+    optional: true,
+  },
+  { id: "cost", label: "Cost", width: 120, sort: "cost", align: "right", optional: true },
+  {
+    id: "profit",
+    label: "Margin amount",
+    width: 130,
+    sort: "profit",
+    align: "right",
+    optional: true,
+  },
   { id: "flag", label: "Flags", width: 150 },
   { id: "terms", label: "Terms", width: 90 },
 ];
-const TOTAL_W = COLS.reduce((a, c) => a + c.width, 0);
+const DEFAULT_HIDDEN = ["category", "uplift", "ramp", "billing", "cost", "profit"];
+const VIEW_KEY = "q2c:sheet:hidden-columns";
+
+function loadHidden(): string[] {
+  if (typeof window === "undefined") return DEFAULT_HIDDEN;
+  try {
+    const raw = window.localStorage.getItem(VIEW_KEY);
+    const v = raw ? (JSON.parse(raw) as unknown) : null;
+    if (Array.isArray(v)) return v.filter((x): x is string => typeof x === "string");
+  } catch {
+    /* fall through to the default view */
+  }
+  return DEFAULT_HIDDEN;
+}
+
+const productOf = (l: OrderLine) => PRODUCTS.find((p) => p.id === l.productId);
+const upliftPct = (l: OrderLine) => {
+  const u = productOf(l)?.uplift;
+  return u ? (l.adjust?.upliftAnnualBps ?? u.annualBps) / 100 : null;
+};
+const billingOf = (l: OrderLine) =>
+  l.termMonths > 12 || l.adjust?.billing ? (l.adjust?.billing ?? "annual") : null;
 
 const discPct = (l: OrderLine) => (l.adjust?.discountBps ?? 0) / 100;
 const needsApproval = (l: OrderLine) => exceedsLimit(l);
@@ -68,6 +136,14 @@ function sortValue(l: OrderLine, n: number, k: SortKey): number | string {
       return l.pricing.netTotalMinor;
     case "margin":
       return l.pricing.marginBps ?? -1e9;
+    case "cost":
+      return l.pricing.costTotalMinor;
+    case "profit":
+      return l.pricing.netTotalMinor - l.pricing.costTotalMinor;
+    case "uplift":
+      return upliftPct(l) ?? -1;
+    case "category":
+      return productOf(l)?.category ?? "";
   }
 }
 
@@ -121,6 +197,24 @@ export function PricingSheet({ orderId }: { orderId: string }) {
   const [pasteText, setPasteText] = useState("");
   const [pasteErrors, setPasteErrors] = useState<string[]>([]);
   const [termsLine, setTermsLine] = useState<string | null>(null);
+  const [hidden, setHidden] = useState<string[]>(loadHidden);
+  const [viewOpen, setViewOpen] = useState(false);
+  const [discOpen, setDiscOpen] = useState(false);
+  const [discScope, setDiscScope] = useState("all");
+  const [discPctText, setDiscPctText] = useState("");
+  const cols = useMemo(
+    () => ALL_COLS.filter((c) => !hidden.includes(c.id) || !c.optional),
+    [hidden],
+  );
+  const totalW = useMemo(() => cols.reduce((a, c) => a + c.width, 0), [cols]);
+  const setHiddenPersist = (next: string[]) => {
+    setHidden(next);
+    try {
+      window.localStorage.setItem(VIEW_KEY, JSON.stringify(next));
+    } catch {
+      /* the view still works for this visit */
+    }
+  };
   const scroller = useRef<HTMLDivElement>(null);
   const push = useToasts((s) => s.push);
 
@@ -175,6 +269,32 @@ export function PricingSheet({ orderId }: { orderId: string }) {
       approvals: lines.filter(needsApproval).length,
       below: lines.filter(belowCost).length,
     };
+  }, [order]);
+  const subtotals = useMemo(() => {
+    const lines = order?.lines ?? [];
+    const sum = (key: string, label: string, ls: OrderLine[]) => {
+      const net = ls.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
+      const cost = ls.reduce((a, l) => a + l.pricing.costTotalMinor, 0);
+      return {
+        key,
+        label,
+        count: ls.length,
+        list: ls.reduce((a, l) => a + l.pricing.grossListMinor, 0),
+        net,
+        margin: net > 0 ? Math.round(((net - cost) / net) * 10_000) : null,
+      };
+    };
+    const cats = [...new Set(lines.map((l) => productOf(l)?.category ?? "Other"))].sort();
+    return [
+      sum("all", "Grand total", lines),
+      ...cats.map((c) =>
+        sum(
+          c,
+          c,
+          lines.filter((l) => (productOf(l)?.category ?? "Other") === c),
+        ),
+      ),
+    ];
   }, [order]);
   const shownNet = useMemo(
     () => rows.reduce((a, r) => a + r.line.pricing.netTotalMinor, 0),
@@ -244,24 +364,51 @@ export function PricingSheet({ orderId }: { orderId: string }) {
 
   async function commit(r: number, c: number, raw: string) {
     const row = rows[r];
-    const col = COLS[c];
+    const col = cols[c];
     setEditing(null);
     if (!row || !col?.edit || locked) return;
+    if (col.edit === "billing") return void (await commitText(r, c, raw));
     const v = Number(raw.replace(/[%,\s]/g, ""));
     if (raw.trim() === "" || !Number.isFinite(v)) return void setError("Enter a number");
     const l = row.line;
     if (col.edit === "qty" && v !== l.qty) await sendEdits([{ lineId: l.id, qty: v }]);
     if (col.edit === "term" && v !== l.termMonths)
       await sendEdits([{ lineId: l.id, termMonths: v }]);
+    if (col.edit === "uplift" && v !== upliftPct(l)) {
+      const adjust: PriceAdjust = { ...(l.adjust ?? {}), upliftAnnualBps: Math.round(v * 100) };
+      await sendEdits([{ lineId: l.id, adjust }]);
+    }
     if (col.edit === "disc" && v !== discPct(l))
       await sendEdits([{ lineId: l.id, adjust: withDiscount(l, v) }]);
   }
 
+  async function commitText(r: number, c: number, raw: string) {
+    const l = rows[r]?.line;
+    const col = cols[c];
+    setEditing(null);
+    if (!l || !col || locked) return;
+    const adjust: PriceAdjust = { ...(l.adjust ?? {}) };
+    if (col.edit === "billing") {
+      const t = raw.trim().toLowerCase();
+      if (!t || (!"annual".startsWith(t) && !"quarterly".startsWith(t)))
+        return void setError("Billing is annual or quarterly");
+      const next = "annual".startsWith(t) ? "annual" : "quarterly";
+      if (next === (l.adjust?.billing ?? "annual")) return;
+      if (next === "annual") delete adjust.billing;
+      else adjust.billing = next;
+    } else {
+      return;
+    }
+    await sendEdits([{ lineId: l.id, adjust: Object.keys(adjust).length ? adjust : null }]);
+  }
+
   const editable = (r: number, c: number) => {
-    const col = COLS[c];
+    const col = cols[c];
     const l = rows[r]?.line;
     if (!col?.edit || !l || locked) return false;
     if (col.edit === "term") return l.termMonths > 0;
+    if (col.edit === "uplift") return upliftPct(l) !== null;
+    if (col.edit === "billing") return l.termMonths > 12;
     if (col.edit === "disc") return true;
     return true;
   };
@@ -270,11 +417,15 @@ export function PricingSheet({ orderId }: { orderId: string }) {
       ? String(l.qty)
       : c.edit === "term"
         ? String(l.termMonths)
-        : String(discPct(l) || "");
+        : c.edit === "uplift"
+          ? String(upliftPct(l) ?? "")
+          : c.edit === "billing"
+            ? (billingOf(l) ?? "annual")
+            : String(discPct(l) || "");
 
   function move(r: number, c: number) {
     const nr = Math.max(0, Math.min(rows.length - 1, r));
-    const nc = Math.max(0, Math.min(COLS.length - 1, c));
+    const nc = Math.max(0, Math.min(cols.length - 1, c));
     setActive({ r: nr, c: nc });
     const el = scroller.current;
     if (el) {
@@ -296,12 +447,13 @@ export function PricingSheet({ orderId }: { orderId: string }) {
     else if (k === "PageDown") move(r + 10, c);
     else if (k === "PageUp") move(r - 10, c);
     else if (k === "Home") move(e.ctrlKey ? 0 : r, e.ctrlKey ? c : 0);
-    else if (k === "End") move(e.ctrlKey ? rows.length - 1 : r, e.ctrlKey ? c : COLS.length - 1);
+    else if (k === "End") move(e.ctrlKey ? rows.length - 1 : r, e.ctrlKey ? c : cols.length - 1);
     else if (k === "Enter" || k === "F2") {
-      if (editable(r, c)) setEditing({ r, c, value: cellValue(rows[r]!.line, COLS[c]!) });
-      else if (COLS[c]!.id === "terms" && !locked) setTermsLine(rows[r]!.line.id);
+      if (editable(r, c)) setEditing({ r, c, value: cellValue(rows[r]!.line, cols[c]!) });
+      else if ((cols[c]!.id === "terms" || cols[c]!.id === "ramp") && !locked)
+        setTermsLine(rows[r]!.line.id);
       else return;
-    } else if (k === " " && COLS[c]!.id === "sel") toggle(rows[r]!.line.id);
+    } else if (k === " " && cols[c]!.id === "sel") toggle(rows[r]!.line.id);
     else if (k === " ") toggle(rows[r]!.line.id);
     else return;
     e.preventDefault();
@@ -324,6 +476,32 @@ export function PricingSheet({ orderId }: { orderId: string }) {
     if (await sendEdits(lines.map((l) => ({ lineId: l.id, adjust: withDiscount(l, v) })))) {
       push({ message: `Set a ${v}% discount on ${lines.length} lines.` });
     }
+  }
+  async function applyHeaderDiscount() {
+    const v = Number(discPctText);
+    if (!Number.isFinite(v) || v < 0 || v > 40) return void setError("Discount must be 0 to 40");
+    const lines = order!.lines.filter((l) =>
+      discScope === "all"
+        ? true
+        : discScope === "selected"
+          ? selected.has(l.id)
+          : (productOf(l)?.category ?? "Other") === discScope,
+    );
+    if (!lines.length) return void setError("No lines in that scope");
+    const reason = discScope === "all" ? "Grand total discount" : "Subtotal discount";
+    const edits = lines.map((l) => {
+      const adj = withDiscount(l, v);
+      return {
+        lineId: l.id,
+        adjust:
+          adj && adj.discountBps
+            ? { ...adj, discountReason: l.adjust?.discountReason ?? reason }
+            : adj,
+      };
+    });
+    if (!(await sendEdits(edits))) return;
+    setDiscOpen(false);
+    push({ message: `Set a ${v}% discount on ${lines.length} lines.` });
   }
   async function removeSelected() {
     const ids = [...selected];
@@ -467,10 +645,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
         </Button>
       </div>
 
-      <dl
-        className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"
-        data-testid="sheet-stats"
-      >
+      <dl className="mt-3 grid grid-cols-3 gap-2 lg:grid-cols-6" data-testid="sheet-stats">
         {[
           ["Lines", String(stats.count)],
           ["List", formatMoney(stats.list, cur)],
@@ -479,14 +654,14 @@ export function PricingSheet({ orderId }: { orderId: string }) {
           ["Needs approval", String(stats.approvals)],
           ["Below cost", String(stats.below)],
         ].map(([k, v]) => (
-          <div key={k} className="rounded-2xl bg-muted px-4 py-3">
+          <div key={k} className="rounded-xl bg-muted px-3 py-1.5">
             <dt className="text-xs text-muted-foreground">{k}</dt>
-            <dd className="text-lg font-semibold tabular-nums">{v}</dd>
+            <dd className="text-base font-semibold tabular-nums">{v}</dd>
           </div>
         ))}
       </dl>
 
-      <div className="mt-5 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <label className="sr-only" htmlFor="sheet-search">
           Filter lines
         </label>
@@ -529,6 +704,14 @@ export function PricingSheet({ orderId }: { orderId: string }) {
                 <Sparkles aria-hidden className="size-4" /> Add 100 sample lines
               </Button>
             </>
+          ) : null}
+          <Button size="sm" variant="outline" onClick={() => setViewOpen(true)}>
+            <Columns3 aria-hidden className="size-4" /> Columns
+          </Button>
+          {!locked ? (
+            <Button size="sm" variant="outline" onClick={() => setDiscOpen(true)}>
+              <Percent aria-hidden className="size-4" /> Discounts
+            </Button>
           ) : null}
           <Button size="sm" variant="outline" onClick={exportCsv} disabled={!rows.length}>
             <Download aria-hidden className="size-4" /> Export CSV
@@ -587,20 +770,20 @@ export function PricingSheet({ orderId }: { orderId: string }) {
         role="grid"
         aria-label="Order lines"
         aria-rowcount={rows.length + 1}
-        aria-colcount={COLS.length}
+        aria-colcount={cols.length}
         aria-activedescendant={rows.length ? activeId : undefined}
         tabIndex={0}
         data-testid="pricing-grid"
-        className="relative mt-2 h-[min(70vh,40rem)] overflow-auto rounded-2xl border border-border bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
+        className="relative mt-2 h-[max(20rem,calc(100dvh-21rem))] overflow-auto rounded-2xl border border-border bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
       >
-        <div style={{ width: TOTAL_W, minWidth: "100%" }}>
+        <div style={{ width: totalW, minWidth: "100%" }}>
           <div
             role="row"
             aria-rowindex={1}
             className="sticky top-0 z-10 flex border-b border-border bg-muted text-xs font-semibold"
             style={{ height: ROW_H }}
           >
-            {COLS.map((c, ci) => (
+            {cols.map((c, ci) => (
               <div
                 key={c.id}
                 role="columnheader"
@@ -666,7 +849,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
                   )}
                   style={{ top: r * ROW_H, height: ROW_H, width: "100%" }}
                 >
-                  {COLS.map((c, ci) => {
+                  {cols.map((c, ci) => {
                     const isActive = active.r === r && active.c === ci;
                     const isEditing = editing?.r === r && editing.c === ci;
                     let content: React.ReactNode = null;
@@ -719,7 +902,39 @@ export function PricingSheet({ orderId }: { orderId: string }) {
                           Edit
                         </button>
                       );
-                    else if (c.edit === "qty") content = l.qty.toLocaleString();
+                    else if (c.id === "category") content = productOf(l)?.category ?? "";
+                    else if (c.id === "cost") content = formatMoney(l.pricing.costTotalMinor, cur);
+                    else if (c.id === "profit")
+                      content = formatMoney(
+                        l.pricing.netTotalMinor - l.pricing.costTotalMinor,
+                        cur,
+                      );
+                    else if (c.id === "uplift") {
+                      const u = upliftPct(l);
+                      content = u === null ? "n/a" : `${u}%`;
+                    } else if (c.id === "billing") {
+                      const b = billingOf(l);
+                      content = b ? (b === "annual" ? "Annual" : "Quarterly") : "Upfront";
+                    } else if (c.id === "ramp") {
+                      const per = l.pricing.periods;
+                      content = per?.length ? (
+                        locked ? (
+                          `${per.length} periods`
+                        ) : (
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            className="text-link underline"
+                            onClick={() => setTermsLine(l.id)}
+                            aria-label={`Edit ramp periods for line ${n}`}
+                          >
+                            {per.length} {l.adjust?.rampPeriod ?? "yearly"} periods
+                          </button>
+                        )
+                      ) : (
+                        "n/a"
+                      );
+                    } else if (c.edit === "qty") content = l.qty.toLocaleString();
                     else if (c.edit === "term") content = l.termMonths ? l.termMonths : "One-time";
                     else if (c.edit === "disc") content = discPct(l) ? `${discPct(l)}%` : "";
                     return (
@@ -744,7 +959,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
                           <input
                             autoFocus
                             aria-label={`${c.label}, line ${n}`}
-                            inputMode="decimal"
+                            inputMode={c.edit === "billing" ? "text" : "decimal"}
                             value={editing.value}
                             onChange={(e) => setEditing({ ...editing, value: e.target.value })}
                             onBlur={() => editing && void commit(r, ci, editing.value)}
@@ -786,6 +1001,127 @@ export function PricingSheet({ orderId }: { orderId: string }) {
             : "No lines match this filter."}
         </p>
       ) : null}
+
+      <Dialog open={viewOpen} onClose={() => setViewOpen(false)} title="Columns">
+        <p className="text-sm text-muted-foreground">
+          Choose what the sheet shows. Your view is saved in this browser.
+        </p>
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {ALL_COLS.filter((c) => c.optional).map((c) => (
+            <li key={c.id}>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={!hidden.includes(c.id)}
+                  onChange={(e) =>
+                    setHiddenPersist(
+                      e.target.checked ? hidden.filter((h) => h !== c.id) : [...hidden, c.id],
+                    )
+                  }
+                />
+                {c.label}
+              </label>
+            </li>
+          ))}
+        </ul>
+        <div className="flex justify-between gap-2">
+          <Button variant="outline" onClick={() => setHiddenPersist(DEFAULT_HIDDEN)}>
+            Reset view
+          </Button>
+          <Button onClick={() => setViewOpen(false)}>Done</Button>
+        </div>
+      </Dialog>
+
+      <Dialog open={discOpen} onClose={() => setDiscOpen(false)} title="Header discounts">
+        <p className="text-sm text-muted-foreground">
+          Set one negotiated discount on a whole subtotal or on the grand total. It is written to
+          each line in scope (replacing its current discount) and repriced on the server. Above 20%
+          needs approval.
+        </p>
+        <table className="w-full text-sm">
+          <caption className="sr-only">Subtotals by category</caption>
+          <thead>
+            <tr className="text-left text-xs text-muted-foreground">
+              <th scope="col" className="py-1">
+                Scope
+              </th>
+              <th scope="col" className="py-1 text-right">
+                Lines
+              </th>
+              <th scope="col" className="py-1 text-right">
+                List
+              </th>
+              <th scope="col" className="py-1 text-right">
+                Net
+              </th>
+              <th scope="col" className="py-1 text-right">
+                Margin
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {subtotals.map((g) => (
+              <tr key={g.key} className="border-t border-border">
+                <th scope="row" className="py-1 text-left font-medium">
+                  {g.label}
+                </th>
+                <td className="py-1 text-right tabular-nums">{g.count}</td>
+                <td className="py-1 text-right tabular-nums">{formatMoney(g.list, cur)}</td>
+                <td className="py-1 text-right tabular-nums">{formatMoney(g.net, cur)}</td>
+                <td className="py-1 text-right tabular-nums">{formatBps(g.margin)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
+          <div>
+            <label htmlFor="hd-scope" className="text-sm font-medium">
+              Apply to
+            </label>
+            <select
+              id="hd-scope"
+              value={discScope}
+              onChange={(e) => setDiscScope(e.target.value)}
+              className="mt-1 h-9 w-full rounded-lg border border-border bg-card px-2 text-sm"
+            >
+              <option value="all">Grand total (all lines)</option>
+              {subtotals
+                .filter((g) => g.key !== "all")
+                .map((g) => (
+                  <option key={g.key} value={g.key}>
+                    {g.label} subtotal
+                  </option>
+                ))}
+              {selected.size ? (
+                <option value="selected">{selected.size} selected lines</option>
+              ) : null}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="hd-pct" className="text-sm font-medium">
+              Discount %
+            </label>
+            <Input
+              id="hd-pct"
+              inputMode="decimal"
+              value={discPctText}
+              onChange={(e) => setDiscPctText(e.target.value)}
+              className="mt-1"
+            />
+          </div>
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setDiscOpen(false)}>
+            Cancel
+          </Button>
+          <Button
+            disabled={busy || discPctText.trim() === ""}
+            onClick={() => void applyHeaderDiscount()}
+          >
+            Apply discount
+          </Button>
+        </div>
+      </Dialog>
 
       <Dialog open={pasteOpen} onClose={() => setPasteOpen(false)} title="Paste rows">
         <p className="text-sm text-muted-foreground">
