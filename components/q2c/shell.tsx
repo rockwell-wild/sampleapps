@@ -7,6 +7,7 @@ import {
   Boxes,
   FileSignature,
   Home,
+  Trash2,
   ListOrdered,
   PackageCheck,
   RotateCcw,
@@ -20,6 +21,7 @@ import { ApiPanel, usePanelInsets } from "@/components/q2c/api-panel/api-panel";
 import { JourneyBar } from "@/components/q2c/journey-bar";
 import { AboutDrawer } from "@/components/about/about-drawer";
 import { ChatDrawer, ChatToggle } from "@/components/q2c/chat/chat-drawer";
+import { Toaster } from "@/components/q2c/toaster";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -29,6 +31,7 @@ const NAV = [
   { href: "/quote-to-cash/contracts", label: "Contracts", icon: FileSignature, ready: true },
   { href: "/quote-to-cash/assets", label: "Assets", icon: PackageCheck, ready: true },
   { href: "/quote-to-cash/amendments", label: "Amendments", icon: Wrench, ready: true },
+  { href: "/quote-to-cash/bin", label: "Recycle bin", icon: Trash2, ready: true },
 ] as const;
 
 export function QtcShell({ children }: { children: React.ReactNode }) {
@@ -122,6 +125,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
       </div>
       <ApiPanel />
       <ChatDrawer />
+      <Toaster />
     </div>
   );
 }

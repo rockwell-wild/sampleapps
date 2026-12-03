@@ -17,18 +17,36 @@ export function newId(prefix: string): string {
   return `${prefix}_${s}`;
 }
 
-export async function getRecord<T>(ctx: HandlerCtx, kind: Kind, id: string): Promise<T | null> {
+/**
+ * Soft deletion: a record in the recycle bin carries `deletedAt` (and `deletedVia`, the id of the record
+ * whose deletion took it along). Normal reads treat such a record as absent, so every endpoint and the
+ * assistant return "not found" for it without further checks. Only the bin endpoints read it back.
+ */
+export interface SoftDeletable {
+  deletedAt?: string;
+  /** Set when removed together with a parent (an order's contracts, an account's orders). */
+  deletedVia?: string;
+}
+
+export async function getRecordAny<T>(ctx: HandlerCtx, kind: Kind, id: string): Promise<T | null> {
   const raw = await ctx.store.hget(key(ctx.sid, kind), id);
   return raw ? (JSON.parse(raw) as T) : null;
+}
+
+export async function getRecord<T>(ctx: HandlerCtx, kind: Kind, id: string): Promise<T | null> {
+  const rec = await getRecordAny<T & SoftDeletable>(ctx, kind, id);
+  return rec && !rec.deletedAt ? rec : null;
 }
 
 export async function listRecords<T extends { createdAt: string }>(
   ctx: HandlerCtx,
   kind: Kind,
+  scope: "live" | "deleted" = "live",
 ): Promise<T[]> {
   const all = await ctx.store.hgetall(key(ctx.sid, kind));
   return Object.values(all)
-    .map((v) => JSON.parse(v) as T)
+    .map((v) => JSON.parse(v) as T & SoftDeletable)
+    .filter((r) => (scope === "live" ? !r.deletedAt : Boolean(r.deletedAt)))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
