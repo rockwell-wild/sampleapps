@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronsDownUp, ChevronsUpDown, History, Minus, Plus, UserPlus } from "lucide-react";
 import { AboutDrawer } from "@/components/about/about-drawer";
 import { Badge } from "@/components/ui/badge";
@@ -58,6 +58,20 @@ const TimelineView = dynamic(
 
 type Tab = "person" | "people" | "relationship" | "builder" | "sources" | "checks";
 
+const PHONE = "(max-width: 639px)";
+/** True on phone-width screens, where secondary tools fold behind one button. Server and first paint assume false. */
+function usePhone(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia(PHONE);
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    },
+    () => window.matchMedia(PHONE).matches,
+    () => false,
+  );
+}
+
 export function FamilyApp() {
   const status = useFamily((s) => s.status);
   const tree = useFamily((s) => s.tree);
@@ -68,6 +82,9 @@ export function FamilyApp() {
   const notice = useFamily((s) => s.notice);
   const [tab, setTab] = useState<Tab>("person");
   const [showTimeline, setShowTimeline] = useState(false);
+  const phone = usePhone();
+  const [moreTools, setMoreTools] = useState(false);
+  const showTools = !phone || moreTools;
   const [printSvg, setPrintSvg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -134,7 +151,7 @@ export function FamilyApp() {
 
         <PrivacyBanner />
 
-        <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
+        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
           <div className="flex flex-wrap items-center gap-3">
             <Button type="button" onClick={() => useFamily.getState().addPersonAndSelect()}>
               <UserPlus className="size-4" aria-hidden="true" /> Add person
@@ -160,7 +177,9 @@ export function FamilyApp() {
                 </button>
               ))}
             </div>
-            <BranchControls graph={graph} focusId={focusId} disabled={mode === "ancestors"} />
+            {showTools ? (
+              <BranchControls graph={graph} focusId={focusId} disabled={mode === "ancestors"} />
+            ) : null}
             <Button
               type="button"
               variant="outline"
@@ -171,8 +190,23 @@ export function FamilyApp() {
               <History className="size-4" aria-hidden="true" /> Timeline
             </Button>
             <SearchBox />
+            {phone ? (
+              <Button
+                type="button"
+                variant="outline"
+                aria-expanded={moreTools}
+                aria-controls="family-more-tools"
+                onClick={() => setMoreTools((v) => !v)}
+              >
+                {moreTools ? "Fewer tools" : "More tools"}
+              </Button>
+            ) : null}
           </div>
-          <DataMenu onPrint={setPrintSvg} onReviewChecks={() => setTab("checks")} />
+          <div id="family-more-tools">
+            {showTools ? (
+              <DataMenu onPrint={setPrintSvg} onReviewChecks={() => setTab("checks")} />
+            ) : null}
+          </div>
         </div>
 
         <div role="status" aria-live="polite" className="min-h-6 text-sm">

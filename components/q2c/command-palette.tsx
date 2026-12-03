@@ -154,7 +154,7 @@ export function CommandPalette() {
         className="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-card px-3 text-sm hover:bg-muted"
       >
         <Search aria-hidden className="size-4" />
-        Search
+        <span className="max-sm:sr-only">Search</span>
         <kbd className="hidden rounded border border-border px-1.5 text-xs text-muted-foreground sm:inline">
           {mac ? "⌘K" : "Ctrl K"}
         </kbd>
