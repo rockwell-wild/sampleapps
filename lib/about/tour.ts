@@ -45,15 +45,23 @@ export const TOURS: TourDef[] = [
       {
         id: "contract",
         title: "Generate a contract and redline it",
-        body: "Generate the contract from the order, then edit a clause. Changes appear as tracked changes you can accept or reject.",
+        body: "Pick optional terms from the picklist (service levels, auto-renewal, insurance and more) and generate the contract. Chosen terms are inserted into the document. Then edit a clause: changes appear as tracked changes you can accept or reject.",
         href: "/quote-to-cash/contracts",
         cta: "Open Contracts",
         seconds: 30,
       },
       {
+        id: "review",
+        title: "Invite a reviewer",
+        body: "Send for review, add a reviewer by name and email and read the email preview. Nothing is actually sent. Open the shareable link as that reviewer and approve under their name.",
+        href: "/quote-to-cash/contracts",
+        cta: "Open Contracts",
+        seconds: 20,
+      },
+      {
         id: "sign",
         title: "Sign it",
-        body: "Send for signature and sign. The signature stores a hash of exactly what you saw and refuses if the document changed.",
+        body: "Draw your signature, or use your typed name if you prefer the keyboard. The signature stores a hash of exactly what you saw and refuses if the document changed.",
         href: "/quote-to-cash/contracts",
         cta: "Open Contracts",
         seconds: 15,
@@ -70,7 +78,7 @@ export const TOURS: TourDef[] = [
   },
   {
     id: "family",
-    title: "Family Tree, about 1 minute",
+    title: "Family Tree, about 2 minutes",
     steps: [
       {
         id: "sample",
@@ -87,6 +95,30 @@ export const TOURS: TourDef[] = [
         href: "/family-tree",
         cta: "Open the tree",
         seconds: 20,
+      },
+      {
+        id: "time",
+        title: "See the family over time",
+        body: "Open Timeline for life spans and events by decade. Click a bar to center the tree on that person. Use Expand all, Collapse all or the generation stepper to show only as much of the tree as you want.",
+        href: "/family-tree",
+        cta: "Open the tree",
+        seconds: 20,
+      },
+      {
+        id: "link",
+        title: "Link two people",
+        body: "Open the Builder tab, read the sentence (A is the parent of B), and add the link. Loops and duplicates are refused before anything changes, and Undo still works.",
+        href: "/family-tree",
+        cta: "Open the tree",
+        seconds: 15,
+      },
+      {
+        id: "sources",
+        title: "Sources, confidence and living people",
+        body: "Load the Sourced sample. Each fact has a confidence tier and a source, and the Checks tab flags a fact marked confirmed on a secondary source. Mark someone as living and their details disappear from the screen and from every export.",
+        href: "/family-tree",
+        cta: "Open the tree",
+        seconds: 25,
       },
       {
         id: "private",
