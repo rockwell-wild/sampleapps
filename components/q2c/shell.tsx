@@ -90,7 +90,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
           </Link>
         </div>
         <nav aria-label="Quote-to-Cash" className="px-2 pb-3 md:pb-6">
-          <ul className="flex gap-1 overflow-x-auto md:flex-col">
+          <ul className="flex gap-1 relative overflow-x-auto md:flex-col">
             {NAV.map((item) => {
               const active =
                 pathname === item.href ||

@@ -170,57 +170,64 @@ export function QuoteDocument({ orderId }: { orderId: string }) {
           </div>
         </section>
 
-        <table className="mt-6 w-full border-collapse">
-          <caption className="sr-only">Quoted items</caption>
-          <thead>
-            <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <th scope="col" className="py-2 pr-3 font-semibold">
-                Item
-              </th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">
-                Qty
-              </th>
-              <th scope="col" className="px-3 py-2 font-semibold">
-                Term
-              </th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">
-                List
-              </th>
-              <th scope="col" className="py-2 pl-3 text-right font-semibold">
-                Net
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {order.lines.map((l) => (
-              <tr key={l.id} className="break-inside-avoid border-b border-border align-top">
-                <td className="py-2 pr-3">
-                  <span className="font-medium">{l.productName}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {l.sku}
-                    {describe(l) ? `, ${describe(l)}` : ""}
-                  </span>
-                  {discountSummary(l) ? (
-                    <span className="block text-xs text-muted-foreground">
-                      Negotiated discount {discountSummary(l)}
-                      {l.adjust?.periodDiscountBps?.some((b) => b > 0) ? " by period" : ""}
-                    </span>
-                  ) : null}
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums">
-                  {l.qty.toLocaleString("en-US")}
-                </td>
-                <td className="px-3 py-2 whitespace-nowrap">{term(l)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">
-                  {formatMoney(l.pricing.grossListMinor, cur)}
-                </td>
-                <td className="py-2 pl-3 text-right font-medium tabular-nums">
-                  {formatMoney(l.pricing.netTotalMinor, cur)}
-                </td>
+        <div
+          className="mt-6 relative overflow-x-auto"
+          tabIndex={0}
+          role="region"
+          aria-label="Quoted items, scrollable"
+        >
+          <table className="w-full border-collapse">
+            <caption className="sr-only">Quoted items</caption>
+            <thead>
+              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <th scope="col" className="py-2 pr-3 font-semibold">
+                  Item
+                </th>
+                <th scope="col" className="px-3 py-2 text-right font-semibold">
+                  Qty
+                </th>
+                <th scope="col" className="px-3 py-2 font-semibold">
+                  Term
+                </th>
+                <th scope="col" className="px-3 py-2 text-right font-semibold">
+                  List
+                </th>
+                <th scope="col" className="py-2 pl-3 text-right font-semibold">
+                  Net
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {order.lines.map((l) => (
+                <tr key={l.id} className="break-inside-avoid border-b border-border align-top">
+                  <td className="py-2 pr-3">
+                    <span className="font-medium">{l.productName}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {l.sku}
+                      {describe(l) ? `, ${describe(l)}` : ""}
+                    </span>
+                    {discountSummary(l) ? (
+                      <span className="block text-xs text-muted-foreground">
+                        Negotiated discount {discountSummary(l)}
+                        {l.adjust?.periodDiscountBps?.some((b) => b > 0) ? " by period" : ""}
+                      </span>
+                    ) : null}
+                  </td>
+                  <td className="px-3 py-2 text-right tabular-nums">
+                    {l.qty.toLocaleString("en-US")}
+                  </td>
+                  <td className="px-3 py-2 whitespace-nowrap">{term(l)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">
+                    {formatMoney(l.pricing.grossListMinor, cur)}
+                  </td>
+                  <td className="py-2 pl-3 text-right font-medium tabular-nums">
+                    {formatMoney(l.pricing.netTotalMinor, cur)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
         <dl className="mt-5 ml-auto grid max-w-xs gap-1 break-inside-avoid">
           <div className="flex justify-between gap-6 text-muted-foreground">

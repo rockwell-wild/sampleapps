@@ -325,7 +325,7 @@ export function ContractView({
         <ContractEditor contract={contract} onSaved={onSaved} onDirtyChange={setDirty} />
       </div>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="mt-8 grid gap-6 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_20rem]">
         <VersionHistory contract={contract} />
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
           <SignaturePanel contract={contract} />

@@ -123,7 +123,7 @@ export function TimelineView() {
         </p>
       ) : (
         <>
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <svg
               viewBox={`0 0 ${W} ${height}`}
               role="group"
