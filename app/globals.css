@@ -3,15 +3,15 @@
 /* Design tokens. All text/background pairs meet WCAG AA (4.5:1) in both schemes. */
 :root {
   --background: #ffffff;
-  --foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #475569;
+  --foreground: #1d1d1f;
+  --muted: #f5f5f7;
+  --muted-foreground: #66666b;
   --card: #ffffff;
-  --border: #cbd5e1;
-  --primary: #1d4ed8;
+  --border: #d2d2d7;
+  --primary: #0066cc;
   --primary-foreground: #ffffff;
-  --link: #1d4ed8;
-  --ring: #1d4ed8;
+  --link: #0066cc;
+  --ring: #0071e3;
   --danger: #b91c1c;
   --success: #15803d;
   --warning: #92400e;
@@ -19,21 +19,21 @@
   --chart-up: #15803d;
   --chart-down: #b91c1c;
   --chart-alt: #7c3aed;
-  --chart-grid: #cbd5e1;
+  --chart-grid: #d2d2d7;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0b1020;
-    --foreground: #e5e7eb;
-    --muted: #151b2e;
-    --muted-foreground: #a8b0c2;
-    --card: #101730;
-    --border: #2c3552;
-    --primary: #2f5fe0;
+    --background: #000000;
+    --foreground: #f5f5f7;
+    --muted: #1c1c1e;
+    --muted-foreground: #a1a1a6;
+    --card: #141416;
+    --border: #38383a;
+    --primary: #0a6cdb;
     --primary-foreground: #ffffff;
-    --link: #9db8ff;
-    --ring: #9db8ff;
+    --link: #2997ff;
+    --ring: #64a8ff;
     --danger: #f87171;
     --success: #4ade80;
     --warning: #fbbf24;
@@ -41,7 +41,7 @@
     --chart-up: #4ade80;
     --chart-down: #f87171;
     --chart-alt: #c4b5fd;
-    --chart-grid: #2c3552;
+    --chart-grid: #38383a;
   }
 }
 
@@ -68,6 +68,42 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  font-feature-settings: "kern", "liga", "calt";
+  text-rendering: optimizeLegibility;
+}
+
+/* Apple-style headings: tight tracking, slightly heavier than body. */
+h1,
+h2,
+h3 {
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+
+/* Translucent bars: content blurs underneath, falling back to solid where unsupported. */
+.glass {
+  background: var(--background);
+}
+@supports (backdrop-filter: blur(1px)) {
+  .glass {
+    background: color-mix(in srgb, var(--background) 78%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+}
+
+/* Soft elevation used by tiles and cards on hover. */
+.lift {
+  transition:
+    transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.1);
 }
 
 :focus-visible {

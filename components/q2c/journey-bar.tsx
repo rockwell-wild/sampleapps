@@ -52,7 +52,7 @@ export function JourneyBar() {
   return (
     <nav
       aria-label="Flow progress"
-      className="border-b border-border bg-muted/50 px-6 py-3"
+      className="border-b border-border bg-muted/40 px-6 py-3"
       data-testid="journey-bar"
     >
       <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">

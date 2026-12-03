@@ -4,15 +4,15 @@ import { buttonVariants } from "@/components/ui/button";
 
 export default function Home() {
   return (
-    <main id="main" className="mx-auto w-full max-w-5xl px-6 py-16">
-      <header className="mb-12 max-w-2xl">
-        <h1 className="text-4xl font-bold tracking-tight">Sample apps</h1>
-        <p className="mt-4 text-lg text-muted-foreground">
+    <main id="main" className="mx-auto w-full max-w-5xl px-6 py-20">
+      <header className="mx-auto mb-16 max-w-3xl text-center">
+        <h1 className="text-5xl font-semibold tracking-tight sm:text-6xl">Sample apps</h1>
+        <p className="mt-5 text-xl text-muted-foreground">
           Two working demos built to show how I design and integrate business software. Everything
           is fictional and resets on demand.
         </p>
-        <p className="mt-6">
-          <Link href="/tour" className={buttonVariants({ variant: "outline" })}>
+        <p className="mt-8">
+          <Link href="/tour" className={buttonVariants({ size: "lg" })}>
             Take the 2 minute guided tour
           </Link>
         </p>
