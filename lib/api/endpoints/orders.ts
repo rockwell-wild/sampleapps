@@ -13,6 +13,7 @@ import {
   type ApprovalEntry,
 } from "@/lib/orders/approval";
 import { assertDraft, buildLine, repriceLine } from "@/lib/orders/lines";
+import { smartPrice, solveTarget, toWonDeal, type SmartEvidence } from "@/lib/orders/price-plan";
 import { adjustSchema, lineInputSchema } from "./schemas";
 
 const now = () => new Date().toISOString();
@@ -310,5 +311,64 @@ export const decideOrderApproval = defineEndpoint({
     };
     await putRecord(ctx, "order", updated, false);
     return json(updated);
+  },
+});
+
+const planInput = z.discriminatedUnion("mode", [
+  z.strictObject({
+    mode: z.literal("target"),
+    /** Wanted net total in minor units of the order currency. */
+    targetNetMinor: z.number().int().min(0).max(1_000_000_000_000),
+    marginFloorBps: z.number().int().min(0).max(9_500).default(2_000),
+  }),
+  z.strictObject({
+    mode: z.literal("smart"),
+    marginFloorBps: z.number().int().min(0).max(9_500).default(2_000),
+  }),
+]);
+
+/**
+ * POST /api/v1/orders/:id/price-plan : preview only, nothing is written. `target` finds discounts
+ * that reach a net price inside a margin floor (or the best alternatives); `smart` recommends
+ * discounts from prior won deals. Apply a plan with PATCH /api/v1/orders/:id/lines.
+ */
+export const planOrderPricing = defineEndpoint({
+  name: "orders.pricePlan",
+  method: "POST",
+  path: "/api/v1/orders/:id/price-plan",
+  input: planInput,
+  async run(ctx, input) {
+    const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
+    if (!order) throw notFound("Order");
+    if (!order.lines.length)
+      throw new ApiError(409, "empty_order", "Add lines before planning a price");
+    if (input.mode === "target") {
+      const options = solveTarget(order, input.targetNetMinor, input.marginFloorBps);
+      const net = order.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
+      return json({
+        mode: "target",
+        netNow: net,
+        alreadyAtTarget: input.targetNetMinor >= net,
+        options,
+        evidence: null as SmartEvidence | null,
+      });
+    }
+    const [orders, accounts] = await Promise.all([
+      listRecords<Order>(ctx, "order"),
+      listRecords<Account>(ctx, "account"),
+    ]);
+    const names = new Map(accounts.map((a) => [a.id, a.name]));
+    const deals = orders
+      .filter((o) => o.id !== order.id && o.contractId && o.lines.length)
+      .map((o) => toWonDeal(o, names.get(o.accountId) ?? "Customer"));
+    const plan = smartPrice(order, deals, input.marginFloorBps);
+    const netNow = order.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
+    return json({
+      mode: "smart",
+      netNow,
+      alreadyAtTarget: false,
+      options: plan ? [plan.option] : [],
+      evidence: plan?.evidence ?? null,
+    });
   },
 });
