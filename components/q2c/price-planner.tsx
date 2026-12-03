@@ -192,11 +192,12 @@ export function PricePlanner({
           {mode === "smart" ? "Recalculate" : "Find prices"}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">
-        {mode === "smart"
-          ? "Each line gets the median discount conceded on similar lines in prior won deals, held to your margin floor. Nothing changes until you apply."
-          : "Discounts are spread so every line keeps the margin floor. If the target is out of reach you get the closest in-policy price and what it would take to go further."}
-      </p>
+      {mode === "target" ? (
+        <p className="text-sm text-muted-foreground">
+          Discounts are spread so every line keeps the margin floor. If the target is out of reach
+          you get the closest in-policy price and what it would take to go further.
+        </p>
+      ) : null}
       {err ? (
         <p role="alert" className="text-sm text-danger">
           {err}
@@ -213,6 +214,16 @@ export function PricePlanner({
         </p>
       ) : null}
 
+      {result?.options.map((o, i) => (
+        <OptionCard
+          key={o.id}
+          o={o}
+          cur={cur}
+          busy={busy}
+          primary={i === 0}
+          onApply={(e) => void apply(e)}
+        />
+      ))}
       {ev ? (
         <section
           aria-label="Evidence from prior won deals"
@@ -283,16 +294,6 @@ export function PricePlanner({
         </p>
       ) : null}
 
-      {result?.options.map((o, i) => (
-        <OptionCard
-          key={o.id}
-          o={o}
-          cur={cur}
-          busy={busy}
-          primary={i === 0}
-          onApply={(e) => void apply(e)}
-        />
-      ))}
       <div className="flex justify-end">
         <Button variant="outline" onClick={onClose}>
           Close

@@ -106,7 +106,7 @@ function Bars({ result, vertical }: { result: WidgetResult; vertical: boolean })
 function WidgetBody({ w, result }: { w: Widget; result: WidgetResult }) {
   if (w.view === "kpi" || w.group === "none")
     return (
-      <p className="text-2xl font-semibold tabular-nums" data-testid="kpi-value">
+      <p className="text-xl font-semibold tabular-nums sm:text-2xl" data-testid="kpi-value">
         {result.total.text}
       </p>
     );
@@ -419,7 +419,7 @@ export function DashboardView() {
       ) : null}
 
       {data ? (
-        <div className="mt-4 grid gap-3 lg:grid-cols-4" data-testid="dashboard-grid">
+        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="dashboard-grid">
           {widgets.map((w, i) => {
             const r = results.get(w.id)!;
             const kpi = w.group === "none";
@@ -429,8 +429,12 @@ export function DashboardView() {
                 aria-labelledby={`wt-${w.id}`}
                 data-testid="dashboard-widget"
                 className={cn(
-                  "rounded-2xl border border-border bg-card p-4",
-                  kpi ? "lg:col-span-1" : w.size === "full" ? "lg:col-span-4" : "lg:col-span-2",
+                  "min-w-0 rounded-2xl border border-border bg-card p-4",
+                  kpi
+                    ? "col-span-1"
+                    : w.size === "full"
+                      ? "col-span-2 lg:col-span-4"
+                      : "col-span-2",
                 )}
               >
                 <div className="flex items-start justify-between gap-2">

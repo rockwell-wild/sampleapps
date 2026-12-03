@@ -645,7 +645,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Pricing sheet</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+          <p className="mt-1 hidden max-w-2xl text-sm text-muted-foreground sm:block">
             {order.number} for {accountName}, priced in {cur}. Edit quantity, term and discount in
             place. Every change is repriced on the server with the full trace.{" "}
             {locked ? "This order has a contract, so pricing is locked." : ""}
