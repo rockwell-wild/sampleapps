@@ -6,6 +6,7 @@ import {
   streamText,
   toUIMessageStream,
 } from "ai";
+import { selectTools } from "@/lib/chat/tool-select";
 import { countMessage } from "@/lib/api/endpoints/chat";
 import { CHAT } from "@/lib/chat/config";
 import { admit, Refusal } from "@/lib/chat/guard";
@@ -73,6 +74,14 @@ export async function POST(req: Request): Promise<Response> {
     let windowed = all.slice(-CHAT.historyWindow);
     while (windowed.length && windowed[0]!.role !== "user") windowed = windowed.slice(1);
 
+    const userTexts = windowed
+      .filter((m) => m.role === "user")
+      .map((m) => m.parts.map((p) => (p.type === "text" ? p.text : "")).join(" "));
+    const recentTools = windowed.flatMap((m) =>
+      m.parts.flatMap((p) => (p.type.startsWith("tool-") ? [p.type.slice(5)] : [])),
+    );
+    const activeTools = selectTools(userTexts, recentTools);
+
     const model = await getChatModel();
     let used = 0;
     let toolCalls = 0;
@@ -108,6 +117,7 @@ export async function POST(req: Request): Promise<Response> {
           instructions: SYSTEM_PROMPT,
           messages: await convertToModelMessages(windowed, { tools }),
           tools,
+          activeTools: activeTools as never,
           // At most 8 tool calls (each is a step) plus one step to write the answer.
           stopWhen: [
             isStepCount(CHAT.maxToolCallsPerTurn + 1),
