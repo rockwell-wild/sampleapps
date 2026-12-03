@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import {
   Boxes,
@@ -19,7 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/api/client";
-import { ApiPanel, usePanelInsets } from "@/components/q2c/api-panel/api-panel";
+import { usePanelInsets } from "@/components/q2c/api-panel/panel-insets";
 import { JourneyBar } from "@/components/q2c/journey-bar";
 import { AboutDrawer } from "@/components/about/about-drawer";
 import { ChatDrawer, ChatToggle } from "@/components/q2c/chat/chat-drawer";
@@ -27,6 +28,14 @@ import { CommandPalette } from "@/components/q2c/command-palette";
 import { Toaster } from "@/components/q2c/toaster";
 import { useSettings } from "@/lib/q2c/settings";
 import { cn } from "@/lib/utils";
+
+// The API call panel is only needed once there is something to inspect, so it loads after first paint.
+const ApiPanel = dynamic(
+  () => import("@/components/q2c/api-panel/api-panel").then((m) => m.ApiPanel),
+  {
+    ssr: false,
+  },
+);
 
 const NAV = [
   { href: "/quote-to-cash/tasks", label: "Tasks", icon: ListChecks, ready: true },
