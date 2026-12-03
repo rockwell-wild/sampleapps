@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { TraceTable } from "@/components/q2c/trace-table";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Field, Input } from "@/components/ui/field";
+import { RampEditor, rampDraftInvalid, type RampDraft } from "@/components/q2c/ramp-editor";
+import { Field, Input, Select } from "@/components/ui/field";
 import { apiFetch } from "@/lib/api/client";
 import { getProduct } from "@/lib/catalog";
 import { formatBps, formatMoney } from "@/lib/money";
@@ -16,6 +17,7 @@ import {
   type PriceAdjust,
   type PricedLine,
 } from "@/lib/pricing/types";
+import { defaultRampBps } from "@/lib/pricing/periods";
 import { useQtcUi } from "@/lib/q2c/store";
 
 const toBps = (v: string) => Math.round(Number(v) * 100);
@@ -44,9 +46,16 @@ export function LinePricingDialog({
   const [uplift, setUplift] = useState(
     fromBps(line.adjust?.upliftAnnualBps ?? product?.uplift?.annualBps),
   );
-  const [ramp, setRamp] = useState<string[]>(
-    rampYears.map((y, i) => fromBps(line.adjust?.rampBps?.[i] ?? y.bps)),
-  );
+  const startPeriod = line.adjust?.rampPeriod ?? "yearly";
+  const [ramp, setRamp] = useState<RampDraft>(() => {
+    const base = defaultRampBps(rampYears, line.termMonths, startPeriod);
+    return {
+      period: startPeriod,
+      share: base.map((b, i) => fromBps(line.adjust?.rampBps?.[i] ?? b)),
+      discount: base.map((_, i) => fromBps(line.adjust?.periodDiscountBps?.[i]) || ""),
+    };
+  });
+  const [billing, setBilling] = useState<"annual" | "quarterly">(line.adjust?.billing ?? "annual");
   const [preview, setPreview] = useState<PricedLine | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -56,15 +65,22 @@ export function LinePricingDialog({
   if (adjust.discountBps && reason.trim()) adjust.discountReason = reason.trim();
   if (hasUplift && uplift.trim() && toBps(uplift) !== product!.uplift!.annualBps)
     adjust.upliftAnnualBps = toBps(uplift);
-  if (rampYears.length && ramp.some((r, i) => toBps(r) !== rampYears[i]!.bps))
-    adjust.rampBps = ramp.map(toBps);
+  if (rampYears.length) {
+    const base = defaultRampBps(rampYears, line.termMonths, ramp.period);
+    if (ramp.period !== "yearly") adjust.rampPeriod = ramp.period;
+    if (ramp.period !== "yearly" || ramp.share.some((r, i) => toBps(r) !== base[i]))
+      adjust.rampBps = ramp.share.map(toBps);
+    if (ramp.discount.some((d) => toBps(d || "0") > 0))
+      adjust.periodDiscountBps = ramp.discount.map((d) => toBps(d || "0"));
+  }
+  if (billing === "quarterly" && product?.billing === "annual") adjust.billing = "quarterly";
   const key = JSON.stringify(adjust);
 
   const bad =
     (adjust.discountBps !== undefined && adjust.discountBps > MAX_MANUAL_DISCOUNT_BPS) ||
     (adjust.upliftAnnualBps !== undefined && adjust.upliftAnnualBps > MAX_UPLIFT_BPS) ||
     Number.isNaN(toBps(discount || "0")) ||
-    ramp.some((r) => !Number.isFinite(toBps(r)) || toBps(r) < 0 || toBps(r) > 10_000);
+    (rampYears.length > 0 && rampDraftInvalid(ramp));
 
   useEffect(() => {
     if (!open || bad) return;
@@ -116,7 +132,8 @@ export function LinePricingDialog({
     }
   }
 
-  const needsApproval = (adjust.discountBps ?? 0) > APPROVAL_DISCOUNT_BPS;
+  const needsApproval =
+    Math.max(adjust.discountBps ?? 0, ...(adjust.periodDiscountBps ?? [])) > APPROVAL_DISCOUNT_BPS;
   return (
     <Dialog
       open={open}
@@ -171,35 +188,46 @@ export function LinePricingDialog({
             </Field>
           ) : null}
         </div>
+        {product?.billing === "annual" ? (
+          <Field
+            id="lp-billing"
+            label="Billing"
+            hint="How this line is invoiced. It does not change the price."
+          >
+            {(p) => (
+              <Select
+                {...p}
+                value={billing}
+                onChange={(e) => setBilling(e.target.value as "annual" | "quarterly")}
+              >
+                <option value="annual">Annual, in advance</option>
+                <option value="quarterly">Quarterly</option>
+              </Select>
+            )}
+          </Field>
+        ) : null}
         {rampYears.length ? (
-          <fieldset>
-            <legend className="mb-2 text-sm font-medium">
-              Ramp: share of{" "}
-              {product!.ramp!.dimension === "quantity" ? "committed quantity" : "unit price"} by
-              year (%)
-            </legend>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-              {rampYears.map((y, i) => (
-                <Field key={y.year} id={`lp-ramp-${y.year}`} label={`Year ${y.year}`}>
-                  {(p) => (
-                    <Input
-                      {...p}
-                      inputMode="decimal"
-                      value={ramp[i]}
-                      onChange={(e) =>
-                        setRamp((r) => r.map((v, j) => (j === i ? e.target.value : v)))
-                      }
-                    />
-                  )}
-                </Field>
-              ))}
-            </div>
-          </fieldset>
+          <RampEditor
+            dimension={product!.ramp!.dimension}
+            termMonths={line.termMonths}
+            draft={ramp}
+            idPrefix="lp-ramp"
+            onPeriod={(period) => {
+              const base = defaultRampBps(rampYears, line.termMonths, period);
+              setRamp({
+                period,
+                share: base.map((b) => fromBps(b)),
+                discount: base.map(() => ""),
+              });
+            }}
+            onChange={setRamp}
+          />
         ) : null}
         {bad ? (
           <p role="alert" className="text-sm text-danger">
             Check the values: discount 0 to {MAX_MANUAL_DISCOUNT_BPS / 100}%, uplift 0 to{" "}
-            {MAX_UPLIFT_BPS / 100}%, ramp 0 to 100%.
+            {MAX_UPLIFT_BPS / 100}%, ramp share 0 to 100%, period discounts 0 to{" "}
+            {MAX_MANUAL_DISCOUNT_BPS / 100}%.
           </p>
         ) : null}
         {error ? (
@@ -227,6 +255,23 @@ export function LinePricingDialog({
             <div className="mt-3 overflow-x-auto">
               <TraceTable steps={preview.steps} currency={order.currency} showMargin={showMargin} />
             </div>
+            {preview.invoices && preview.invoices.length > 1 ? (
+              <details className="mt-3" data-testid="invoice-schedule">
+                <summary className="cursor-pointer text-sm text-link underline">
+                  Billing schedule ({preview.invoices.length} invoices)
+                </summary>
+                <ul className="mt-2 grid max-h-40 gap-1 overflow-auto text-sm">
+                  {preview.invoices.map((i) => (
+                    <li key={i.label + i.month} className="flex justify-between gap-4">
+                      <span>{i.label}</span>
+                      <span className="tabular-nums">
+                        {formatMoney(i.amountMinor, order.currency)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
           </div>
         ) : null}
         <div className="flex justify-end gap-2">

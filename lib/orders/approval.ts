@@ -21,7 +21,8 @@ export const APPROVAL_COMMENT_MAX = 300;
 export const deepestDiscountBps = (l: OrderLine): number =>
   Math.max(l.adjust?.discountBps ?? 0, ...(l.adjust?.periodDiscountBps ?? []));
 
-export const exceedsLimit = (l: OrderLine): boolean => deepestDiscountBps(l) > APPROVAL_DISCOUNT_BPS;
+export const exceedsLimit = (l: OrderLine): boolean =>
+  deepestDiscountBps(l) > APPROVAL_DISCOUNT_BPS;
 
 /** Lines that need a decision: manual discount above the approval limit. */
 export const approvalLines = (o: Order): OrderLine[] => o.lines.filter(exceedsLimit);

@@ -61,7 +61,7 @@ test("edit pricing on a ramp and an uplift product", async ({ page }) => {
 
   await page.getByRole("button", { name: /Edit pricing for Tidewell Growth/ }).click();
   const ramp = page.getByRole("dialog", { name: /Tidewell Growth/ });
-  await ramp.getByLabel("Year 1").fill("100");
+  await ramp.getByLabel("Year 1 Quantity share (%)").fill("100");
   await expect(ramp.getByText(/edited for this deal/)).toBeVisible();
   await ramp.getByRole("button", { name: "Save pricing" }).click();
   await expect(ramp).toBeHidden();
@@ -72,4 +72,37 @@ test("edit pricing on a ramp and an uplift product", async ({ page }) => {
   await expect(up.getByText(/3% per renewal year \(edited/)).toBeVisible();
   await up.getByRole("button", { name: "Save pricing" }).click();
   await expect(up).toBeHidden();
+});
+
+test("ramp by quarter with a period discount, and quarterly billing", async ({ page }) => {
+  await page.goto("/quote-to-cash/account");
+  await expect(page.getByLabel("Company name")).not.toHaveValue("");
+  const accounts = await (await page.request.get("/api/v1/accounts")).json();
+  const order = await (
+    await page.request.post("/api/v1/orders", { data: { accountId: accounts.data[0].id } })
+  ).json();
+  await page.request.post(`/api/v1/orders/${order.id}/lines`, {
+    data: { productId: "tidewell-growth", qty: 200, termMonths: 36 },
+  });
+  await page.goto(`/quote-to-cash/orders/${order.id}`);
+  await page.getByRole("button", { name: /Edit pricing for Tidewell Growth/ }).click();
+  const dlg = page.getByRole("dialog", { name: /Tidewell Growth/ });
+
+  await dlg.getByLabel("Set the ramp").selectOption("quarterly");
+  await expect(dlg.getByRole("row")).toHaveCount(13); // header plus 12 quarters
+  await dlg.getByLabel("Y3 Q4 extra discount (%)").fill("25");
+  await expect(dlg.getByText(/Period discounts \(1 of 12 periods\)/)).toBeVisible();
+  await expect(dlg.getByText(/needs approval/).first()).toBeVisible();
+  await dlg.getByLabel("Billing").selectOption("quarterly");
+  await expect(dlg.getByTestId("invoice-schedule")).toContainText("Y1 Q1");
+  await dlg.getByRole("button", { name: "Save, needs approval" }).click();
+  await expect(dlg).toBeHidden();
+
+  // the saved terms are kept, and the order now needs approval because of the period discount
+  await expect(page.getByTestId("approval-card")).toContainText("Approval required");
+  await page.getByRole("button", { name: /Edit pricing for Tidewell Growth/ }).click();
+  const again = page.getByRole("dialog", { name: /Tidewell Growth/ });
+  await expect(again.getByLabel("Set the ramp")).toHaveValue("quarterly");
+  await expect(again.getByLabel("Y3 Q4 extra discount (%)")).toHaveValue("25");
+  await expect(again.getByLabel("Billing")).toHaveValue("quarterly");
 });
