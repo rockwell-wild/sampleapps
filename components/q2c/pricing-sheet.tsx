@@ -14,7 +14,8 @@ import { toCsv } from "@/lib/csv";
 import { formatBps, formatMoney } from "@/lib/money";
 import type { Order, OrderLine } from "@/lib/orders/types";
 import { sampleLines } from "@/lib/orders/sample-lines";
-import { APPROVAL_DISCOUNT_BPS, type PriceAdjust } from "@/lib/pricing/types";
+import { exceedsLimit } from "@/lib/orders/approval";
+import { type PriceAdjust } from "@/lib/pricing/types";
 import { useToasts } from "@/lib/q2c/toasts";
 import { cn } from "@/lib/utils";
 
@@ -46,7 +47,7 @@ const COLS: Col[] = [
 const TOTAL_W = COLS.reduce((a, c) => a + c.width, 0);
 
 const discPct = (l: OrderLine) => (l.adjust?.discountBps ?? 0) / 100;
-const needsApproval = (l: OrderLine) => (l.adjust?.discountBps ?? 0) > APPROVAL_DISCOUNT_BPS;
+const needsApproval = (l: OrderLine) => exceedsLimit(l);
 const belowCost = (l: OrderLine) => l.pricing.netTotalMinor < l.pricing.costTotalMinor;
 
 function sortValue(l: OrderLine, n: number, k: SortKey): number | string {

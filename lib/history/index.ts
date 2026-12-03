@@ -51,6 +51,15 @@ const LINE_FIELDS: Spec<OrderLine> = [
   { label: "Discount reason", get: (l) => str(l.adjust?.discountReason) },
   { label: "Renewal uplift", get: (l) => pctBps(l.adjust?.upliftAnnualBps) },
   { label: "Ramp", get: (l) => ramp(l.adjust?.rampBps) },
+  { label: "Ramp periods", get: (l) => str(l.adjust?.rampPeriod) },
+  {
+    label: "Period discounts",
+    get: (l) =>
+      l.adjust?.periodDiscountBps?.some((b) => b > 0)
+        ? l.adjust.periodDiscountBps.map((b) => `${b / 100}%`).join(" / ")
+        : null,
+  },
+  { label: "Billing", get: (l) => str(l.adjust?.billing) },
 ];
 
 function diffSpec<T>(
