@@ -29,7 +29,7 @@ export const TOURS: TourDef[] = [
       {
         id: "samples",
         title: "Load the example portfolio",
-        body: "In Settings, load the multi-currency portfolio: customers in Japan (yen, which has no minor units), Germany (euro) and the UK (pound), each with a signed contract, assets, a renewal coming up, a note and a task. Orders then shows totals per currency and in USD at fixed demo rates. Also load the closed-won deals: six signed deals with their negotiated discounts, contracts waiting in review and approval, and signed and open amendments.",
+        body: "In Settings, load the multi-currency portfolio: customers in Japan (yen, which has no minor units), Germany (euro) and the UK (pound), each with a signed contract, assets, a renewal coming up, a note and a task. Orders then shows totals per currency and in USD at fixed demo rates. Load the closed-won deals too, then open Overview: pipeline, closed-won and discount reports you can edit with a few clicks (Customize) and export to Excel. Also load the closed-won deals: six signed deals with their negotiated discounts, contracts waiting in review and approval, and signed and open amendments.",
         href: "/quote-to-cash/settings",
         cta: "Open Settings",
         seconds: 25,
@@ -53,7 +53,7 @@ export const TOURS: TourDef[] = [
       {
         id: "sheet",
         title: "Price hundreds of lines in a spreadsheet",
-        body: "Load the 240 line order from Settings and open its pricing sheet. Edit quantity, term and discount in place with the keyboard, select many lines and discount them at once, filter to the lines that need approval or sit below cost, paste rows by SKU, and export to CSV. Every change is repriced on the server.",
+        body: "Load the 240 line order from Settings and open its pricing sheet. Edit quantity, term and discount in place with the keyboard, select many lines and discount them at once, filter to the lines that need approval or sit below cost, paste rows by SKU, and export to CSV. Choose Columns to add renewal uplift, margin amount or billing, set a discount on a whole subtotal, try Smart Price (discounts backed by prior won deals) or enter a target price and see what fits inside your margin floor. Every change is repriced on the server.",
         href: "/quote-to-cash/settings",
         cta: "Open Settings",
         seconds: 40,
