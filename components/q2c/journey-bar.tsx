@@ -52,7 +52,7 @@ export function JourneyBar() {
   return (
     <nav
       aria-label="Flow progress"
-      className="border-b border-border bg-muted/40 px-6 py-3"
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-muted/40 px-6 py-2"
       data-testid="journey-bar"
     >
       <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -82,14 +82,14 @@ export function JourneyBar() {
         ))}
       </ol>
       {next ? (
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <p className="text-sm text-muted-foreground">{next.hint}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="block text-sm text-muted-foreground lg:hidden 2xl:block">{next.hint}</p>
           <Link href={next.href} className={buttonVariants({ size: "sm" })}>
             {next.label} <ArrowRight aria-hidden className="size-4" />
           </Link>
         </div>
       ) : (
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="hidden text-sm text-muted-foreground 2xl:block">
           That is the whole flow. Try the assistant or open the API panel to see the calls behind
           each step.
         </p>
