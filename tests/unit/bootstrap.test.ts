@@ -62,3 +62,29 @@ describe("session preload", () => {
     );
   });
 });
+
+describe("warming a session ahead of its first API call", () => {
+  it("seeds once, and later requests find it loaded", async () => {
+    const { warmSession } = await import("@/lib/seed/warm");
+    const sid = newSessionId();
+    await Promise.all([warmSession(sid), warmSession(sid)]);
+    const c = `sid=${await signSessionId(sid, "s".repeat(40))}`;
+    __resetMemoryLimiter();
+    const res = await toRoute(ep.listAccounts)(
+      new Request("http://localhost/api/v1/accounts", { headers: { cookie: c } }),
+      { params: Promise.resolve({}) },
+    );
+    const body = (await res.json()) as any;
+    // the same as a session that was seeded by its first request
+    const other = `sid=${await signSessionId(newSessionId(), "s".repeat(40))}`;
+    __resetMemoryLimiter();
+    const plain = (await (
+      await toRoute(ep.listAccounts)(
+        new Request("http://localhost/api/v1/accounts", { headers: { cookie: other } }),
+        { params: Promise.resolve({}) },
+      )
+    ).json()) as any;
+    expect(body.data.length).toBe(plain.data.length);
+    expect(body.data.length).toBeGreaterThan(0);
+  });
+});
