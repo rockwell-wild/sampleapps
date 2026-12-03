@@ -1,0 +1,120 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+test("bulk actions on the recycle bin", async ({ page }) => {
+  await page.goto("/quote-to-cash/account");
+  await expect(page.getByLabel("Company name")).not.toHaveValue("");
+  const accounts = await (await page.request.get("/api/v1/accounts")).json();
+  const ids: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    const o = await (
+      await page.request.post("/api/v1/orders", { data: { accountId: accounts.data[0].id } })
+    ).json();
+    ids.push(o.id);
+    expect((await page.request.delete(`/api/v1/orders/${o.id}`)).ok()).toBe(true);
+  }
+  await page.goto("/quote-to-cash/bin");
+  const bar = page.getByTestId("bulk-bar");
+  const table = page.getByTestId("bin-table");
+  await expect(table.getByRole("row")).toHaveCount(4); // header and three items
+
+  await page.getByLabel("Select all shown rows").check();
+  await bar.getByRole("button", { name: "Restore" }).click();
+  await expect(page.getByText("3 restored.")).toBeVisible();
+  await expect(page.getByTestId("bin-empty")).toBeVisible();
+  for (const id of ids) expect((await page.request.get(`/api/v1/orders/${id}`)).ok()).toBe(true);
+
+  // delete two again, then remove them for good from the bin
+  for (const id of ids.slice(0, 2)) await page.request.delete(`/api/v1/orders/${id}`);
+  await page.goto("/quote-to-cash/bin");
+  await page.getByLabel("Select all shown rows").check();
+  await bar.getByRole("button", { name: "Delete forever" }).click();
+  await bar.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByText("2 deleted for good.")).toBeVisible();
+  expect((await page.request.get(`/api/v1/orders/${ids[0]}`)).status()).toBe(404);
+});
+
+test("bulk actions on assets: review tasks and removal amendments", async ({ page }) => {
+  await page.goto("/quote-to-cash/account");
+  await expect(page.getByLabel("Company name")).not.toHaveValue("");
+  expect((await page.request.post("/api/v1/samples", { data: { kind: "portfolio" } })).ok()).toBe(
+    true,
+  );
+  await page.goto("/quote-to-cash/assets");
+  const bar = page.getByTestId("bulk-bar");
+  const table = page.getByTestId("assets-table");
+  await table.getByRole("checkbox").nth(1).check();
+  await table.getByRole("checkbox").nth(2).check();
+  await bar.getByRole("button", { name: "Create review tasks" }).click();
+  await bar.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByTestId("bulk-result")).toContainText("2 tasks created");
+  const tasks = await (await page.request.get("/api/v1/tasks")).json();
+  expect(
+    tasks.data.filter((t: { title: string }) => /review: /i.test(t.title)).length,
+  ).toBeGreaterThanOrEqual(2);
+
+  await table.getByRole("checkbox").nth(1).check();
+  await bar.getByRole("button", { name: "Remove via amendment" }).click();
+  await bar.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByTestId("bulk-result")).toContainText(
+    "1 amendment started with 1 removal",
+    {
+      timeout: 15_000,
+    },
+  );
+  const amds = await (await page.request.get("/api/v1/amendments")).json();
+  expect(amds.data.some((a: { ops: unknown[] }) => a.ops.length === 1)).toBe(true);
+});
+
+test("bulk actions on catalog tiles and order lines", async ({ page }) => {
+  await page.goto("/quote-to-cash/account");
+  await expect(page.getByLabel("Company name")).not.toHaveValue("");
+  const accounts = await (await page.request.get("/api/v1/accounts")).json();
+  const order = await (
+    await page.request.post("/api/v1/orders", { data: { accountId: accounts.data[0].id } })
+  ).json();
+
+  // catalog: pick three products and add them to the draft order
+  await page.goto("/quote-to-cash/catalog");
+  for (const name of ["Pinecrest Analytics Seat", "Gateway Hub", "Tidewell Growth Plan"])
+    await page.getByLabel(`Select ${name}`, { exact: true }).check();
+  const catBar = page.getByTestId("catalog-bulk-bar");
+  await expect(catBar).toContainText("3 selected");
+  const axeCat = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  expect(axeCat.violations.map((v) => v.id)).toEqual([]);
+  await catBar.getByRole("button", { name: "Add to order" }).click();
+  await expect(page.getByTestId("catalog-bulk-result")).toContainText("3 products added");
+
+  // order lines: select two, discount them, then remove one
+  await page.goto(`/quote-to-cash/orders/${order.id}`);
+  await expect(page.getByLabel(/^Select (?!all)/)).toHaveCount(3);
+  await page
+    .getByLabel(/^Select (?!all)/)
+    .nth(0)
+    .check();
+  await page
+    .getByLabel(/^Select (?!all)/)
+    .nth(1)
+    .check();
+  const bar = page.getByTestId("line-bulk-bar");
+  await expect(bar).toBeVisible();
+  const axeOrder = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  expect(axeOrder.violations.map((v) => v.id)).toEqual([]);
+  await bar.getByLabel("Discount percent for selected lines").fill("25");
+  await bar.getByRole("button", { name: "Apply discount" }).click();
+  await expect(page.getByTestId("line-bulk-result")).toContainText("25% discount set on 2 lines");
+  await expect(page.getByTestId("approval-card")).toContainText("Approval required");
+
+  await page
+    .getByLabel(/^Select (?!all)/)
+    .nth(2)
+    .check();
+  await bar.getByRole("button", { name: "Remove selected" }).click();
+  await expect(page.getByTestId("line-bulk-result")).toContainText("1 line removed");
+  const after = await (await page.request.get(`/api/v1/orders/${order.id}`)).json();
+  expect(after.lines).toHaveLength(2);
+});

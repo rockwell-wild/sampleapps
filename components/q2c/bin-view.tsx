@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
-import { DataList, type Column } from "@/components/q2c/data-list";
+import { DataList, type BulkAction, type Column } from "@/components/q2c/data-list";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { apiFetch } from "@/lib/api/client";
@@ -64,6 +64,48 @@ export function BinView() {
       setBusy(false);
     }
   }
+
+  async function each(list: BinItem[], fn: (i: BinItem) => Promise<unknown>) {
+    let ok = 0;
+    for (const i of list) {
+      try {
+        await fn(i);
+        ok++;
+      } catch {
+        /* counted by the caller */
+      }
+    }
+    await load();
+    return ok;
+  }
+  const bulk: BulkAction<BinItem>[] = [
+    {
+      id: "restore",
+      label: "Restore",
+      run: async (list) => {
+        const ok = await each(list, (i) =>
+          apiFetch(`/api/v1/bin/${i.kind}/${i.id}/restore`, { method: "POST" }),
+        );
+        const msg = `${ok} restored${ok < list.length ? `, ${list.length - ok} could not be restored` : ""}.`;
+        push({ message: msg }); // the list may now be empty, which removes its own result line
+        return msg;
+      },
+    },
+    {
+      id: "purge",
+      label: "Delete forever",
+      confirm: (n) =>
+        `Permanently delete ${n} item${n === 1 ? "" : "s"}, along with anything deleted together with them? This cannot be undone.`,
+      run: async (list) => {
+        const ok = await each(list, (i) =>
+          apiFetch(`/api/v1/bin/${i.kind}/${i.id}`, { method: "DELETE" }),
+        );
+        const msg = `${ok} deleted for good${ok < list.length ? `, ${list.length - ok} could not be deleted` : ""}.`;
+        push({ message: msg });
+        return msg;
+      },
+    },
+  ];
 
   const columns: Column<BinItem>[] = [
     { id: "label", header: "Item", sort: (i) => i.label, cell: (i) => i.label },
@@ -141,6 +183,7 @@ export function BinView() {
           caption="Items in the recycle bin"
           testId="bin-table"
           exportName="recycle-bin"
+          bulk={bulk}
           defaultSort={{ id: "deleted", dir: "desc" }}
           filter={{
             label: "Filter by type",

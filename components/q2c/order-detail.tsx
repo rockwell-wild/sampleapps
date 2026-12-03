@@ -50,6 +50,10 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const router = useRouter();
   const [generating, setGenerating] = useState(false);
   const [pricingLine, setPricingLine] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkMsg, setBulkMsg] = useState<string | null>(null);
+  const [bulkDiscount, setBulkDiscount] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -103,6 +107,62 @@ export function OrderDetail({ orderId }: { orderId: string }) {
       setError(e instanceof Error ? e.message : "Could not remove line");
     }
   }
+
+  const togglePick = (id: string) =>
+    setPicked((p) => {
+      const n = new Set(p);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+
+  /** Runs a change on the chosen lines, then reloads the order so totals and approval are current. */
+  async function bulkRun(fn: (ids: string[]) => Promise<string>) {
+    if (!order) return;
+    setBulkBusy(true);
+    setBulkMsg(null);
+    try {
+      const msg = await fn([...picked]);
+      setOrder(await apiFetch<Order>(`/api/v1/orders/${orderId}`));
+      setPicked(new Set());
+      setBulkMsg(msg);
+    } catch (e) {
+      setBulkMsg(e instanceof Error ? e.message : "The change could not be applied.");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+  const bulkRemove = () =>
+    bulkRun(async (ids) => {
+      await apiFetch(`/api/v1/orders/${orderId}/lines/remove`, {
+        method: "POST",
+        body: { lineIds: ids },
+      });
+      return `${ids.length} line${ids.length === 1 ? "" : "s"} removed.`;
+    });
+  const bulkApplyDiscount = () =>
+    bulkRun(async (ids) => {
+      const pct = Number(bulkDiscount);
+      if (!Number.isFinite(pct) || pct < 0 || pct > 40)
+        throw new Error("Enter a discount from 0 to 40.");
+      const bps = Math.round(pct * 100);
+      const edits = order!.lines
+        .filter((l) => ids.includes(l.id))
+        .map((l) => {
+          const { discountBps: _d, discountReason: _r, ...rest } = l.adjust ?? {};
+          void _d;
+          void _r;
+          const adjust =
+            bps > 0
+              ? { ...rest, discountBps: bps, discountReason: "Bulk discount" }
+              : Object.keys(rest).length
+                ? rest
+                : null;
+          return { lineId: l.id, adjust };
+        });
+      await apiFetch(`/api/v1/orders/${orderId}/lines`, { method: "PATCH", body: { edits } });
+      return `${bps / 100}% discount set on ${ids.length} line${ids.length === 1 ? "" : "s"}${bps > 2000 ? ". It needs approval." : "."}`;
+    });
 
   if (error && !order) {
     return (
@@ -227,90 +287,162 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                 </Link>
               </div>
             ) : (
-              <ul className="grid gap-4">
-                {order.lines.map((l) => (
-                  <li key={l.id} className="rounded-xl border border-border bg-card p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <h3 className="font-semibold">
-                          <Link
-                            href={`/quote-to-cash/catalog/${l.productId}`}
-                            className="underline-offset-4 hover:underline"
-                          >
-                            {l.productName}
-                          </Link>
-                        </h3>
-                        <p className="text-sm text-muted-foreground">
-                          {l.qty} × {l.termMonths ? `${l.termMonths} months` : "one-time"}
-                          {l.selection
-                            ? ` · ${Object.entries(l.selection)
-                                .filter(([, v]) => v.length)
-                                .map(([k, v]) => `${k}: ${v.join("+")}`)
-                                .join(", ")}`
-                            : ""}
-                        </p>
+              <>
+                {order.status === "draft" && !order.contractId && order.lines.length > 1 ? (
+                  <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        className="size-4"
+                        checked={picked.size === order.lines.length}
+                        onChange={(e) =>
+                          setPicked(
+                            e.target.checked ? new Set(order.lines.map((l) => l.id)) : new Set(),
+                          )
+                        }
+                      />
+                      Select all lines
+                    </label>
+                    {picked.size > 0 ? (
+                      <div
+                        role="region"
+                        aria-label="Actions for selected lines"
+                        data-testid="line-bulk-bar"
+                        className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted px-3 py-2"
+                      >
+                        <span aria-live="polite">{picked.size} selected</span>
+                        <label className="flex items-center gap-1">
+                          <span className="sr-only">Discount percent for selected lines</span>
+                          <input
+                            inputMode="decimal"
+                            value={bulkDiscount}
+                            onChange={(e) => setBulkDiscount(e.target.value)}
+                            placeholder="Discount %"
+                            className="h-8 w-28 rounded-lg border border-border bg-card px-2"
+                          />
+                        </label>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={bulkBusy || bulkDiscount.trim() === ""}
+                          onClick={bulkApplyDiscount}
+                        >
+                          Apply discount
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={bulkBusy}
+                          onClick={bulkRemove}
+                        >
+                          <Trash2 aria-hidden className="size-4" /> Remove selected
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>
+                          Clear
+                        </Button>
                       </div>
-                      <div className="text-right">
-                        <p className="text-lg font-bold tabular-nums">
-                          {formatMoney(l.pricing.netTotalMinor, order.currency)}
-                        </p>
-                        {l.pricing.rebateMinor > 0 ? (
-                          <p className="text-xs text-muted-foreground">
-                            Effective after rebate{" "}
-                            {formatMoney(l.pricing.effectiveNetTotalMinor, order.currency)}
-                          </p>
-                        ) : null}
-                        {showMargin ? (
-                          <p className="text-xs text-muted-foreground">
-                            Margin {formatBps(l.pricing.marginBps)}
-                          </p>
-                        ) : null}
-                      </div>
-                    </div>
-                    <details className="mt-3">
-                      <summary className="cursor-pointer text-sm text-link underline">
-                        Price trace
-                      </summary>
-                      <div className="mt-3 grid gap-4">
-                        <WaterfallChart steps={l.pricing.steps} currency={order.currency} />
-                        <TraceTable
-                          steps={l.pricing.steps}
-                          currency={order.currency}
-                          showMargin={showMargin}
-                        />
-                        {l.pricing.schedule.length ? (
-                          <ScheduleTable
-                            schedule={l.pricing.schedule}
-                            currency={order.currency}
-                            caption="Schedule by contract year"
+                    ) : null}
+                  </div>
+                ) : null}
+                {bulkMsg ? (
+                  <p role="status" className="mb-3 text-sm" data-testid="line-bulk-result">
+                    {bulkMsg}
+                  </p>
+                ) : null}
+                <ul className="grid gap-4">
+                  {order.lines.map((l) => (
+                    <li key={l.id} className="rounded-xl border border-border bg-card p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        {order.status === "draft" && !order.contractId && order.lines.length > 1 ? (
+                          <input
+                            type="checkbox"
+                            className="mt-1 size-4"
+                            checked={picked.has(l.id)}
+                            onChange={() => togglePick(l.id)}
+                            aria-label={`Select ${l.productName}`}
                           />
                         ) : null}
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-semibold">
+                            <Link
+                              href={`/quote-to-cash/catalog/${l.productId}`}
+                              className="underline-offset-4 hover:underline"
+                            >
+                              {l.productName}
+                            </Link>
+                          </h3>
+                          <p className="text-sm text-muted-foreground">
+                            {l.qty} × {l.termMonths ? `${l.termMonths} months` : "one-time"}
+                            {l.selection
+                              ? ` · ${Object.entries(l.selection)
+                                  .filter(([, v]) => v.length)
+                                  .map(([k, v]) => `${k}: ${v.join("+")}`)
+                                  .join(", ")}`
+                              : ""}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-lg font-bold tabular-nums">
+                            {formatMoney(l.pricing.netTotalMinor, order.currency)}
+                          </p>
+                          {l.pricing.rebateMinor > 0 ? (
+                            <p className="text-xs text-muted-foreground">
+                              Effective after rebate{" "}
+                              {formatMoney(l.pricing.effectiveNetTotalMinor, order.currency)}
+                            </p>
+                          ) : null}
+                          {showMargin ? (
+                            <p className="text-xs text-muted-foreground">
+                              Margin {formatBps(l.pricing.marginBps)}
+                            </p>
+                          ) : null}
+                        </div>
                       </div>
-                    </details>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {order.status === "draft" && !order.contractId ? (
+                      <details className="mt-3">
+                        <summary className="cursor-pointer text-sm text-link underline">
+                          Price trace
+                        </summary>
+                        <div className="mt-3 grid gap-4">
+                          <WaterfallChart steps={l.pricing.steps} currency={order.currency} />
+                          <TraceTable
+                            steps={l.pricing.steps}
+                            currency={order.currency}
+                            showMargin={showMargin}
+                          />
+                          {l.pricing.schedule.length ? (
+                            <ScheduleTable
+                              schedule={l.pricing.schedule}
+                              currency={order.currency}
+                              caption="Schedule by contract year"
+                            />
+                          ) : null}
+                        </div>
+                      </details>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {order.status === "draft" && !order.contractId ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setPricingLine(l.id)}
+                            aria-label={`Edit pricing for ${l.productName}`}
+                          >
+                            <SlidersHorizontal aria-hidden className="size-4" /> Edit pricing
+                          </Button>
+                        ) : null}
+                        {l.adjust ? <Badge>Deal terms edited</Badge> : null}
                         <Button
-                          variant="outline"
+                          variant="ghost"
                           size="sm"
-                          onClick={() => setPricingLine(l.id)}
-                          aria-label={`Edit pricing for ${l.productName}`}
+                          onClick={() => removeLine(l.id)}
+                          aria-label={`Remove ${l.productName}`}
                         >
-                          <SlidersHorizontal aria-hidden className="size-4" /> Edit pricing
+                          <Trash2 aria-hidden className="size-4" /> Remove
                         </Button>
-                      ) : null}
-                      {l.adjust ? <Badge>Deal terms edited</Badge> : null}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => removeLine(l.id)}
-                        aria-label={`Remove ${l.productName}`}
-                      >
-                        <Trash2 aria-hidden className="size-4" /> Remove
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
             {pricingLine && order.lines.some((l) => l.id === pricingLine) ? (
               <LinePricingDialog

@@ -6,7 +6,11 @@ import { ArrowRight, Search } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { ProductArt } from "@/components/q2c/product-art";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/field";
+import { Button } from "@/components/ui/button";
+import { Input, Select } from "@/components/ui/field";
+import { useAccountNames } from "@/components/q2c/use-account-names";
+import type { Order } from "@/lib/orders/types";
+import { getProduct } from "@/lib/catalog";
 import { apiFetch } from "@/lib/api/client";
 import { CATEGORIES, type Category, type ProductKind } from "@/lib/catalog/types";
 import { formatMoney } from "@/lib/money";
@@ -41,6 +45,65 @@ export function CatalogView({ products }: { products: CatalogSummary[] }) {
   const [category, setCategory] = useState<Category | "">("");
   const [items, setItems] = useState<CatalogSummary[]>(products);
   const [error, setError] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [drafts, setDrafts] = useState<Order[] | null>(null);
+  const [target, setTarget] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ text: string; href?: string } | null>(null);
+  const names = useAccountNames();
+
+  // Only draft orders without a contract can take new lines. Fetched when a first product is picked.
+  useEffect(() => {
+    if (picked.size === 0 || drafts) return;
+    apiFetch<{ data: Order[] }>("/api/v1/orders")
+      .then((r) => {
+        const open = r.data.filter((o) => o.status === "draft" && !o.contractId);
+        setDrafts(open);
+        setTarget((t) => t || open[0]?.id || "");
+      })
+      .catch(() => setDrafts([]));
+  }, [picked.size, drafts]);
+
+  const toggle = (id: string) =>
+    setPicked((p) => {
+      const n = new Set(p);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+
+  /** Adds each chosen product with its default quantity, term and configuration. */
+  async function addToOrder() {
+    if (!target) return;
+    setBusy(true);
+    setResult(null);
+    let ok = 0;
+    const failed: string[] = [];
+    for (const id of picked) {
+      const p = getProduct(id);
+      if (!p) continue;
+      try {
+        await apiFetch(`/api/v1/orders/${target}/lines`, {
+          method: "POST",
+          body: {
+            productId: p.id,
+            qty: p.defaultQty,
+            termMonths: p.billing === "one_time" ? 0 : p.defaultTermMonths,
+          },
+        });
+        ok++;
+      } catch {
+        failed.push(p.name);
+      }
+    }
+    setBusy(false);
+    setPicked(new Set());
+    const o = drafts?.find((d) => d.id === target);
+    setResult({
+      text: `${ok} product${ok === 1 ? "" : "s"} added${o ? ` to ${o.number}` : ""}${failed.length ? `. Could not add: ${failed.join(", ")}` : ""}.`,
+      href: `/quote-to-cash/orders/${target}`,
+    });
+  }
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -120,12 +183,72 @@ export function CatalogView({ products }: { products: CatalogSummary[] }) {
         </p>
       ) : null}
 
+      {picked.size > 0 ? (
+        <div
+          role="region"
+          aria-label="Actions for selected products"
+          data-testid="catalog-bulk-bar"
+          className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted px-3 py-2 text-sm"
+        >
+          <span aria-live="polite">{picked.size} selected</span>
+          {drafts && drafts.length === 0 ? (
+            <span className="text-muted-foreground">
+              No draft order to add to. Create an order first.
+            </span>
+          ) : (
+            <>
+              <label className="flex items-center gap-2">
+                <span>Add to</span>
+                <Select
+                  value={target}
+                  onChange={(e) => setTarget(e.target.value)}
+                  className="h-8 w-64"
+                  aria-label="Order to add the selected products to"
+                >
+                  {(drafts ?? []).map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.number}
+                      {names[o.accountId] ? `, ${names[o.accountId]}` : ""}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <Button size="sm" disabled={busy || !target} onClick={addToOrder}>
+                Add to order
+              </Button>
+            </>
+          )}
+          <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>
+            Clear
+          </Button>
+        </div>
+      ) : null}
+      {result ? (
+        <p role="status" className="mt-4 text-sm" data-testid="catalog-bulk-result">
+          {result.text}{" "}
+          {result.href ? (
+            <Link href={result.href} className="text-link underline">
+              Open the order
+            </Link>
+          ) : null}
+        </p>
+      ) : null}
+
       <ul className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Products">
         {items.map((p) => (
           <li
             key={p.id}
             className="lift group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card focus-within:ring-2 focus-within:ring-[var(--ring)]"
           >
+            <label className="absolute left-3 top-3 z-10 flex size-7 cursor-pointer items-center justify-center rounded-full bg-card/90 shadow">
+              <input
+                type="checkbox"
+                className="size-4"
+                checked={picked.has(p.id)}
+                onChange={() => toggle(p.id)}
+                aria-label={`Select ${p.name}`}
+              />
+            </label>
             <ProductArt productId={p.id} category={p.category} className="aspect-[16/7] w-full" />
             <div className="flex flex-1 flex-col p-6 pt-5">
               <div className="flex flex-wrap gap-2">
