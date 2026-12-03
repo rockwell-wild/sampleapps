@@ -18,7 +18,7 @@ import {
   type AccountFields,
 } from "@/lib/accounts/schema";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
-import { AccountSwitcher } from "@/components/q2c/account-switcher";
+import { AccountSwitcher, AccountSwitcherPlaceholder } from "@/components/q2c/account-switcher";
 import { pickCurrent, setStoredAccountId } from "@/lib/q2c/current-account";
 import type { Order } from "@/lib/orders/types";
 
@@ -181,8 +181,10 @@ export function AccountView() {
 
   if (!form || !account) {
     return (
-      <>
+      // Taller than the viewport, so the footer starts below the fold and does not jump when the form appears.
+      <div className="min-h-screen">
         <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Account" }]} />
+        <AccountSwitcherPlaceholder />
         <h1 className="text-2xl font-bold">Account</h1>
         <p className="mt-4 text-muted-foreground" role="status">
           {busy === "load" ? "Loading account…" : null}
@@ -192,7 +194,7 @@ export function AccountView() {
             {message.text}
           </p>
         ) : null}
-      </>
+      </div>
     );
   }
 
