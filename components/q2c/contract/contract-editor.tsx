@@ -475,118 +475,128 @@ export default function ContractEditor({ contract, onSaved, onDirtyChange }: Pro
 
   return (
     <div>
-      <div
-        role="toolbar"
-        aria-label="Document tools"
-        className="glass sticky top-14 z-20 mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border p-2"
-      >
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={ctlDisabled}
-          onClick={() => run(undo)}
-          aria-label="Undo"
-        >
-          <Undo2 aria-hidden className="size-4" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={ctlDisabled}
-          onClick={() => run(redo)}
-          aria-label="Redo"
-        >
-          <Redo2 aria-hidden className="size-4" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={ctlDisabled}
-          onClick={() => run(toggleMark(schema.marks.strong!))}
-          aria-label="Bold"
-        >
-          <Bold aria-hidden className="size-4" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={ctlDisabled}
-          onClick={() => run(toggleMark(schema.marks.em!))}
-          aria-label="Italic"
-        >
-          <Italic aria-hidden className="size-4" />
-        </Button>
-        <span className="mx-1 h-6 w-px bg-border" aria-hidden />
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="size-4 accent-[var(--primary)]"
-            checked={tracking}
-            disabled={ctlDisabled}
-            onChange={(e) => run(e.target.checked ? enableSuggestChanges : disableSuggestChanges)}
-          />
-          Track changes
-        </label>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={ctlDisabled || selectionEmpty}
-          onClick={startComment}
-        >
-          <MessageSquarePlus aria-hidden className="size-4" />
-          Add comment
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={ctlDisabled || openChanges === 0}
-          onClick={() => run(applySuggestions)}
-        >
-          Accept all
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={ctlDisabled || openChanges === 0}
-          onClick={() => run(revertSuggestions)}
-        >
-          Reject all
-        </Button>
-        <span className="ml-auto flex flex-wrap items-center gap-2">
-          <label htmlFor="version-note" className="sr-only">
-            Version note
-          </label>
-          <Input
-            id="version-note"
-            className="h-9 w-48"
-            placeholder="Version note (optional)"
-            value={note}
-            maxLength={200}
-            onChange={(e) => setNote(e.target.value)}
-            disabled={ctlDisabled}
-          />
-          <Button size="sm" onClick={() => void save()} disabled={ctlDisabled || saving || !dirty}>
-            <Save aria-hidden className="size-4" />
-            {saving ? "Saving…" : "Save version"}
-          </Button>
-        </span>
-      </div>
-      <div aria-live="polite" className="mb-2 min-h-5 text-sm">
-        {message ? (
-          <span
-            role={message.kind === "error" ? "alert" : "status"}
-            className={message.kind === "error" ? "text-danger" : "text-success"}
+      {editable ? (
+        <>
+          <div
+            role="toolbar"
+            aria-label="Document tools"
+            className="glass sticky top-14 z-20 mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border p-2"
           >
-            {message.text}
-          </span>
-        ) : dirty ? (
-          <span className="text-muted-foreground">Unsaved changes</span>
-        ) : (
-          <span className="text-muted-foreground">
-            All changes saved (version {contract.version})
-          </span>
-        )}
-      </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={ctlDisabled}
+              onClick={() => run(undo)}
+              aria-label="Undo"
+            >
+              <Undo2 aria-hidden className="size-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={ctlDisabled}
+              onClick={() => run(redo)}
+              aria-label="Redo"
+            >
+              <Redo2 aria-hidden className="size-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={ctlDisabled}
+              onClick={() => run(toggleMark(schema.marks.strong!))}
+              aria-label="Bold"
+            >
+              <Bold aria-hidden className="size-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={ctlDisabled}
+              onClick={() => run(toggleMark(schema.marks.em!))}
+              aria-label="Italic"
+            >
+              <Italic aria-hidden className="size-4" />
+            </Button>
+            <span className="mx-1 h-6 w-px bg-border" aria-hidden />
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="size-4 accent-[var(--primary)]"
+                checked={tracking}
+                disabled={ctlDisabled}
+                onChange={(e) =>
+                  run(e.target.checked ? enableSuggestChanges : disableSuggestChanges)
+                }
+              />
+              Track changes
+            </label>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={ctlDisabled || selectionEmpty}
+              onClick={startComment}
+            >
+              <MessageSquarePlus aria-hidden className="size-4" />
+              Add comment
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={ctlDisabled || openChanges === 0}
+              onClick={() => run(applySuggestions)}
+            >
+              Accept all
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={ctlDisabled || openChanges === 0}
+              onClick={() => run(revertSuggestions)}
+            >
+              Reject all
+            </Button>
+            <span className="ml-auto flex flex-wrap items-center gap-2">
+              <label htmlFor="version-note" className="sr-only">
+                Version note
+              </label>
+              <Input
+                id="version-note"
+                className="h-9 w-48"
+                placeholder="Version note (optional)"
+                value={note}
+                maxLength={200}
+                onChange={(e) => setNote(e.target.value)}
+                disabled={ctlDisabled}
+              />
+              <Button
+                size="sm"
+                onClick={() => void save()}
+                disabled={ctlDisabled || saving || !dirty}
+              >
+                <Save aria-hidden className="size-4" />
+                {saving ? "Saving…" : "Save version"}
+              </Button>
+            </span>
+          </div>
+          <div aria-live="polite" className="mb-2 min-h-5 text-sm">
+            {message ? (
+              <span
+                role={message.kind === "error" ? "alert" : "status"}
+                className={message.kind === "error" ? "text-danger" : "text-success"}
+              >
+                {message.text}
+              </span>
+            ) : dirty ? (
+              <span className="text-muted-foreground">Unsaved changes</span>
+            ) : (
+              <span className="text-muted-foreground">
+                All changes saved (version {contract.version})
+              </span>
+            )}
+          </div>
+        </>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div>

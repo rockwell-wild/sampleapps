@@ -423,8 +423,7 @@ test.describe("state machine and locking", () => {
     // read-only: typing does nothing, controls disabled
     await expect(page.getByTestId("contract-editor")).toHaveAttribute("data-editable", "false");
     await expect(page.getByText(/Approved. The document is read-only/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Save version" })).toBeDisabled();
-    await expect(page.getByLabel("Track changes")).toBeDisabled();
+    await expect(page.getByRole("toolbar", { name: "Document tools" })).toBeHidden();
     const before = await page.locator(".ProseMirror").innerText();
     await para(page, "Fees are non-cancellable").click();
     await page.keyboard.type("SHOULD NOT APPEAR");
