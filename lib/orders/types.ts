@@ -34,4 +34,4 @@ export interface Order {
   updatedAt: string;
 }
 
-export const MAX_LINES_PER_ORDER = 25;
+export const MAX_LINES_PER_ORDER = 300;

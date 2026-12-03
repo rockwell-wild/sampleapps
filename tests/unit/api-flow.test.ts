@@ -1,3 +1,4 @@
+import { MAX_LINES_PER_ORDER } from "@/lib/orders/types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.stubEnv("ALLOW_MEMORY_STORE", "1");
@@ -290,7 +291,8 @@ describe("orders", () => {
     ).toBe(404);
     const a = await newAccount();
     const o = (await call(ep.createOrder, "POST", "/api/v1/orders", { accountId: a.id })).body;
-    for (let i = 0; i < 25; i++) {
+    for (let i = 0; i < MAX_LINES_PER_ORDER; i++) {
+      __resetMemoryLimiter();
       expect(
         (
           await call(
@@ -303,6 +305,7 @@ describe("orders", () => {
         ).status,
       ).toBe(201);
     }
+    __resetMemoryLimiter();
     const over = await call(
       ep.addOrderLine,
       "POST",
