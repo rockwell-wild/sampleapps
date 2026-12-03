@@ -1,4 +1,5 @@
 import type { Product } from "@/lib/catalog/types";
+import { effectiveDiscountBps } from "./discount";
 import { allocate, BPS, formatMoney, marginBps, mulDiv, pct, type Currency } from "@/lib/money";
 import { evaluate, pricedOptions, type Selection } from "@/lib/rules";
 import {
@@ -405,7 +406,7 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
           id: "period-discounts",
           kind: "discount",
           label: `Period discounts (${used.length} of ${periodRows.length} periods)`,
-          reason: `Extra discount on selected ramp periods, up to ${Math.max(...used) / 100}%.${Math.max(...used) > APPROVAL_DISCOUNT_BPS ? " Above the approval limit: needs approval." : ""}`,
+          reason: `Extra discount on selected ramp periods, up to ${Math.max(...used) / 100}%.${effectiveDiscountBps(input.adjust) > APPROVAL_DISCOUNT_BPS ? " Above the approval limit: needs approval." : ""}`,
           deltaMinor: total,
           applied: true,
           runningMinor: snapshot,
@@ -512,8 +513,7 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
 
   const effective = net - rebate;
   const warnings: string[] = [];
-  const topPeriod = Math.max(0, ...(perDisc ?? []));
-  const topDiscount = Math.max(manualBps, topPeriod);
+  const topDiscount = effectiveDiscountBps(input.adjust);
   if (topDiscount > APPROVAL_DISCOUNT_BPS)
     warnings.push(
       `A ${topDiscount / 100}% discount needs approval (limit ${APPROVAL_DISCOUNT_BPS / 100}%).`,

@@ -21,6 +21,26 @@ const familyTreeCsp = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+/**
+ * Report-only for the rest of the site: browsers log what a policy would block without blocking it,
+ * so it can be checked on real pages before it is enforced. Inline scripts stay allowed because
+ * Next.js emits inline bootstrap scripts; the policy still blocks foreign script hosts, foreign
+ * connections, plugins, framing and foreign form posts.
+ */
+const appCspReportOnly = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  `connect-src 'self'${isDev ? " ws: wss:" : ""}`,
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
@@ -36,6 +56,7 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy-Report-Only", value: appCspReportOnly },
           {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=(), payment=()",

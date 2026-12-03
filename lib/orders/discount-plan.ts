@@ -1,5 +1,6 @@
 import "server-only";
 import { formatMoney } from "@/lib/money";
+import { effectiveDiscountBps } from "@/lib/pricing/discount";
 import { APPROVAL_DISCOUNT_BPS } from "@/lib/pricing/types";
 import { repriceLine } from "./lines";
 import type { Order, OrderLine } from "./types";
@@ -38,6 +39,7 @@ export function planDiscount(
   let netBefore = 0;
   let netAfter = 0;
   let belowCost = 0;
+  let deepest = 0;
   for (const l of matched) {
     const { discountBps: _d, discountReason: _r, ...rest } = l.adjust ?? {};
     void _d;
@@ -54,6 +56,7 @@ export function planDiscount(
       continue;
     }
     edits.push({ lineId: l.id, adjust });
+    deepest = Math.max(deepest, effectiveDiscountBps(adjust));
     netBefore += l.pricing.netTotalMinor;
     netAfter += r.line.pricing.netTotalMinor;
     if (r.line.pricing.netTotalMinor < r.line.pricing.costTotalMinor) belowCost++;
@@ -64,7 +67,7 @@ export function planDiscount(
     netBefore,
     netAfter,
     belowCost,
-    needsApproval: discountBps > APPROVAL_DISCOUNT_BPS,
+    needsApproval: deepest > APPROVAL_DISCOUNT_BPS,
     invalid,
   };
 }
