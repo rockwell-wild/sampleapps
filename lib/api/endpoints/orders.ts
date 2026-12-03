@@ -1,13 +1,11 @@
-import type { Contract } from "@/lib/contracts/types";
 import "server-only";
 import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
-import { getProduct } from "@/lib/catalog";
-import { getRecord, listRecords, newId, putRecord, todayIso } from "@/lib/data/records";
+import { getRecord, listRecords, newId, putRecord } from "@/lib/data/records";
 import { MAX_LINES_PER_ORDER, type Order, type OrderLine } from "@/lib/orders/types";
-import { priceProductById } from "@/lib/pricing";
+import { assertDraft, buildLine, repriceLine } from "@/lib/orders/lines";
 import { adjustSchema, lineInputSchema } from "./schemas";
 
 const now = () => new Date().toISOString();
@@ -71,41 +69,7 @@ export const addOrderLine = defineEndpoint({
       throw new ApiError(409, "limit_reached", `At most ${MAX_LINES_PER_ORDER} lines per order`);
     const account = await getRecord<Account>(ctx, "account", order.accountId);
     if (!account) throw notFound("Account");
-    const product = getProduct(input.productId);
-    if (!product) throw notFound("Product");
-
-    const customerType = input.customerType ?? account.customerType;
-    const asOf = todayIso();
-    const pricing = priceProductById(product.id, order.currency, {
-      qty: input.qty,
-      termMonths: input.termMonths,
-      selection: input.selection,
-      customerType,
-      asOf,
-    });
-    if (!pricing || !pricing.ok) {
-      throw new ApiError(
-        422,
-        "invalid_configuration",
-        "The requested line is not valid",
-        pricing && !pricing.ok
-          ? { errors: pricing.errors, violations: pricing.violations }
-          : undefined,
-      );
-    }
-    const line: OrderLine = {
-      id: newId("ln"),
-      productId: product.id,
-      productName: product.name,
-      sku: product.sku,
-      qty: pricing.qty,
-      termMonths: pricing.termMonths,
-      selection: pricing.selection,
-      customerType,
-      pricing,
-      asOf,
-      addedAt: now(),
-    };
+    const line = buildLine(order, account, input, now());
     const updated: Order = {
       ...order,
       lines: [...order.lines, line],
@@ -126,32 +90,17 @@ export const adjustOrderLine = defineEndpoint({
   async run(ctx, input) {
     const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
     if (!order) throw notFound("Order");
-    const hasContract = (await listRecords<Contract>(ctx, "contract")).some(
-      (c) => c.orderId === order.id,
-    );
-    if (order.status !== "draft" || order.contractId || hasContract)
-      throw new ApiError(409, "order_locked", "Pricing is locked once the order has a contract");
+    await assertDraft(ctx, order);
     const line = order.lines.find((l) => l.id === ctx.params.lineId);
     if (!line) throw notFound("Line");
-    const adjust = Object.keys(input).length ? input : undefined;
-    const pricing = priceProductById(line.productId, order.currency, {
-      qty: line.qty,
-      termMonths: line.termMonths,
-      selection: line.selection,
-      customerType: line.customerType,
-      asOf: line.asOf,
-      adjust,
-    });
-    if (!pricing || !pricing.ok)
-      throw new ApiError(
-        422,
-        "invalid_adjustment",
-        "These terms do not apply to this line",
-        pricing && !pricing.ok ? { errors: pricing.errors } : undefined,
-      );
+    const r = repriceLine(order, line, { adjust: input });
+    if (!r.ok)
+      throw new ApiError(422, "invalid_adjustment", "These terms do not apply to this line", {
+        errors: r.errors,
+      });
     const updated: Order = {
       ...order,
-      lines: order.lines.map((l) => (l.id === line.id ? { ...l, pricing, adjust } : l)),
+      lines: order.lines.map((l) => (l.id === line.id ? r.line : l)),
       rev: order.rev + 1,
       updatedAt: now(),
     };
@@ -176,5 +125,126 @@ export const removeOrderLine = defineEndpoint({
     };
     await putRecord(ctx, "order", updated, false);
     return json(updated);
+  },
+});
+
+/* ---------------------------------------------------------------------------
+ * Batch operations for large orders. Each is all-or-nothing and returns only what changed,
+ * so a 300-line order does not travel on every edit.
+ * ------------------------------------------------------------------------- */
+
+const lineId = z.string().regex(/^ln_[a-z0-9]{8}$/);
+export const MAX_BATCH = 100;
+
+export const addOrderLinesBatch = defineEndpoint({
+  name: "orders.addLinesBatch",
+  method: "POST",
+  path: "/api/v1/orders/:id/lines/batch",
+  input: z.strictObject({ lines: z.array(lineInputSchema).min(1).max(MAX_BATCH) }),
+  async run(ctx, input) {
+    const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
+    if (!order) throw notFound("Order");
+    await assertDraft(ctx, order);
+    if (order.lines.length + input.lines.length > MAX_LINES_PER_ORDER)
+      throw new ApiError(409, "limit_reached", `At most ${MAX_LINES_PER_ORDER} lines per order`);
+    const account = await getRecord<Account>(ctx, "account", order.accountId);
+    if (!account) throw notFound("Account");
+    const errors: Array<{ row: number; message: string }> = [];
+    const added: OrderLine[] = [];
+    input.lines.forEach((l, i) => {
+      try {
+        added.push(buildLine(order, account, l, now()));
+      } catch (e) {
+        const message =
+          e instanceof ApiError
+            ? (((e.details as { errors?: string[] } | undefined)?.errors ?? [])[0] ?? e.message)
+            : "Invalid line";
+        errors.push({ row: i + 1, message });
+      }
+    });
+    if (errors.length)
+      throw new ApiError(422, "invalid_lines", "Some lines are not valid. Nothing was added.", {
+        errors,
+      });
+    const rev = order.rev + 1;
+    await putRecord(
+      ctx,
+      "order",
+      { ...order, lines: [...order.lines, ...added], rev, updatedAt: now() } satisfies Order,
+      false,
+    );
+    return json({ rev, added }, 201);
+  },
+});
+
+const lineEdit = z.strictObject({
+  lineId,
+  qty: z.number().int().min(1).max(100_000).optional(),
+  termMonths: z.number().int().min(0).max(120).optional(),
+  /** Replaces the line's deal terms. null clears them. */
+  adjust: adjustSchema.nullable().optional(),
+});
+
+export const editOrderLinesBatch = defineEndpoint({
+  name: "orders.editLinesBatch",
+  method: "PATCH",
+  path: "/api/v1/orders/:id/lines",
+  input: z.strictObject({ edits: z.array(lineEdit).min(1).max(MAX_LINES_PER_ORDER) }),
+  async run(ctx, input) {
+    const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
+    if (!order) throw notFound("Order");
+    await assertDraft(ctx, order);
+    const byId = new Map(order.lines.map((l) => [l.id, l]));
+    const errors: Array<{ lineId: string; message: string }> = [];
+    const next = new Map<string, OrderLine>();
+    for (const e of input.edits) {
+      const line = byId.get(e.lineId);
+      if (!line) {
+        errors.push({ lineId: e.lineId, message: "Line not found" });
+        continue;
+      }
+      const r = repriceLine(order, next.get(e.lineId) ?? line, e);
+      if (r.ok) next.set(e.lineId, r.line);
+      else errors.push({ lineId: e.lineId, message: r.errors[0] ?? "Invalid" });
+    }
+    if (errors.length)
+      throw new ApiError(422, "invalid_edits", "Some edits are not valid. Nothing was changed.", {
+        errors,
+      });
+    const rev = order.rev + 1;
+    await putRecord(
+      ctx,
+      "order",
+      {
+        ...order,
+        lines: order.lines.map((l) => next.get(l.id) ?? l),
+        rev,
+        updatedAt: now(),
+      } satisfies Order,
+      false,
+    );
+    return json({ rev, updated: [...next.values()] });
+  },
+});
+
+export const removeOrderLinesBatch = defineEndpoint({
+  name: "orders.removeLinesBatch",
+  method: "POST",
+  path: "/api/v1/orders/:id/lines/remove",
+  input: z.strictObject({ lineIds: z.array(lineId).min(1).max(MAX_LINES_PER_ORDER) }),
+  async run(ctx, input) {
+    const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
+    if (!order) throw notFound("Order");
+    await assertDraft(ctx, order);
+    const drop = new Set(input.lineIds);
+    const rev = order.rev + 1;
+    const lines = order.lines.filter((l) => !drop.has(l.id));
+    await putRecord(
+      ctx,
+      "order",
+      { ...order, lines, rev, updatedAt: now() } satisfies Order,
+      false,
+    );
+    return json({ rev, removed: order.lines.length - lines.length });
   },
 });

@@ -140,6 +140,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
           <Link href="/quote-to-cash/catalog" className="text-link underline">
             Add products
           </Link>
+          <Link href={`/quote-to-cash/orders/${order.id}/sheet`} className="text-link underline">
+            Pricing sheet
+          </Link>
           {order.status === "draft" ? (
             <DeleteRecord
               kind="order"
@@ -165,6 +168,23 @@ export function OrderDetail({ orderId }: { orderId: string }) {
           <p className="text-muted-foreground">
             No lines yet. Pick a product in the catalog and choose &ldquo;Add to order&rdquo;.
           </p>
+        ) : order.lines.length > 20 ? (
+          <div
+            className="rounded-2xl border border-border bg-card p-5"
+            data-testid="large-order-note"
+          >
+            <p className="font-medium">{order.lines.length} lines</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Large orders are easier to work in the spreadsheet view: sort, filter, edit quantity,
+              term and discount in place, and apply changes to many lines at once.
+            </p>
+            <Link
+              href={`/quote-to-cash/orders/${order.id}/sheet`}
+              className="mt-3 inline-flex h-8 items-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground"
+            >
+              Open the pricing sheet
+            </Link>
+          </div>
         ) : (
           <ul className="grid gap-4">
             {order.lines.map((l) => (
