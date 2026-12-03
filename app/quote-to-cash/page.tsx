@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { DashboardView } from "@/components/q2c/dashboard-view";
 
 export default function Page() {
-  redirect("/quote-to-cash/account");
+  return <DashboardView />;
 }

@@ -9,6 +9,7 @@ import {
   FileSignature,
   ListChecks,
   Home,
+  LayoutDashboard,
   Settings as SettingsIcon,
   Trash2,
   ListOrdered,
@@ -38,6 +39,7 @@ const ApiPanel = dynamic(
 );
 
 const NAV = [
+  { href: "/quote-to-cash", label: "Overview", icon: LayoutDashboard, ready: true },
   { href: "/quote-to-cash/tasks", label: "Tasks", icon: ListChecks, ready: true },
   { href: "/quote-to-cash/account", label: "Account", icon: UserRound, ready: true },
   { href: "/quote-to-cash/catalog", label: "Catalog", icon: Boxes, ready: true },
@@ -88,7 +90,9 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
         <nav aria-label="Quote-to-Cash" className="px-2 pb-3 md:pb-6">
           <ul className="flex gap-1 overflow-x-auto md:flex-col">
             {NAV.map((item) => {
-              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const active =
+                pathname === item.href ||
+                (item.href !== "/quote-to-cash" && pathname.startsWith(`${item.href}/`));
               const Icon = item.icon;
               const cls = cn(
                 "flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors",
