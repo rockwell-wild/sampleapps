@@ -14,8 +14,8 @@ export const INDUSTRIES = [
 ] as const;
 
 export const PAYMENT_TERMS = ["Net 15", "Net 30", "Net 45", "Net 60"] as const;
-export const ACCOUNT_CURRENCIES = ["USD", "EUR", "GBP"] as const;
-export const COUNTRIES = ["US", "GB", "DE"] as const;
+export const ACCOUNT_CURRENCIES = ["USD", "EUR", "GBP", "JPY"] as const;
+export const COUNTRIES = ["US", "GB", "DE", "JP"] as const;
 export const CUSTOMER_TYPES = ["new", "existing"] as const;
 
 const text = (max: number) =>

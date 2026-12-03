@@ -13,7 +13,7 @@ export default function Home() {
         </p>
         <p className="mt-8">
           <Link href="/tour" className={buttonVariants({ size: "lg" })}>
-            Take the 2 minute guided tour
+            Take the guided tour
           </Link>
         </p>
       </header>

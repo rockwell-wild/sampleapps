@@ -53,6 +53,7 @@ const MIDDLE = [
 const SUFFIX: Record<AccountFields["address"]["country"], string[]> = {
   US: ["Inc.", "Corp.", "LLC", "Group"],
   GB: ["Ltd", "PLC", "Group"],
+  JP: ["KK", "Holdings", "Group"],
   DE: ["GmbH", "AG", "Group"],
 };
 const FIRST = [
@@ -106,6 +107,7 @@ const STREET = [
 const STREET_TYPE: Record<AccountFields["address"]["country"], string[]> = {
   US: ["Street", "Avenue", "Boulevard", "Way"],
   GB: ["Road", "Lane", "Street", "Close"],
+  JP: ["Dori", "Machi", "Cho"],
   DE: ["Strasse", "Weg", "Allee", "Platz"],
 };
 const PLACES: Record<AccountFields["address"]["country"], { city: string; region: string }[]> = {
@@ -120,20 +122,28 @@ const PLACES: Record<AccountFields["address"]["country"], { city: string; region
     { city: "Kingsmere", region: "Northmarch" },
     { city: "Thornby", region: "Eastwold" },
   ],
+  JP: [
+    { city: "Asahigaoka", region: "Kitano" },
+    { city: "Minatomachi", region: "Nishiyama" },
+  ],
   DE: [
     { city: "Waldenau", region: "Nordland" },
     { city: "Birkenfeld", region: "Südmark" },
     { city: "Lindenhain", region: "Westgau" },
   ],
 };
-const COUNTRY_CURRENCY = { US: "USD", GB: "GBP", DE: "EUR" } as const;
-const PHONE_PREFIX = { US: "+1", GB: "+44", DE: "+49" } as const;
+const COUNTRY_CURRENCY = { US: "USD", GB: "GBP", DE: "EUR", JP: "JPY" } as const;
+const PHONE_PREFIX = { US: "+1", GB: "+44", DE: "+49", JP: "+81" } as const;
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
 
-export function generateAccountFields(seed: string): AccountFields {
+export function generateAccountFields(
+  seed: string,
+  opts: { country?: AccountFields["address"]["country"] } = {},
+): AccountFields {
   const rng = createRng(`account:${seed}`);
-  const country = rng.pick(["US", "US", "US", "GB", "DE"] as const);
+  const picked = rng.pick(["US", "US", "US", "GB", "DE"] as const);
+  const country = opts.country ?? picked;
   const name = `${rng.pick(PREFIX)} ${rng.pick(MIDDLE)} ${rng.pick(SUFFIX[country])}`;
   const place = rng.pick(PLACES[country]);
   const first = rng.pick(FIRST);

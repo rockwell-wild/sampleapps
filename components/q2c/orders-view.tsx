@@ -21,6 +21,16 @@ export function OrdersView() {
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load orders"));
   }, []);
 
+  const byCurrency = new Map<string, { count: number; net: number }>();
+  for (const o of orders ?? []) {
+    const e = byCurrency.get(o.currency) ?? { count: 0, net: 0 };
+    byCurrency.set(o.currency, { count: e.count + 1, net: e.net + orderTotal(o) });
+  }
+  const usdEquivalent = (orders ?? []).reduce(
+    (a, o) => a + toUsdMinor(orderTotal(o), o.currency),
+    0,
+  );
+
   const columns: Column<Order>[] = [
     {
       id: "number",
@@ -60,6 +70,13 @@ export function OrdersView() {
       cell: (o) => formatMoney(orderTotal(o), o.currency),
     },
     {
+      id: "currency",
+      header: "Currency",
+      optional: true,
+      sort: (o) => o.currency,
+      cell: (o) => o.currency,
+    },
+    {
       id: "created",
       header: "Created",
       optional: true,
@@ -89,6 +106,28 @@ export function OrdersView() {
           </Link>
           .
         </p>
+      ) : null}
+      {orders && byCurrency.size > 1 ? (
+        <dl
+          className="mt-4 flex flex-wrap gap-3"
+          data-testid="currency-rollup"
+          aria-label="Totals by currency"
+        >
+          {[...byCurrency].map(([cur, v]) => (
+            <div key={cur} className="rounded-2xl bg-muted px-4 py-3">
+              <dt className="text-xs text-muted-foreground">
+                {cur}, {v.count} {v.count === 1 ? "order" : "orders"}
+              </dt>
+              <dd className="font-semibold tabular-nums">
+                {formatMoney(v.net, cur as Order["currency"])}
+              </dd>
+            </div>
+          ))}
+          <div className="rounded-2xl border border-border px-4 py-3">
+            <dt className="text-xs text-muted-foreground">All orders in USD at fixed demo rates</dt>
+            <dd className="font-semibold tabular-nums">{formatMoney(usdEquivalent, "USD")}</dd>
+          </div>
+        </dl>
       ) : null}
       {orders && orders.length > 0 ? (
         <DataList
