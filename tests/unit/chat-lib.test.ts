@@ -161,3 +161,23 @@ describe("config flags", () => {
     });
   });
 });
+
+describe("model prices", () => {
+  it("the default model is priced and the worst case follows the dearer rate", async () => {
+    const { MODEL_PRICES, worstCaseCostUsd } = await import("@/lib/chat/model-prices");
+    expect(MODEL_PRICES["openai/gpt-oss-120b"]).toMatchObject({ input: 0.15, output: 0.6 });
+    expect(worstCaseCostUsd("openai/gpt-oss-120b", 500_000)).toBeCloseTo(0.3, 10);
+    expect(worstCaseCostUsd("llama-3.3-70b-versatile", 1_000_000)).toBeCloseTo(0.79, 10);
+    expect(worstCaseCostUsd("qwen/qwen3.6-27b", 500_000)).toBeCloseTo(1.5, 10);
+    expect(worstCaseCostUsd("unknown", 10)).toBeNull();
+    expect(worstCaseCostUsd("openai/gpt-oss-120b", -1)).toBeNull();
+  });
+  it("every listed model has sane positive prices and cached input is never dearer than input", async () => {
+    const { MODEL_PRICES } = await import("@/lib/chat/model-prices");
+    for (const p of Object.values(MODEL_PRICES)) {
+      expect(p.input).toBeGreaterThan(0);
+      expect(p.output).toBeGreaterThan(0);
+      if (p.cachedInput !== undefined) expect(p.cachedInput).toBeLessThanOrEqual(p.input);
+    }
+  });
+});
