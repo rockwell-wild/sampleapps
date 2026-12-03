@@ -8,6 +8,7 @@ import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { ConfigPanel } from "@/components/q2c/config-panel";
 import { DeskViewer } from "@/components/q2c/desk/desk-viewer";
 import { ScheduleTable, TraceTable } from "@/components/q2c/trace-table";
+import { ProductArt } from "@/components/q2c/product-art";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -160,9 +161,14 @@ export function ProductView({ productId }: { productId: string }) {
           { label: product.name },
         ]}
       />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">{product.name}</h1>
+      <div className="flex flex-wrap items-center gap-6">
+        <ProductArt
+          productId={product.id}
+          category={product.category}
+          className="aspect-[16/10] w-full max-w-60 shrink-0 rounded-2xl"
+        />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-3xl font-semibold">{product.name}</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{product.description}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Badge>{product.category}</Badge>

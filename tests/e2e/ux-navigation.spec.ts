@@ -7,9 +7,10 @@ test("catalog tiles are visible immediately and the whole tile opens the product
   const tiles = page.getByRole("list", { name: "Products" }).getByRole("listitem");
   await expect(tiles).toHaveCount(15);
   const tile = tiles.first();
+  await tile.scrollIntoViewIfNeeded(); // tiles now lead with art and can be taller than the viewport
   const box = (await tile.boundingBox())!;
   // Click the tile's empty lower-right corner, not the title.
-  await page.mouse.click(box.x + box.width - 12, box.y + box.height - 12);
+  await page.mouse.click(box.x + box.width - 24, box.y + box.height - 24);
   await expect(page).toHaveURL(/\/quote-to-cash\/catalog\/[\w-]+$/);
 });
 
