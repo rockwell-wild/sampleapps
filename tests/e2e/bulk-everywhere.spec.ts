@@ -118,3 +118,66 @@ test("bulk actions on catalog tiles and order lines", async ({ page }) => {
   const after = await (await page.request.get(`/api/v1/orders/${order.id}`)).json();
   expect(after.lines).toHaveLength(2);
 });
+
+test("bulk actions on overview widget rows and related records", async ({ page }) => {
+  await page.goto("/quote-to-cash/account");
+  await expect(page.getByLabel("Company name")).not.toHaveValue("");
+  expect((await page.request.post("/api/v1/samples", { data: { kind: "portfolio" } })).ok()).toBe(
+    true,
+  );
+  expect((await page.request.post("/api/v1/samples", { data: { kind: "deals" } })).ok()).toBe(true);
+
+  // a bar widget: select two rows and export them
+  await page.goto("/quote-to-cash");
+  const stages = page.getByRole("region", { name: "Orders by stage", exact: true });
+  await expect(stages.getByLabel(/^Select .* in Orders by stage$/).first()).toBeVisible();
+  await stages
+    .getByLabel(/^Select .* in Orders by stage$/)
+    .nth(0)
+    .check();
+  await stages
+    .getByLabel(/^Select .* in Orders by stage$/)
+    .nth(1)
+    .check();
+  const axeDash = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  expect(
+    axeDash.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`),
+  ).toEqual([]);
+  const [dl] = await Promise.all([
+    page.waitForEvent("download"),
+    stages.getByRole("button", { name: "Export CSV" }).click(),
+  ]);
+  expect(dl.suggestedFilename()).toContain("Orders by stage");
+  await expect(stages.getByTestId(/widget-bulk-.*-result/)).toContainText("2 rows exported");
+
+  // a table widget: turn the selected rows into follow-up tasks
+  const table = page.getByRole("region", { name: "Contracts by status", exact: true });
+  await table
+    .getByLabel(/^Select .* in Contracts by status$/)
+    .first()
+    .check();
+  await table.getByRole("button", { name: "Create follow-up tasks" }).click();
+  await expect(table.getByTestId(/widget-bulk-.*-result/)).toContainText("1 task created");
+  const tasks = await (await page.request.get("/api/v1/tasks")).json();
+  expect(tasks.data.some((t: { title: string }) => /Contracts by status/.test(t.title))).toBe(true);
+
+  // related records on a contract with several links: select them all and create tasks
+  const contracts = await (await page.request.get("/api/v1/contracts")).json();
+  await page.goto(`/quote-to-cash/contracts/${contracts.data[0].id}`);
+  const related = page.getByTestId("related-records");
+  await expect(related.getByLabel(/^Select /).first()).toBeVisible();
+  const n = await related.getByLabel(/^Select /).count();
+  expect(n).toBeGreaterThan(1);
+  await related
+    .getByLabel(/^Select /)
+    .nth(0)
+    .check();
+  await related
+    .getByLabel(/^Select /)
+    .nth(1)
+    .check();
+  await related.getByRole("button", { name: "Create tasks" }).click();
+  await expect(related.getByTestId("related-bulk-result")).toContainText("2 tasks created");
+});

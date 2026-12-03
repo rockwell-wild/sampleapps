@@ -37,6 +37,8 @@ import {
   type Widget,
   type WidgetResult,
 } from "@/lib/q2c/dashboard";
+import { SelectionBar } from "@/components/q2c/selection-bar";
+import { downloadCsv } from "@/lib/download";
 import { buildXlsx, XLSX_MIME } from "@/lib/xlsx";
 import { cn } from "@/lib/utils";
 
@@ -56,7 +58,33 @@ function loadWidgets(): Widget[] {
 
 const newId = () => `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-function Bars({ result, vertical }: { result: WidgetResult; vertical: boolean }) {
+interface Picking {
+  has: (label: string) => boolean;
+  toggle: (label: string) => void;
+  name: (label: string) => string;
+}
+
+function PickBox({ label, pick }: { label: string; pick: Picking }) {
+  return (
+    <input
+      type="checkbox"
+      className="size-4 shrink-0"
+      checked={pick.has(label)}
+      onChange={() => pick.toggle(label)}
+      aria-label={pick.name(label)}
+    />
+  );
+}
+
+function Bars({
+  result,
+  vertical,
+  pick,
+}: {
+  result: WidgetResult;
+  vertical: boolean;
+  pick: Picking;
+}) {
   const max = Math.max(1, ...result.rows.map((r) => Math.abs(r.value ?? 0)));
   if (vertical)
     return (
@@ -67,6 +95,7 @@ function Bars({ result, vertical }: { result: WidgetResult; vertical: boolean })
             className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
             title={`${r.label}: ${r.text}`}
           >
+            <PickBox label={r.label} pick={pick} />
             <span className="text-[11px] tabular-nums">{r.text}</span>
             <span
               aria-hidden
@@ -85,8 +114,9 @@ function Bars({ result, vertical }: { result: WidgetResult; vertical: boolean })
       {result.rows.map((r) => (
         <li
           key={r.label}
-          className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-2 text-sm"
+          className="grid grid-cols-[auto_minmax(0,9rem)_1fr_auto] items-center gap-2 text-sm"
         >
+          <PickBox label={r.label} pick={pick} />
           <span className="truncate" title={r.label}>
             {r.label}
           </span>
@@ -111,38 +141,109 @@ function WidgetBody({ w, result }: { w: Widget; result: WidgetResult }) {
       </p>
     );
   if (result.empty) return <p className="text-sm text-muted-foreground">No data yet.</p>;
-  if (w.view === "table")
-    return (
-      <table className="w-full text-sm">
-        <thead className="text-left text-xs text-muted-foreground">
-          <tr>
-            <th scope="col" className="py-1">
-              {GROUPS[w.group]}
-            </th>
-            <th scope="col" className="py-1 text-right">
-              {MEASURES[w.measure]}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {result.rows.map((r) => (
-            <tr key={r.label} className="border-t border-border">
-              <th scope="row" className="py-1 text-left font-normal">
-                {r.label}
+  return <RowsWidget w={w} result={result} />;
+}
+
+/** A widget with rows (table, bars or columns). Rows can be selected, exported or turned into tasks. */
+function RowsWidget({ w, result }: { w: Widget; result: WidgetResult }) {
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const chosen = result.rows.filter((r) => picked.has(r.label));
+  const pick: Picking = {
+    has: (l) => picked.has(l),
+    toggle: (l) =>
+      setPicked((p) => {
+        const n = new Set(p);
+        if (n.has(l)) n.delete(l);
+        else n.add(l);
+        return n;
+      }),
+    name: (l) => `Select ${l} in ${w.title}`,
+  };
+  return (
+    <>
+      {w.view !== "table" ? (
+        <Bars result={result} vertical={w.view === "column"} pick={pick} />
+      ) : (
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs text-muted-foreground">
+            <tr>
+              <th scope="col" className="w-6 py-1">
+                <span className="sr-only">Select</span>
               </th>
-              <td className="py-1 text-right tabular-nums">{r.text}</td>
+              <th scope="col" className="py-1">
+                {GROUPS[w.group]}
+              </th>
+              <th scope="col" className="py-1 text-right">
+                {MEASURES[w.measure]}
+              </th>
             </tr>
-          ))}
-          <tr className="border-t border-border font-semibold">
-            <th scope="row" className="py-1 text-left">
-              Total
-            </th>
-            <td className="py-1 text-right tabular-nums">{result.total.text}</td>
-          </tr>
-        </tbody>
-      </table>
-    );
-  return <Bars result={result} vertical={w.view === "column"} />;
+          </thead>
+          <tbody>
+            {result.rows.map((r) => (
+              <tr key={r.label} className="border-t border-border">
+                <td className="py-1">
+                  <PickBox label={r.label} pick={pick} />
+                </td>
+                <th scope="row" className="py-1 text-left font-normal">
+                  {r.label}
+                </th>
+                <td className="py-1 text-right tabular-nums">{r.text}</td>
+              </tr>
+            ))}
+            <tr className="border-t border-border font-semibold">
+              <td />
+              <th scope="row" className="py-1 text-left">
+                Total
+              </th>
+              <td className="py-1 text-right tabular-nums">{result.total.text}</td>
+            </tr>
+          </tbody>
+        </table>
+      )}
+      <SelectionBar
+        testId={`widget-bulk-${w.id}`}
+        count={chosen.length}
+        onClear={() => setPicked(new Set())}
+        actions={[
+          {
+            id: "export",
+            label: "Export CSV",
+            run: () => {
+              downloadCsv(
+                w.title,
+                [GROUPS[w.group], MEASURES[w.measure]],
+                chosen.map((r) => [r.label, r.text]),
+              );
+              return `${chosen.length} row${chosen.length === 1 ? "" : "s"} exported.`;
+            },
+          },
+          {
+            id: "tasks",
+            label: "Create follow-up tasks",
+            run: async () => {
+              let ok = 0;
+              for (const r of chosen) {
+                try {
+                  await apiFetch("/api/v1/tasks", {
+                    method: "POST",
+                    body: {
+                      title: `Follow up: ${r.label} (${w.title})`,
+                      note: `${MEASURES[w.measure]}: ${r.text}`,
+                    },
+                  });
+                  ok++;
+                } catch {
+                  /* counted below */
+                }
+              }
+              setPicked(new Set());
+              return `${ok} task${ok === 1 ? "" : "s"} created${ok < chosen.length ? `, ${chosen.length - ok} could not be created` : ""}. See Tasks.`;
+            },
+          },
+        ]}
+      />
+    </>
+  );
 }
 
 type Draft = Omit<Widget, "id"> & { id: string | null };
