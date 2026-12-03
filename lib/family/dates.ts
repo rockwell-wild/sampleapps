@@ -33,3 +33,10 @@ export function lifespan(birth: { date: string }, death: { date: string }): stri
   if (d.year !== null) return `died ${fmt(d)}`;
   return "";
 }
+
+/** What to print next to a name: "living" for living people, otherwise the life span. */
+export const lifeLabel = (p: {
+  living?: boolean;
+  birth: { date: string };
+  death: { date: string };
+}): string => (p.living ? "living" : lifespan(p.birth, p.death));

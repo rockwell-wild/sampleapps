@@ -1,5 +1,5 @@
 import { parseDate } from "./dates";
-import { displayName, type TreeData } from "./types";
+import { displayName, type Tier, type TreeData } from "./types";
 
 export type TimelineKind = "birth" | "death" | "marriage";
 
@@ -13,6 +13,8 @@ export interface TimelineEvent {
   /** Human text, e.g. "Born: Ada Example". */
   label: string;
   place: string;
+  /** Confidence tier of the fact, when one was recorded. */
+  conf?: Tier;
 }
 
 export interface LifeBar {
@@ -65,6 +67,7 @@ export function buildTimeline(
         personIds: [p.id],
         label: `${KIND_LABEL.birth}: ${displayName(p)}`,
         place: p.birth.place,
+        conf: p.birth.conf,
       });
     if (d.year !== null && kinds.has("death"))
       events.push({
@@ -75,6 +78,7 @@ export function buildTimeline(
         personIds: [p.id],
         label: `${KIND_LABEL.death}: ${displayName(p)}`,
         place: p.death.place,
+        conf: p.death.conf,
       });
     const start = b.year ?? d.year;
     if (start !== null) {
@@ -104,6 +108,7 @@ export function buildTimeline(
         personIds: f.partners,
         label: `${KIND_LABEL.marriage}: ${names.join(" and ")}`,
         place: f.marriage.place,
+        conf: f.marriage.conf,
       });
     }
   }

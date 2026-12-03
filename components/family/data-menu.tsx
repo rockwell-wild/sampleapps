@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Download, FileUp, Printer, RotateCcw, Undo2 } from "lucide-react";
+import { BookOpenCheck, Download, FileUp, Printer, RotateCcw, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import {
@@ -14,9 +14,17 @@ import {
 } from "@/lib/family/files";
 import { layoutTree } from "@/lib/family/layout";
 import { layoutBounds, renderStaticSvg } from "@/lib/family/render";
+import { auditSources } from "@/lib/family/audit";
+import { livingCount, redactLiving } from "@/lib/family/privacy";
 import { useFamily } from "@/lib/family/store";
 
-export function DataMenu({ onPrint }: { onPrint: (svg: string) => void }) {
+export function DataMenu({
+  onPrint,
+  onReviewChecks,
+}: {
+  onPrint: (svg: string) => void;
+  onReviewChecks: () => void;
+}) {
   const tree = useFamily((s) => s.tree);
   const focusId = useFamily((s) => s.focusId);
   const mode = useFamily((s) => s.mode);
@@ -26,14 +34,20 @@ export function DataMenu({ onPrint }: { onPrint: (svg: string) => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
   const [busy, setBusy] = useState(false);
-  const [confirm, setConfirm] = useState<"sample" | "empty" | null>(null);
+  const [confirm, setConfirm] = useState<"sample" | "sourced" | "empty" | null>(null);
+  const [pendingExport, setPendingExport] = useState<(() => void) | null>(null);
+  const issues = useMemo(() => auditSources(tree).length, [tree]);
+  const living = livingCount(tree);
+  /** Exports always go ahead, but source problems are pointed out first. */
+  const guarded = (fn: () => void) => (issues ? setPendingExport(() => fn) : fn());
 
   const staticView = useMemo(() => {
     if (!focusId) return null;
-    const layout = layoutTree(tree, { rootId: focusId, mode, collapsed: new Set(collapsed) });
+    const safe = redactLiving(tree);
+    const layout = layoutTree(safe, { rootId: focusId, mode, collapsed: new Set(collapsed) });
     return {
       layout,
-      svg: renderStaticSvg(tree, layout, {
+      svg: renderStaticSvg(safe, layout, {
         title: tree.sample ? "Sample family tree (fictional data)" : "Family tree",
         focusId,
       }),
@@ -100,7 +114,7 @@ export function DataMenu({ onPrint }: { onPrint: (svg: string) => void }) {
         variant="outline"
         size="sm"
         disabled={!hasPeople}
-        onClick={() => download("family-tree.ged", exportGedcom(tree))}
+        onClick={() => guarded(() => download("family-tree.ged", exportGedcom(tree)))}
       >
         <Download className="size-4" aria-hidden="true" /> GEDCOM
       </Button>
@@ -109,7 +123,9 @@ export function DataMenu({ onPrint }: { onPrint: (svg: string) => void }) {
         variant="outline"
         size="sm"
         disabled={!hasPeople}
-        onClick={() => download("family-tree.json", exportJson(tree), "application/json")}
+        onClick={() =>
+          guarded(() => download("family-tree.json", exportJson(tree), "application/json"))
+        }
       >
         <Download className="size-4" aria-hidden="true" /> JSON
       </Button>
@@ -118,7 +134,7 @@ export function DataMenu({ onPrint }: { onPrint: (svg: string) => void }) {
         variant="outline"
         size="sm"
         disabled={!staticView?.layout.nodes.length}
-        onClick={() => void png()}
+        onClick={() => guarded(() => void png())}
       >
         <Download className="size-4" aria-hidden="true" /> PNG
       </Button>
@@ -127,7 +143,7 @@ export function DataMenu({ onPrint }: { onPrint: (svg: string) => void }) {
         variant="outline"
         size="sm"
         disabled={!staticView?.layout.nodes.length}
-        onClick={() => staticView && onPrint(staticView.svg)}
+        onClick={() => guarded(() => staticView && onPrint(staticView.svg))}
       >
         <Printer className="size-4" aria-hidden="true" /> Print / PDF
       </Button>
@@ -141,6 +157,15 @@ export function DataMenu({ onPrint }: { onPrint: (svg: string) => void }) {
         onClick={() => (hasPeople && !tree.sample ? setConfirm("sample") : loadSample())}
       >
         <RotateCcw className="size-4" aria-hidden="true" /> Sample family
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        data-testid="sourced-sample"
+        onClick={() => (hasPeople && !tree.sample ? setConfirm("sourced") : loadSample("sourced"))}
+      >
+        <BookOpenCheck className="size-4" aria-hidden="true" /> Sourced sample
       </Button>
       <Button
         type="button"
@@ -195,10 +220,61 @@ export function DataMenu({ onPrint }: { onPrint: (svg: string) => void }) {
         ) : null}
       </Dialog>
 
+      {living ? (
+        <p
+          role="note"
+          className="basis-full text-xs text-muted-foreground"
+          data-testid="living-note"
+        >
+          {living} {living === 1 ? "person is" : "people are"} marked living. Exports, PNG and print
+          include their names only.
+        </p>
+      ) : null}
+
+      <Dialog
+        open={pendingExport !== null}
+        onClose={() => setPendingExport(null)}
+        title="Source problems found"
+      >
+        <p className="text-sm" data-testid="export-warning">
+          The Checks tab lists {issues} problem{issues === 1 ? "" : "s"} with confidence tiers or
+          sources. You can export anyway, or fix them first.
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setPendingExport(null);
+              onReviewChecks();
+            }}
+          >
+            Review in Checks
+          </Button>
+          <Button
+            type="button"
+            data-testid="export-anyway"
+            onClick={() => {
+              const fn = pendingExport;
+              setPendingExport(null);
+              fn?.();
+            }}
+          >
+            Export anyway
+          </Button>
+        </div>
+      </Dialog>
+
       <Dialog
         open={confirm !== null}
         onClose={() => setConfirm(null)}
-        title={confirm === "empty" ? "Start an empty tree?" : "Replace your tree with the sample?"}
+        title={
+          confirm === "empty"
+            ? "Start an empty tree?"
+            : confirm === "sourced"
+              ? "Replace your tree with the sourced sample?"
+              : "Replace your tree with the sample?"
+        }
       >
         <p className="text-sm text-muted-foreground">
           This replaces the tree you are working on. You can undo it right afterwards, or export a
@@ -215,10 +291,10 @@ export function DataMenu({ onPrint }: { onPrint: (svg: string) => void }) {
               const what = confirm;
               setConfirm(null);
               if (what === "empty") startEmpty();
-              else loadSample();
+              else loadSample(what === "sourced" ? "sourced" : "large");
             }}
           >
-            {confirm === "empty" ? "Start empty" : "Load sample family"}
+            {confirm === "empty" ? "Start empty" : "Load sample"}
           </Button>
         </div>
       </Dialog>

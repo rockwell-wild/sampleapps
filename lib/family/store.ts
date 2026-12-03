@@ -4,6 +4,7 @@ import { create } from "zustand";
 import * as ops from "./ops";
 import { OpError } from "./ops";
 import { SAMPLE_FOCUS_ID, sampleTree } from "./sample";
+import { SOURCED_FOCUS_ID, sourcedSampleTree } from "./sample-sourced";
 import { clearAllStoredData, loadTree, saveTree } from "./storage";
 import { emptyTree, type TreeData } from "./types";
 import type { ViewMode } from "./layout";
@@ -32,7 +33,7 @@ interface FamilyState {
   setMode: (m: ViewMode) => void;
   toggleCollapsed: (id: string) => void;
   setCollapsed: (ids: string[]) => void;
-  loadSample: () => void;
+  loadSample: (kind?: "large" | "sourced") => void;
   startEmpty: () => void;
   clearEverything: () => Promise<void>;
   setNotice: (n: FamilyState["notice"]) => void;
@@ -136,7 +137,10 @@ export const useFamily = create<FamilyState>((set, get) => ({
 
   setCollapsed: (collapsed) => set({ collapsed }),
 
-  loadSample: () => get().replaceTree(sampleTree(), SAMPLE_FOCUS_ID),
+  loadSample: (kind = "large") =>
+    kind === "sourced"
+      ? get().replaceTree(sourcedSampleTree(), SOURCED_FOCUS_ID)
+      : get().replaceTree(sampleTree(), SAMPLE_FOCUS_ID),
   startEmpty: () => get().replaceTree(emptyTree(), null),
 
   clearEverything: async () => {

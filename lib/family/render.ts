@@ -1,4 +1,4 @@
-import { lifespan } from "./dates";
+import { lifeLabel } from "./dates";
 import type { TreeLayout } from "./layout";
 import { displayName, type TreeData } from "./types";
 
@@ -18,12 +18,11 @@ export function cardLines(data: TreeData, id: string): { name: string; sub: stri
   const p = data.people[id]!;
   const given = p.given.trim();
   const surname = p.surname.trim();
-  if (!given && !surname)
-    return { name: "Unnamed person", sub: "", life: lifespan(p.birth, p.death) };
+  if (!given && !surname) return { name: "Unnamed person", sub: "", life: lifeLabel(p) };
   return {
     name: truncate(given || surname, 20),
     sub: given ? truncate(surname, 22) : "",
-    life: lifespan(p.birth, p.death),
+    life: lifeLabel(p),
   };
 }
 

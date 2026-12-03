@@ -15,6 +15,7 @@ import {
   RelationshipBuilder,
   RelationshipFinder,
 } from "@/components/family/side-panels";
+import { SourcesPanel } from "@/components/family/sources-panel";
 import { TimelineView } from "@/components/family/timeline-view";
 import { collapseAllIds, collapseBeyond, generationsBelow } from "@/lib/family/expand";
 import { TreeCanvas } from "@/components/family/tree-canvas";
@@ -22,7 +23,9 @@ import { buildGraph } from "@/lib/family/graph";
 import { EMPTY_LAYOUT, layoutTree, type ViewMode } from "@/lib/family/layout";
 import { searchPeople } from "@/lib/family/search";
 import { useFamily } from "@/lib/family/store";
+import { useViewTree } from "@/lib/family/use-view-tree";
 import { displayName } from "@/lib/family/types";
+import { auditSources } from "@/lib/family/audit";
 import { validateTree } from "@/lib/family/validate";
 import { cn } from "@/lib/utils";
 
@@ -40,7 +43,7 @@ const MODES: Array<{ id: ViewMode; label: string; hint: string }> = [
   },
 ];
 
-type Tab = "person" | "people" | "relationship" | "builder" | "checks";
+type Tab = "person" | "people" | "relationship" | "builder" | "sources" | "checks";
 
 export function FamilyApp() {
   const status = useFamily((s) => s.status);
@@ -58,6 +61,7 @@ export function FamilyApp() {
     void useFamily.getState().init();
   }, []);
 
+  const viewTree = useViewTree();
   const graph = useMemo(() => buildGraph(tree), [tree]);
   const layout = useMemo(() => {
     if (!focusId || !tree.people[focusId]) return EMPTY_LAYOUT;
@@ -67,7 +71,7 @@ export function FamilyApp() {
       return EMPTY_LAYOUT;
     }
   }, [tree, focusId, mode, collapsed, graph]);
-  const warnings = useMemo(() => validateTree(tree), [tree]);
+  const warnings = useMemo(() => [...validateTree(tree), ...auditSources(tree)], [tree]);
 
   // Selecting someone opens their details (adjusting state during render, not in an effect).
   const [seenSelected, setSeenSelected] = useState(selectedId);
@@ -155,7 +159,7 @@ export function FamilyApp() {
             </Button>
             <SearchBox />
           </div>
-          <DataMenu onPrint={setPrintSvg} />
+          <DataMenu onPrint={setPrintSvg} onReviewChecks={() => setTab("checks")} />
         </div>
 
         <div role="status" aria-live="polite" className="min-h-6 text-sm">
@@ -193,7 +197,7 @@ export function FamilyApp() {
             ) : null}
             <div className="min-h-0 flex-1">
               <TreeCanvas
-                data={tree}
+                data={viewTree}
                 graph={graph}
                 layout={layout}
                 focusId={focusId}
@@ -220,6 +224,7 @@ export function FamilyApp() {
                 { id: "people", label: "People" },
                 { id: "relationship", label: "Relationship" },
                 { id: "builder", label: "Builder" },
+                { id: "sources", label: "Sources" },
                 { id: "checks", label: warnings.length ? `Checks (${warnings.length})` : "Checks" },
               ]}
             />
@@ -242,6 +247,7 @@ export function FamilyApp() {
               {tab === "people" ? <PeopleList /> : null}
               {tab === "relationship" ? <RelationshipFinder /> : null}
               {tab === "builder" ? <RelationshipBuilder /> : null}
+              {tab === "sources" ? <SourcesPanel /> : null}
               {tab === "checks" ? <ChecksPanel /> : null}
             </div>
           </aside>
@@ -399,7 +405,7 @@ function Tabs<T extends string>({
 }
 
 function SearchBox() {
-  const tree = useFamily((s) => s.tree);
+  const tree = useViewTree();
   const setFocus = useFamily((s) => s.setFocus);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);

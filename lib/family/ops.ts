@@ -5,6 +5,7 @@ import {
   type PartnerKind,
   type Pedigree,
   type Person,
+  type Source,
   type TreeData,
 } from "./types";
 
@@ -21,7 +22,7 @@ const hex = () => {
   crypto.getRandomValues(b);
   return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
 };
-export const newId = (prefix: "p" | "f", taken: Record<string, unknown>): string => {
+export const newId = (prefix: "p" | "f" | "s", taken: Record<string, unknown>): string => {
   let id = `${prefix}_${hex()}`;
   while (taken[id]) id = `${prefix}_${hex()}`;
   return id;
@@ -256,4 +257,61 @@ export function setChildPedigree(
   c.pedigree = pedigree;
   next.sample = false;
   return next;
+}
+
+/* ------------------------------- sources -------------------------------- */
+
+export function addSource(
+  t: TreeData,
+  draft: Partial<Omit<Source, "id">> = {},
+): { tree: TreeData; id: string } {
+  if (Object.keys(t.sources).length >= LIMITS.sources)
+    throw new OpError(`This demo supports up to ${LIMITS.sources} sources.`);
+  const next = clone(t);
+  const id = newId("s", next.sources);
+  next.sources[id] = { id, title: "", kind: "secondary", note: "", ...draft };
+  next.sample = false;
+  return { tree: next, id };
+}
+
+export function updateSource(
+  t: TreeData,
+  id: string,
+  patch: Partial<Omit<Source, "id">>,
+): TreeData {
+  if (!t.sources[id]) throw new OpError("That source no longer exists.");
+  const next = clone(t);
+  next.sources[id] = { ...next.sources[id]!, ...patch, id };
+  next.sample = false;
+  return next;
+}
+
+/** Deletes a source and clears every fact that cited it (the tier stays, so the audit flags it). */
+export function deleteSource(t: TreeData, id: string): TreeData {
+  if (!t.sources[id]) throw new OpError("That source no longer exists.");
+  const next = clone(t);
+  delete next.sources[id];
+  for (const p of Object.values(next.people)) {
+    if (p.birth.src === id) delete p.birth.src;
+    if (p.death.src === id) delete p.death.src;
+    if (p.noteSrc === id) delete p.noteSrc;
+  }
+  for (const f of Object.values(next.families)) if (f.marriage.src === id) delete f.marriage.src;
+  next.sample = false;
+  return next;
+}
+
+/** How many facts cite each source. */
+export function sourceUsage(t: TreeData): Record<string, number> {
+  const n: Record<string, number> = {};
+  const bump = (id?: string) => {
+    if (id) n[id] = (n[id] ?? 0) + 1;
+  };
+  for (const p of Object.values(t.people)) {
+    bump(p.birth.src);
+    bump(p.death.src);
+    bump(p.noteSrc);
+  }
+  for (const f of Object.values(t.families)) bump(f.marriage.src);
+  return n;
 }

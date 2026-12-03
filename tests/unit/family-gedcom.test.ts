@@ -58,6 +58,10 @@ describe("parseGedcom", () => {
     });
     expect(r.tree.people.I3!.notes).toBe("Line one\nLine two continues");
   });
+  it("imports source records and links the citation", () => {
+    expect(r.tree.sources.S1).toMatchObject({ title: "A source", kind: "secondary" });
+    expect(r.tree.people.I1!.birth.src).toBe("S1");
+  });
   it("reads families, divorce, marriage and pedigree", () => {
     const f = r.tree.families.F1!;
     expect(f.partners).toEqual(["I2", "I1"]);
@@ -74,8 +78,7 @@ describe("parseGedcom", () => {
   it("warns about everything it does not import", () => {
     const w = r.warnings.join("\n");
     expect(w).toContain("INDI.OCCU (1)");
-    expect(w).toContain("INDI.BIRT.SOUR (1)");
-    expect(w).toContain("SOUR (1)");
+    expect(w).not.toContain("SOUR"); // source records and citations are now imported
     expect(w).toContain("sealing");
     expect(w).toMatch(/1 reference to people that are not in the file was dropped/);
   });
@@ -150,5 +153,72 @@ describe("serializeGedcom round trip", () => {
       children: [{ personId: "Ic", pedigree: "adopted" }],
     });
     expect(new Set(back.tree.families.Ff!.partners)).toEqual(new Set(["Ia", "Ib"]));
+  });
+});
+
+describe("research layer in GEDCOM", () => {
+  const base = (): TreeData => {
+    const t = emptyTree();
+    t.sources.s1 = { id: "s1", title: "Census 1930", kind: "primary", note: "Fictional record." };
+    t.sources.s2 = { id: "s2", title: "Family account", kind: "secondary", note: "" };
+    t.people.a = newPerson("a", {
+      given: "Ann",
+      surname: "Sample",
+      birth: { date: "1900", place: "Leeds", conf: "confirmed", src: "s1" },
+      death: { date: "1970", place: "", conf: "possible" },
+      notes: "Served abroad.",
+      noteConf: "unverified",
+      noteSrc: "s2",
+      log: [{ date: "2026-01-12", text: "Found the 1930 census.\nChanged birth to confirmed." }],
+    });
+    t.people.b = newPerson("b", {
+      given: "Liv",
+      surname: "Sample",
+      living: true,
+      birth: { date: "1990", place: "Secret Town", conf: "confirmed", src: "s1" },
+      notes: "Private note.",
+    });
+    t.families.f1 = {
+      id: "f1",
+      partners: ["a"],
+      kind: "married",
+      ended: false,
+      marriage: { date: "1925", place: "Leeds", conf: "probable", src: "s2" },
+      children: [{ personId: "b", pedigree: "birth" }],
+    };
+    return t;
+  };
+  it("round-trips tiers, sources, notes, marriage and the research log", () => {
+    const back = parseGedcom(serializeGedcom(base())).tree;
+    const src = (title: string) => Object.values(back.sources).find((s) => s.title === title)!;
+    const ann = Object.values(back.people).find((p) => p.given === "Ann")!;
+    expect(src("Census 1930")).toMatchObject({ kind: "primary" });
+    expect(src("Family account").kind).toBe("secondary");
+    expect(ann.birth).toMatchObject({
+      date: "1900",
+      conf: "confirmed",
+      src: src("Census 1930").id,
+    });
+    expect(ann.death).toMatchObject({ date: "1970", conf: "possible" }); // tier without source
+    expect(ann.death.src).toBeUndefined();
+    expect(ann.noteConf).toBe("unverified");
+    expect(ann.noteSrc).toBe(src("Family account").id);
+    expect(ann.log).toEqual([
+      { date: "2026-01-12", text: "Found the 1930 census.\nChanged birth to confirmed." },
+    ]);
+    expect(Object.values(back.families)[0]!.marriage).toMatchObject({
+      conf: "probable",
+      src: src("Family account").id,
+    });
+  });
+  it("exports living people by name only, marked private, and imports the flag", () => {
+    const text = serializeGedcom(base());
+    expect(text).not.toContain("Secret Town");
+    expect(text).not.toContain("1990");
+    expect(text).not.toContain("Private note");
+    expect(text).toContain("1 RESN privacy");
+    const back = Object.values(parseGedcom(text).tree.people).find((p) => p.given === "Liv")!;
+    expect(back).toMatchObject({ given: "Liv", living: true, notes: "" });
+    expect(back.birth).toMatchObject({ date: "", place: "" });
   });
 });

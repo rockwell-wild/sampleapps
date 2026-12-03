@@ -1,10 +1,12 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
+import { TierBadge } from "@/components/family/research-fields";
 import { Field, Select } from "@/components/ui/field";
 import { ancestorsOf, buildGraph, descendantsOf } from "@/lib/family/graph";
 import { buildTimeline, type TimelineKind } from "@/lib/family/timeline";
 import { useFamily } from "@/lib/family/store";
+import { useViewTree } from "@/lib/family/use-view-tree";
 import { cn } from "@/lib/utils";
 
 const MAX_ROWS = 60;
@@ -27,7 +29,7 @@ const KINDS: Array<{ id: TimelineKind; label: string }> = [
 /** Interactive timeline: life-span bars plus a dated event list. Selecting anything centers the tree on that person. */
 export function TimelineView() {
   const uid = useId();
-  const tree = useFamily((s) => s.tree);
+  const tree = useViewTree();
   const focusId = useFamily((s) => s.focusId);
   const selectedId = useFamily((s) => s.selectedId);
   const setFocus = useFamily((s) => s.setFocus);
@@ -246,6 +248,7 @@ export function TimelineView() {
                           {e.place ? (
                             <span className="text-muted-foreground">{e.place}</span>
                           ) : null}
+                          {e.conf ? <TierBadge tier={e.conf} /> : null}
                         </button>
                       </li>
                     ))}
