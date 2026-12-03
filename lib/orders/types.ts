@@ -1,6 +1,6 @@
 import type { CustomerType } from "@/lib/catalog/types";
 import type { Currency } from "@/lib/money";
-import type { PricedLine } from "@/lib/pricing/types";
+import type { PriceAdjust, PricedLine } from "@/lib/pricing/types";
 
 export interface OrderLine {
   id: string;
@@ -14,6 +14,8 @@ export interface OrderLine {
   customerType: CustomerType;
   /** The full priced result at the time the line was added (explainable trace included). */
   pricing: PricedLine;
+  /** Deal-desk changes applied to this line, if any. */
+  adjust?: PriceAdjust;
   asOf: string;
   addedAt: string;
 }

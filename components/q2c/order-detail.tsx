@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { SlidersHorizontal, Trash2 } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { orderTotal } from "@/components/q2c/orders-view";
 import { ActivityPanel } from "@/components/q2c/activity-panel";
 import { RelatedRecords } from "@/components/q2c/related-records";
 import { ScheduleTable, TraceTable } from "@/components/q2c/trace-table";
+import { LinePricingDialog } from "@/components/q2c/line-pricing-dialog";
 import { DeleteRecord } from "@/components/q2c/delete-record";
 import { Badge } from "@/components/ui/badge";
 import { TermsPicker } from "@/components/q2c/contract/terms-picker";
@@ -28,6 +29,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const showMargin = useQtcUi((s) => s.showMargin);
   const router = useRouter();
   const [generating, setGenerating] = useState(false);
+  const [pricingLine, setPricingLine] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -223,7 +225,18 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                     ) : null}
                   </div>
                 </details>
-                <div className="mt-3">
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {order.status === "draft" && !order.contractId ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPricingLine(l.id)}
+                      aria-label={`Edit pricing for ${l.productName}`}
+                    >
+                      <SlidersHorizontal aria-hidden className="size-4" /> Edit pricing
+                    </Button>
+                  ) : null}
+                  {l.adjust ? <Badge>Deal terms edited</Badge> : null}
                   <Button
                     variant="ghost"
                     size="sm"
@@ -237,6 +250,16 @@ export function OrderDetail({ orderId }: { orderId: string }) {
             ))}
           </ul>
         )}
+        {pricingLine && order.lines.some((l) => l.id === pricingLine) ? (
+          <LinePricingDialog
+            key={pricingLine}
+            order={order}
+            line={order.lines.find((l) => l.id === pricingLine)!}
+            open
+            onClose={() => setPricingLine(null)}
+            onSaved={setOrder}
+          />
+        ) : null}
       </section>
 
       <section aria-labelledby="totals-h" className="mt-8 max-w-sm">

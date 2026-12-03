@@ -10,9 +10,28 @@ export interface PriceInput {
   customerType?: CustomerType;
   /** ISO date (YYYY-MM-DD) used to evaluate promotion windows. Injected, never read from the clock. */
   asOf: string;
+  /** Deal-desk changes on top of the catalog rules. */
+  adjust?: PriceAdjust;
 }
 
-export type StepKind = "list" | "adder" | "ramp" | "uplift" | "volume" | "promo" | "net" | "rebate";
+/** What a seller can change on a line. All amounts are basis points (100 = 1%). */
+export interface PriceAdjust {
+  /** Extra negotiated discount applied after catalog discounts. */
+  discountBps?: number;
+  discountReason?: string;
+  /** Replaces the yearly renewal uplift on uplift products (the catalog cap still applies). */
+  upliftAnnualBps?: number;
+  /** Replaces the share of full quantity (or price) per contract year on ramp products. */
+  rampBps?: number[];
+}
+
+/** A manual discount above this needs approval; the price is still computed and flagged. */
+export const APPROVAL_DISCOUNT_BPS = 2000;
+export const MAX_MANUAL_DISCOUNT_BPS = 4000;
+export const MAX_UPLIFT_BPS = 2000;
+
+export type StepKind =
+  "list" | "adder" | "ramp" | "uplift" | "volume" | "promo" | "discount" | "net" | "rebate";
 
 /** One adjustment in the price trace. Skipped adjustments are recorded too (applied: false). */
 export interface TraceStep {
