@@ -3,19 +3,65 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
+import { DataList, type Column } from "@/components/q2c/data-list";
+import { useAccountNames } from "@/components/q2c/use-account-names";
 import { Badge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/api/client";
 import type { Asset } from "@/lib/assets/types";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, toUsdMinor } from "@/lib/money";
 
 export function AssetsList() {
   const [rows, setRows] = useState<Asset[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const names = useAccountNames();
   useEffect(() => {
     apiFetch<{ data: Asset[] }>("/api/v1/assets")
       .then((r) => setRows(r.data))
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load assets"));
   }, []);
+  const columns: Column<Asset>[] = [
+    {
+      id: "number",
+      header: "Asset",
+      sort: (a) => a.number,
+      cell: (a) => (
+        <Link href={`/quote-to-cash/assets/${a.id}`} className="text-link underline">
+          {a.number}
+        </Link>
+      ),
+    },
+    { id: "product", header: "Product", sort: (a) => a.productName, cell: (a) => a.productName },
+    {
+      id: "account",
+      header: "Account",
+      optional: true,
+      sort: (a) => names[a.accountId] ?? "",
+      cell: (a) => names[a.accountId] ?? "",
+    },
+    { id: "qty", header: "Qty", align: "right", sort: (a) => a.qty, cell: (a) => a.qty },
+    {
+      id: "term",
+      header: "Term",
+      sort: (a) => a.termEnd ?? "",
+      text: (a) => (a.termEnd ? `${a.termStart} to ${a.termEnd}` : "One-time"),
+      cell: (a) => (a.termEnd ? `${a.termStart} to ${a.termEnd}` : "One-time"),
+    },
+    {
+      id: "net",
+      header: "Net price",
+      align: "right",
+      sort: (a) => toUsdMinor(a.netPriceMinor, a.currency),
+      text: (a) => formatMoney(a.netPriceMinor, a.currency),
+      cell: (a) => formatMoney(a.netPriceMinor, a.currency),
+    },
+    {
+      id: "status",
+      header: "Status",
+      sort: (a) => a.status,
+      cell: (a) => <Badge className="capitalize">{a.status}</Badge>,
+    },
+  ];
+
   return (
     <>
       <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Assets" }]} />
@@ -33,58 +79,24 @@ export function AssetsList() {
         <p className="mt-4 text-muted-foreground">No assets yet. Sign a contract to create them.</p>
       ) : null}
       {rows && rows.length > 0 ? (
-        <div className="mt-6 overflow-x-auto">
-          <table
-            className="w-full min-w-[44rem] border-collapse text-sm"
-            data-testid="assets-table"
-          >
-            <caption className="sr-only">Assets in this demo session</caption>
-            <thead>
-              <tr className="border-b border-border text-left">
-                <th scope="col" className="py-2 pr-3 font-semibold">
-                  Asset
-                </th>
-                <th scope="col" className="py-2 pr-3 font-semibold">
-                  Product
-                </th>
-                <th scope="col" className="py-2 pr-3 text-right font-semibold">
-                  Qty
-                </th>
-                <th scope="col" className="py-2 pr-3 font-semibold">
-                  Term
-                </th>
-                <th scope="col" className="py-2 pr-3 text-right font-semibold">
-                  Net price
-                </th>
-                <th scope="col" className="py-2 font-semibold">
-                  Status
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((a) => (
-                <tr key={a.id} className="border-b border-border">
-                  <th scope="row" className="py-2 pr-3 text-left font-medium">
-                    <Link href={`/quote-to-cash/assets/${a.id}`} className="text-link underline">
-                      {a.number}
-                    </Link>
-                  </th>
-                  <td className="py-2 pr-3">{a.productName}</td>
-                  <td className="py-2 pr-3 text-right tabular-nums">{a.qty}</td>
-                  <td className="py-2 pr-3">
-                    {a.termEnd ? `${a.termStart} to ${a.termEnd}` : "One-time"}
-                  </td>
-                  <td className="py-2 pr-3 text-right tabular-nums">
-                    {formatMoney(a.netPriceMinor, a.currency)}
-                  </td>
-                  <td className="py-2">
-                    <Badge className="capitalize">{a.status}</Badge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataList
+          storageKey="assets"
+          rows={rows}
+          columns={columns}
+          rowKey={(a) => a.id}
+          caption="Assets in this demo session"
+          testId="assets-table"
+          exportName="assets"
+          defaultSort={{ id: "number", dir: "asc" }}
+          filter={{
+            label: "Filter by status",
+            get: (a) => a.status,
+            options: [
+              { value: "active", label: "Active" },
+              { value: "removed", label: "Removed" },
+            ],
+          }}
+        />
       ) : null}
     </>
   );

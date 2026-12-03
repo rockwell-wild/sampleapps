@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
+import { DataList, type Column } from "@/components/q2c/data-list";
+import { useAccountNames } from "@/components/q2c/use-account-names";
 import { Badge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/api/client";
 import { STATUS_LABEL } from "@/lib/contracts/state";
@@ -14,15 +16,64 @@ type Row = Omit<Contract, "doc">;
 export function ContractsList() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const names = useAccountNames();
   useEffect(() => {
     apiFetch<{ data: Row[] }>("/api/v1/contracts")
       .then((r) => setRows(r.data))
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load contracts"));
   }, []);
+
+  const columns: Column<Row>[] = [
+    {
+      id: "number",
+      header: "Contract",
+      sort: (c) => c.number,
+      cell: (c) => (
+        <Link href={`/quote-to-cash/contracts/${c.id}`} className="text-link underline">
+          {c.number}
+        </Link>
+      ),
+    },
+    {
+      id: "account",
+      header: "Account",
+      sort: (c) => names[c.accountId] ?? "",
+      cell: (c) => names[c.accountId] ?? "",
+    },
+    {
+      id: "status",
+      header: "Status",
+      sort: (c) => STATUS_LABEL[c.status],
+      cell: (c) => <Badge>{STATUS_LABEL[c.status]}</Badge>,
+    },
+    {
+      id: "kind",
+      header: "Type",
+      optional: true,
+      sort: (c) => c.kind,
+      cell: (c) => (c.kind === "amendment" ? "Amendment" : "Master agreement"),
+    },
+    {
+      id: "version",
+      header: "Version",
+      align: "right",
+      sort: (c) => c.version,
+      text: (c) => `v${c.version}`,
+      cell: (c) => `v${c.version}`,
+    },
+    {
+      id: "updated",
+      header: "Updated",
+      sort: (c) => c.updatedAt,
+      text: (c) => c.updatedAt,
+      cell: (c) => formatWhen(c.updatedAt),
+    },
+  ];
+
   return (
     <>
       <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Contracts" }]} />
-      <h1 className="text-2xl font-bold">Contracts</h1>
+      <h1 className="text-2xl font-semibold">Contracts</h1>
       {error ? (
         <p role="alert" className="mt-4 text-danger">
           {error}
@@ -38,43 +89,23 @@ export function ContractsList() {
         </p>
       ) : null}
       {rows && rows.length > 0 ? (
-        <div className="mt-6 overflow-x-auto">
-          <table className="w-full min-w-[32rem] border-collapse text-sm">
-            <caption className="sr-only">Contracts in this demo session</caption>
-            <thead>
-              <tr className="border-b border-border text-left">
-                <th scope="col" className="py-2 pr-3 font-semibold">
-                  Contract
-                </th>
-                <th scope="col" className="py-2 pr-3 font-semibold">
-                  Status
-                </th>
-                <th scope="col" className="py-2 pr-3 text-right font-semibold">
-                  Version
-                </th>
-                <th scope="col" className="py-2 font-semibold">
-                  Updated
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((c) => (
-                <tr key={c.id} className="border-b border-border">
-                  <th scope="row" className="py-2 pr-3 text-left font-medium">
-                    <Link href={`/quote-to-cash/contracts/${c.id}`} className="text-link underline">
-                      {c.number}
-                    </Link>
-                  </th>
-                  <td className="py-2 pr-3">
-                    <Badge>{STATUS_LABEL[c.status]}</Badge>
-                  </td>
-                  <td className="py-2 pr-3 text-right tabular-nums">v{c.version}</td>
-                  <td className="py-2">{formatWhen(c.updatedAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataList
+          storageKey="contracts"
+          rows={rows}
+          columns={columns}
+          rowKey={(c) => c.id}
+          caption="Contracts in this demo session"
+          exportName="contracts"
+          defaultSort={{ id: "updated", dir: "desc" }}
+          filter={{
+            label: "Filter by status",
+            get: (c) => c.status,
+            options: (["draft", "in_review", "approved", "signed", "active"] as const).map((s) => ({
+              value: s,
+              label: STATUS_LABEL[s],
+            })),
+          }}
+        />
       ) : null}
     </>
   );
