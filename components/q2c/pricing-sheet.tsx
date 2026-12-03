@@ -2,8 +2,18 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ClipboardPaste, Columns3, Download, Percent, Sparkles, Trash2 } from "lucide-react";
+import {
+  ClipboardPaste,
+  Columns3,
+  Crosshair,
+  Download,
+  Percent,
+  Sparkles,
+  Trash2,
+  Wand2,
+} from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
+import { PricePlanner } from "@/components/q2c/price-planner";
 import { LinePricingDialog } from "@/components/q2c/line-pricing-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -200,6 +210,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
   const [hidden, setHidden] = useState<string[]>(loadHidden);
   const [viewOpen, setViewOpen] = useState(false);
   const [discOpen, setDiscOpen] = useState(false);
+  const [planner, setPlanner] = useState<"smart" | "target" | null>(null);
   const [discScope, setDiscScope] = useState("all");
   const [discPctText, setDiscPctText] = useState("");
   const cols = useMemo(
@@ -703,6 +714,21 @@ export function PricingSheet({ orderId }: { orderId: string }) {
               >
                 <Sparkles aria-hidden className="size-4" /> Add 100 sample lines
               </Button>
+              <Button
+                size="sm"
+                disabled={busy || order.lines.length === 0}
+                onClick={() => setPlanner("smart")}
+              >
+                <Wand2 aria-hidden className="size-4" /> Smart Price
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || order.lines.length === 0}
+                onClick={() => setPlanner("target")}
+              >
+                <Crosshair aria-hidden className="size-4" /> Target price
+              </Button>
             </>
           ) : null}
           <Button size="sm" variant="outline" onClick={() => setViewOpen(true)}>
@@ -1000,6 +1026,21 @@ export function PricingSheet({ orderId }: { orderId: string }) {
             ? "No lines yet. Paste rows or add sample lines above, or add products from the catalog."
             : "No lines match this filter."}
         </p>
+      ) : null}
+
+      {planner ? (
+        <PricePlanner
+          order={order}
+          mode={planner}
+          open
+          busy={busy}
+          onClose={() => setPlanner(null)}
+          onApply={async (edits, note) => {
+            const ok = await sendEdits(edits);
+            if (ok) push({ message: `${note} ${edits.length} lines repriced.` });
+            return ok;
+          }}
+        />
       ) : null}
 
       <Dialog open={viewOpen} onClose={() => setViewOpen(false)} title="Columns">
