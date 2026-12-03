@@ -26,7 +26,7 @@ import { toCsv } from "@/lib/csv";
 import { formatBps, formatMoney } from "@/lib/money";
 import type { Order, OrderLine } from "@/lib/orders/types";
 import { sampleLines } from "@/lib/orders/sample-lines";
-import { exceedsLimit } from "@/lib/orders/approval";
+import { deepestDiscountBps, discountSummary, exceedsLimit } from "@/lib/orders/approval";
 import { type PriceAdjust } from "@/lib/pricing/types";
 import { useToasts } from "@/lib/q2c/toasts";
 import { cn } from "@/lib/utils";
@@ -127,6 +127,8 @@ const billingOf = (l: OrderLine) =>
   l.termMonths > 12 || l.adjust?.billing ? (l.adjust?.billing ?? "annual") : null;
 
 const discPct = (l: OrderLine) => (l.adjust?.discountBps ?? 0) / 100;
+/** What the Discount % cell shows: the flat discount, or the per-period discounts of a ramp. */
+const discText = (l: OrderLine) => discountSummary(l);
 const needsApproval = (l: OrderLine) => exceedsLimit(l);
 const belowCost = (l: OrderLine) => l.pricing.netTotalMinor < l.pricing.costTotalMinor;
 
@@ -143,7 +145,7 @@ function sortValue(l: OrderLine, n: number, k: SortKey): number | string {
     case "list":
       return l.pricing.grossListMinor;
     case "disc":
-      return l.adjust?.discountBps ?? 0;
+      return deepestDiscountBps(l);
     case "net":
       return l.pricing.netTotalMinor;
     case "margin":
@@ -606,7 +608,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
         l.qty,
         l.termMonths,
         l.pricing.grossListMinor / 100,
-        discPct(l),
+        l.adjust?.periodDiscountBps?.some((b) => b > 0) ? discText(l) : discPct(l),
         l.pricing.netTotalMinor / 100,
         l.pricing.marginBps === null ? "" : l.pricing.marginBps / 100,
       ]),
@@ -983,7 +985,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
                         } else if (c.edit === "qty") content = l.qty.toLocaleString();
                         else if (c.edit === "term")
                           content = l.termMonths ? l.termMonths : "One-time";
-                        else if (c.edit === "disc") content = discPct(l) ? `${discPct(l)}%` : "";
+                        else if (c.edit === "disc") content = discText(l);
                         return (
                           <div
                             key={c.id}

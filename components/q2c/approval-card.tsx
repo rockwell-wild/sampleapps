@@ -11,20 +11,19 @@ import {
   approvalLines,
   approvalState,
   deepestDiscountBps,
+  deepestPeriodIndex,
   type ApprovalState,
 } from "@/lib/orders/approval";
 import type { Order } from "@/lib/orders/types";
 
 /** Names the period when the deepest discount comes from a per-period (ramp) discount. */
 function periodNote(l: Order["lines"][number]): string {
-  const per = l.adjust?.periodDiscountBps;
-  if (!per?.length) return "";
-  const max = deepestDiscountBps(l);
-  if ((l.adjust?.discountBps ?? 0) >= max) return "";
+  const i = deepestPeriodIndex(l);
+  if (i < 0) return "";
   const unit = { yearly: "year", quarterly: "quarter", monthly: "month" }[
     l.adjust?.rampPeriod ?? "yearly"
   ];
-  return ` in ${unit} ${per.indexOf(max) + 1}`;
+  return ` in ${unit} ${i + 1}`;
 }
 
 const TONE: Record<ApprovalState, Tone> = {

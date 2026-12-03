@@ -17,9 +17,36 @@ export type ApprovalState = "not_required" | "required" | "pending" | "approved"
 export const MAX_APPROVAL_ENTRIES = 40;
 export const APPROVAL_COMMENT_MAX = 300;
 
-/** The deepest discount on the line: the line discount or any ramp period's extra discount. */
-export const deepestDiscountBps = (l: OrderLine): number =>
-  Math.max(l.adjust?.discountBps ?? 0, ...(l.adjust?.periodDiscountBps ?? []));
+/** Two discounts applied one after the other (the period discount comes off the already discounted price). */
+const stackBps = (a: number, b: number): number =>
+  Math.round(10_000 - ((10_000 - a) * (10_000 - b)) / 10_000);
+
+/**
+ * The deepest effective discount on the line. A ramp's period discounts are taken after the line
+ * discount, so a 15% line discount plus a 15% period discount is 27.75% in that period.
+ */
+export const deepestDiscountBps = (l: OrderLine): number => {
+  const flat = l.adjust?.discountBps ?? 0;
+  return Math.max(flat, ...(l.adjust?.periodDiscountBps ?? []).map((p) => stackBps(flat, p)));
+};
+
+/** Index of the ramp period with the deepest period discount, or -1 when no period discount applies. */
+export const deepestPeriodIndex = (l: OrderLine): number => {
+  const per = l.adjust?.periodDiscountBps ?? [];
+  const max = Math.max(0, ...per);
+  return max > 0 ? per.indexOf(max) : -1;
+};
+
+/** Short text for a line's discount: "10%", or "0 / 10 / 25%" by period for a ramp. */
+export const discountSummary = (l: OrderLine): string => {
+  const flat = l.adjust?.discountBps ?? 0;
+  const per = l.adjust?.periodDiscountBps ?? [];
+  const pct = (b: number) => `${b / 100}`;
+  if (per.some((b) => b > 0)) {
+    return `${flat ? `${pct(flat)}% + ` : ""}${per.map(pct).join(" / ")}%`;
+  }
+  return flat ? `${pct(flat)}%` : "";
+};
 
 export const exceedsLimit = (l: OrderLine): boolean =>
   deepestDiscountBps(l) > APPROVAL_DISCOUNT_BPS;
