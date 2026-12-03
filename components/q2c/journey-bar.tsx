@@ -83,7 +83,7 @@ export function JourneyBar() {
       </ol>
       {next ? (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="block text-sm text-muted-foreground lg:hidden 2xl:block">{next.hint}</p>
+          <p className="hidden text-sm text-muted-foreground 2xl:block">{next.hint}</p>
           <Link href={next.href} className={buttonVariants({ size: "sm" })}>
             {next.label} <ArrowRight aria-hidden className="size-4" />
           </Link>
