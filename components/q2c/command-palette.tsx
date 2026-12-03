@@ -59,6 +59,13 @@ const PAGES: SearchResult[] = [
     detail: "Page",
     href: "/quote-to-cash/bin",
   },
+  {
+    kind: "account",
+    id: "p-settings",
+    label: "Settings",
+    detail: "Page",
+    href: "/quote-to-cash/settings",
+  },
 ];
 
 const KIND: Record<SearchKind, string> = {
