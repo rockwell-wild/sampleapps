@@ -1,13 +1,15 @@
 "use client";
 
 import { getSettings } from "@/lib/q2c/settings";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
   Columns3,
+  Bookmark,
   Download,
+  Trash2,
   Rows3,
   Search,
   X,
@@ -31,6 +33,25 @@ export interface Column<T> {
   optional?: boolean;
 }
 
+export interface BulkAction<T> {
+  id: string;
+  label: string;
+  /** Only these selected rows are acted on; others are skipped and counted. */
+  eligible?: (r: T) => boolean;
+  /** Resolves to a short result message shown after the action. */
+  run: (rows: T[]) => Promise<string>;
+  /** Ask first, with this text, when set. */
+  confirm?: (count: number) => string;
+}
+
+interface SavedView extends View {
+  id: string;
+  name: string;
+  query: string;
+}
+
+const MAX_SAVED_VIEWS = 8;
+
 interface View {
   sort: { id: string; dir: "asc" | "desc" } | null;
   filter: string;
@@ -52,6 +73,7 @@ export function DataList<T>({
   defaultSort,
   exportName,
   testId,
+  bulk,
 }: {
   storageKey: string;
   rows: T[];
@@ -66,6 +88,8 @@ export function DataList<T>({
   defaultSort?: View["sort"];
   exportName: string;
   testId?: string;
+  /** Row selection with actions on the selected rows. */
+  bulk?: BulkAction<T>[];
 }) {
   const lsKey = `q2c:view:${storageKey}`;
   // Mounted only after the records load in the browser, so reading the saved view here cannot mismatch the server HTML.
@@ -93,6 +117,25 @@ export function DataList<T>({
     }
   });
   const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkMsg, setBulkMsg] = useState<string | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [pendingAction, setPendingAction] = useState<BulkAction<T> | null>(null);
+  const savedKey = `q2c:view:saved:${storageKey}`;
+  const [saved, setSaved] = useState<SavedView[]>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(savedKey) ?? "[]");
+      return Array.isArray(v)
+        ? v
+            .filter((x) => x && typeof x.id === "string" && typeof x.name === "string")
+            .slice(0, MAX_SAVED_VIEWS)
+        : [];
+    } catch {
+      return [];
+    }
+  });
+  const [viewName, setViewName] = useState("");
+  const viewsId = useId();
 
   useEffect(() => {
     try {
@@ -101,6 +144,14 @@ export function DataList<T>({
       /* storage unavailable: the view just is not remembered */
     }
   }, [view, lsKey]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(savedKey, JSON.stringify(saved));
+    } catch {
+      /* storage unavailable */
+    }
+  }, [saved, savedKey]);
 
   const shown = columns.filter((c) => !view.hidden.includes(c.id));
 
@@ -139,11 +190,74 @@ export function DataList<T>({
     }));
   }
 
-  function exportCsv() {
+  function saveView() {
+    const name = viewName.trim();
+    if (!name || saved.length >= MAX_SAVED_VIEWS) return;
+    const id = `v${Date.now().toString(36)}`;
+    setSaved((cur) =>
+      [...cur.filter((v) => v.name !== name), { ...view, id, name, query }].slice(-MAX_SAVED_VIEWS),
+    );
+    setViewName("");
+  }
+  function applyView(v: SavedView) {
+    const { id: _i, name: _n, query: q, ...rest } = v;
+    void _i;
+    void _n;
+    setView({
+      sort: rest.sort && columns.some((c) => c.id === rest.sort!.id && c.sort) ? rest.sort : null,
+      filter: typeof rest.filter === "string" ? rest.filter : "",
+      density: rest.density === "compact" ? "compact" : "comfortable",
+      hidden: (rest.hidden ?? []).filter((h) => columns.some((c) => c.id === h)),
+    });
+    setQuery(typeof q === "string" ? q : "");
+  }
+
+  const chosen = useMemo(
+    () => rows.filter((r) => selected.has(rowKey(r))),
+    [rows, selected, rowKey],
+  );
+  const allVisibleSelected = visible.length > 0 && visible.every((r) => selected.has(rowKey(r)));
+  const toggleAll = () =>
+    setSelected((cur) => {
+      const next = new Set(cur);
+      if (allVisibleSelected) visible.forEach((r) => next.delete(rowKey(r)));
+      else visible.forEach((r) => next.add(rowKey(r)));
+      return next;
+    });
+  const toggleOne = (r: T) =>
+    setSelected((cur) => {
+      const next = new Set(cur);
+      const k = rowKey(r);
+      if (next.has(k)) next.delete(k);
+      else next.add(k);
+      return next;
+    });
+
+  async function runBulk(a: BulkAction<T>) {
+    const targets = chosen.filter((r) => (a.eligible ? a.eligible(r) : true));
+    setPendingAction(null);
+    if (targets.length === 0) {
+      setBulkMsg(`None of the ${chosen.length} selected can be changed this way.`);
+      return;
+    }
+    setBulkBusy(true);
+    try {
+      const skipped = chosen.length - targets.length;
+      const msg = await a.run(targets);
+      setBulkMsg(skipped ? `${msg} ${skipped} skipped.` : msg);
+      setSelected(new Set());
+    } catch (e) {
+      setBulkMsg(e instanceof Error ? e.message : "That did not work.");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  function exportCsv(only?: T[]) {
     const cols = shown;
     const csv = toCsv(
       cols.map((c) => c.header),
-      visible.map((r) => cols.map((c) => (c.text ?? c.sort)?.(r) ?? "")),
+      (only ?? visible).map((r) => cols.map((c) => (c.text ?? c.sort)?.(r) ?? "")),
     );
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
@@ -195,6 +309,71 @@ export function DataList<T>({
           </div>
         ) : null}
         <div className="ml-auto flex items-center gap-2">
+          <details className="relative" data-testid="views-menu">
+            <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-2 rounded-full border border-border bg-card px-3 text-sm hover:bg-muted">
+              <Bookmark aria-hidden className="size-4" /> Views
+            </summary>
+            <div className="absolute right-0 z-20 mt-2 w-64 rounded-xl border border-border bg-card p-3 shadow-lg">
+              {saved.length ? (
+                <ul aria-label="Saved views" className="mb-3 grid gap-1">
+                  {saved.map((v) => (
+                    <li key={v.id} className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => applyView(v)}
+                        className="min-w-0 truncate rounded px-1 py-1 text-left text-sm text-link underline"
+                      >
+                        {v.name}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete view ${v.name}`}
+                        onClick={() => setSaved((cur) => cur.filter((x) => x.id !== v.id))}
+                        className="rounded p-1 text-muted-foreground hover:bg-muted"
+                      >
+                        <Trash2 aria-hidden className="size-3.5" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mb-3 text-xs text-muted-foreground">
+                  No saved views yet. Set up search, filter, sort and columns, then save them here.
+                </p>
+              )}
+              <label htmlFor={viewsId} className="text-xs text-muted-foreground">
+                Save the current view as
+              </label>
+              <div className="mt-1 flex gap-2">
+                <Input
+                  id={viewsId}
+                  value={viewName}
+                  maxLength={40}
+                  onChange={(e) => setViewName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      saveView();
+                    }
+                  }}
+                  className="h-8"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={saveView}
+                  disabled={!viewName.trim() || saved.length >= MAX_SAVED_VIEWS}
+                >
+                  Save
+                </Button>
+              </div>
+              {saved.length >= MAX_SAVED_VIEWS ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Up to {MAX_SAVED_VIEWS} views. Delete one to add another.
+                </p>
+              ) : null}
+            </div>
+          </details>
           <details className="relative">
             <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-2 rounded-full border border-border bg-card px-3 text-sm hover:bg-muted">
               <Columns3 aria-hidden className="size-4" /> Columns
@@ -241,7 +420,7 @@ export function DataList<T>({
             type="button"
             variant="outline"
             size="sm"
-            onClick={exportCsv}
+            onClick={() => exportCsv()}
             disabled={visible.length === 0}
           >
             <Download aria-hidden className="size-4" /> Export CSV
@@ -269,11 +448,85 @@ export function DataList<T>({
         ) : null}
       </p>
 
+      {bulk && chosen.length > 0 ? (
+        <div
+          role="region"
+          aria-label="Bulk actions"
+          data-testid="bulk-bar"
+          className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted px-3 py-2 text-sm"
+        >
+          <span className="font-medium">{chosen.length} selected</span>
+          <Button type="button" variant="outline" size="sm" onClick={() => exportCsv(chosen)}>
+            <Download aria-hidden className="size-4" /> Export selected
+          </Button>
+          {bulk.map((a) => (
+            <Button
+              key={a.id}
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={bulkBusy}
+              onClick={() => (a.confirm ? setPendingAction(a) : void runBulk(a))}
+            >
+              {a.label}
+            </Button>
+          ))}
+          <Button type="button" variant="ghost" size="sm" onClick={() => setSelected(new Set())}>
+            Clear selection
+          </Button>
+          {pendingAction ? (
+            <span
+              role="alertdialog"
+              aria-label="Confirm bulk action"
+              className="flex w-full flex-wrap items-center gap-2"
+            >
+              <span>
+                {pendingAction.confirm!(
+                  chosen.filter((r) => (pendingAction.eligible ? pendingAction.eligible(r) : true))
+                    .length,
+                )}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => void runBulk(pendingAction)}
+                disabled={bulkBusy}
+              >
+                Confirm
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setPendingAction(null)}
+              >
+                Cancel
+              </Button>
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      {bulkMsg ? (
+        <p role="status" className="mt-2 text-sm" data-testid="bulk-result">
+          {bulkMsg}
+        </p>
+      ) : null}
+
       <div className="mt-2 overflow-x-auto">
         <table className="w-full min-w-[32rem] border-collapse text-sm" data-testid={testId}>
           <caption className="sr-only">{caption}</caption>
           <thead>
             <tr className="border-b border-border text-left">
+              {bulk ? (
+                <th scope="col" className={cn("w-8 pr-2", pad)}>
+                  <input
+                    type="checkbox"
+                    aria-label="Select all shown rows"
+                    checked={allVisibleSelected}
+                    onChange={toggleAll}
+                  />
+                </th>
+              ) : null}
               {shown.map((c) => {
                 const active = view.sort?.id === c.id ? view.sort : null;
                 return (
@@ -312,7 +565,23 @@ export function DataList<T>({
           </thead>
           <tbody>
             {visible.map((r) => (
-              <tr key={rowKey(r)} className="border-b border-border hover:bg-muted/60">
+              <tr
+                key={rowKey(r)}
+                className={cn(
+                  "border-b border-border hover:bg-muted/60",
+                  selected.has(rowKey(r)) && "bg-muted/60",
+                )}
+              >
+                {bulk ? (
+                  <td className={cn("w-8 pr-2", pad)}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${String((columns[0]!.text ?? columns[0]!.sort)?.(r) ?? rowKey(r))}`}
+                      checked={selected.has(rowKey(r))}
+                      onChange={() => toggleOne(r)}
+                    />
+                  </td>
+                ) : null}
                 {shown.map((c, i) =>
                   i === 0 ? (
                     <th key={c.id} scope="row" className={cn("pr-3 text-left font-medium", pad)}>

@@ -58,7 +58,7 @@ export function AccountSwitcher({
   }
 
   return (
-    <section aria-labelledby="accounts-h" className="mb-8 min-h-28 max-w-3xl">
+    <section aria-labelledby="accounts-h" className="mb-8 min-h-48 max-w-3xl sm:min-h-28">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="accounts-h" className="text-lg font-semibold">
           Your accounts
@@ -111,5 +111,5 @@ export function AccountSwitcher({
 
 /** Reserves the switcher's space while the account loads, so the page does not jump when it appears. */
 export function AccountSwitcherPlaceholder() {
-  return <div aria-hidden className="mb-8 min-h-28 max-w-3xl" />;
+  return <div aria-hidden className="mb-8 min-h-48 max-w-3xl sm:min-h-28" />;
 }

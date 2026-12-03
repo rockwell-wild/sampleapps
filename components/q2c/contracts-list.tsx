@@ -4,7 +4,8 @@ import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
-import { DataList, type Column } from "@/components/q2c/data-list";
+import { deleteMany } from "@/components/q2c/bulk-delete";
+import { DataList, type BulkAction, type Column } from "@/components/q2c/data-list";
 import { useAccountNames } from "@/components/q2c/use-account-names";
 import { apiFetch } from "@/lib/api/client";
 import { STATUS_LABEL } from "@/lib/contracts/state";
@@ -17,11 +18,30 @@ export function ContractsList() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const names = useAccountNames();
-  useEffect(() => {
+  const load = () =>
     apiFetch<{ data: Row[] }>("/api/v1/contracts")
       .then((r) => setRows(r.data))
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load contracts"));
+  useEffect(() => {
+    void load();
   }, []);
+
+  const bulk: BulkAction<Row>[] = [
+    {
+      id: "delete",
+      label: "Delete unsigned",
+      eligible: (c) => c.kind === "master" && ["draft", "in_review", "approved"].includes(c.status),
+      confirm: (n) => `Move ${n} unsigned contract${n === 1 ? "" : "s"} to the recycle bin?`,
+      run: async (list) => {
+        const msg = await deleteMany(
+          "contract",
+          list.map((c) => ({ id: c.id, label: c.number })),
+        );
+        await load();
+        return msg;
+      },
+    },
+  ];
 
   const columns: Column<Row>[] = [
     {
@@ -96,6 +116,7 @@ export function ContractsList() {
           rowKey={(c) => c.id}
           caption="Contracts in this demo session"
           exportName="contracts"
+          bulk={bulk}
           defaultSort={{ id: "updated", dir: "desc" }}
           filter={{
             label: "Filter by status",
