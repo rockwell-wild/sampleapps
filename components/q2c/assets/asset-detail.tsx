@@ -49,7 +49,7 @@ export function AssetDetail({ assetId }: { assetId: string }) {
         <Badge className="ml-2 align-middle capitalize">{asset.status}</Badge>
       </h1>
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="grid content-start gap-8">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-8">
           <section aria-labelledby="snap-h">
             <h2 id="snap-h" className="mb-2 text-lg font-semibold">
               Snapshot
@@ -77,7 +77,7 @@ export function AssetDetail({ assetId }: { assetId: string }) {
               </div>
               <div className="sm:col-span-2">
                 <dt className="text-xs text-muted-foreground">Configuration</dt>
-                <dd>{asset.configSummary}</dd>
+                <dd className="break-words">{asset.configSummary}</dd>
               </div>
             </dl>
           </section>
@@ -106,7 +106,9 @@ export function AssetDetail({ assetId }: { assetId: string }) {
             <h2 id="trace-h" className="mb-2 text-lg font-semibold">
               Price trace at signing
             </h2>
-            <TraceTable steps={asset.pricing.steps} currency={c} showMargin={showMargin} />
+            <div className="overflow-x-auto">
+              <TraceTable steps={asset.pricing.steps} currency={c} showMargin={showMargin} />
+            </div>
             {asset.pricing.schedule.length ? (
               <div className="mt-6">
                 <ScheduleTable
@@ -118,8 +120,10 @@ export function AssetDetail({ assetId }: { assetId: string }) {
             ) : null}
           </section>
         </div>
-        <RelatedRecords type="asset" id={asset.id} />
-        <ActivityPanel kind="asset" id={asset.id} />
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4">
+          <RelatedRecords type="asset" id={asset.id} />
+          <ActivityPanel kind="asset" id={asset.id} />
+        </div>
       </div>
     </>
   );

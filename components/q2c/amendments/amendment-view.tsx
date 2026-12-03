@@ -319,7 +319,7 @@ export function AmendmentView({ amendmentId }: { amendmentId: string }) {
       </div>
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="grid content-start gap-8">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-8">
           {amendment.mode === "terms" ? (
             <p className="rounded-md border border-border bg-muted p-3 text-sm">
               Edit the terms in the amendment document. Your changes appear as redlines against the
@@ -731,7 +731,7 @@ export function AmendmentView({ amendmentId }: { amendmentId: string }) {
           )}
         </div>
 
-        <div className="grid content-start gap-6">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
           <RelatedRecords type="amendment" id={amendment.id} />
           <ActivityPanel kind="amendment" id={amendment.id} />
           <section
