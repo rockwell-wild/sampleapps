@@ -211,8 +211,7 @@ export function AccountView() {
         <div>
           <h1 className="text-2xl font-bold">Account</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            A fictional customer, generated from seed{" "}
-            <code className="font-mono">{account.seed}</code>. Edit anything, or regenerate.
+            A fictional customer. Edit anything, or regenerate a new one.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -240,10 +239,13 @@ export function AccountView() {
           e.preventDefault();
           void save();
         }}
-        className="grid max-w-3xl gap-8"
+        className="grid max-w-3xl gap-4"
       >
-        <fieldset className="grid gap-4 sm:grid-cols-2">
-          <legend className="mb-2 text-lg font-semibold">Company</legend>
+        <fieldset className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2">
+          <legend className="sr-only">Company</legend>
+          <h2 aria-hidden className="text-base font-semibold sm:col-span-2">
+            Company
+          </h2>
           <Field id="name" label="Company name" error={show("name")} className="sm:col-span-2">
             {(p) => (
               <Input
@@ -309,7 +311,7 @@ export function AccountView() {
           <Field
             id="currency"
             label="Currency"
-            hint="Catalog prices convert at fixed demo rates."
+            hint="New orders use this currency at fixed demo rates. Existing orders keep theirs."
             error={show("currency")}
           >
             {(p) => (
@@ -326,8 +328,11 @@ export function AccountView() {
           </Field>
         </fieldset>
 
-        <fieldset className="grid gap-4 sm:grid-cols-2">
-          <legend className="mb-2 text-lg font-semibold">Address</legend>
+        <fieldset className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2">
+          <legend className="sr-only">Address</legend>
+          <h2 aria-hidden className="text-base font-semibold sm:col-span-2">
+            Address
+          </h2>
           <Field
             id="address-line1"
             label="Street"
@@ -392,8 +397,11 @@ export function AccountView() {
           </Field>
         </fieldset>
 
-        <fieldset className="grid gap-4 sm:grid-cols-2">
-          <legend className="mb-2 text-lg font-semibold">Billing contact</legend>
+        <fieldset className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2">
+          <legend className="sr-only">Billing contact</legend>
+          <h2 aria-hidden className="text-base font-semibold sm:col-span-2">
+            Billing contact
+          </h2>
           <Field id="contact-name" label="Name" error={show("billingContact.name")}>
             {(p) => (
               <Input

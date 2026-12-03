@@ -1,3 +1,4 @@
+import type { Order } from "@/lib/orders/types";
 import "server-only";
 import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
@@ -45,11 +46,13 @@ async function priceOps(ctx: HandlerCtx, a: Amendment, ops: AmendmentOp[], effec
   const account = await getRecord<Account>(ctx, "account", a.accountId);
   if (!account) throw notFound("Account");
   const assets = await ledgerForOrder(ctx, a.orderId);
+  // The order keeps the currency it was sold in, even if the account's currency changed since.
+  const currency = (await getRecord<Order>(ctx, "order", a.orderId))?.currency ?? account.currency;
   const r = computeDelta({
     assets,
     ops,
     effectiveDate,
-    currency: account.currency,
+    currency,
     customerType: account.customerType,
   });
   if (!r.ok)
