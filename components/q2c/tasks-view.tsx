@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
-import { DataList, type Column } from "@/components/q2c/data-list";
+import { DataList, type BulkAction, type Column } from "@/components/q2c/data-list";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -151,6 +151,51 @@ export function TasksView() {
 
   const open = (tasks ?? []).filter((t) => t.status === "open");
   const overdue = open.filter((t) => dueState(t, today) === "overdue").length;
+
+  const eachTask = async (list: TaskItem[], run: (t: TaskItem) => Promise<unknown>) => {
+    let ok = 0;
+    for (const t of list) {
+      try {
+        await run(t);
+        ok++;
+      } catch {
+        /* counted below */
+      }
+    }
+    await load();
+    return { ok, failed: list.length - ok };
+  };
+  const bulk: BulkAction<TaskItem>[] = (
+    [
+      ["done", "Mark done", "open", "marked done"],
+      ["reopen", "Reopen", "done", "reopened"],
+    ] as const
+  ).map(([id, label, from, past]) => ({
+    id,
+    label,
+    eligible: (t: TaskItem) => t.source === "manual" && t.status === from,
+    run: async (list: TaskItem[]) => {
+      const r = await eachTask(list, (t) =>
+        apiFetch(`/api/v1/tasks/${t.id}`, {
+          method: "PATCH",
+          body: { status: id === "done" ? "done" : "open" },
+        }),
+      );
+      return `${r.ok} ${past}${r.failed ? `, ${r.failed} failed` : ""}.`;
+    },
+  }));
+  bulk.push({
+    id: "delete",
+    label: "Delete",
+    eligible: (t) => t.source === "manual",
+    confirm: (n) => `Delete ${n} task${n === 1 ? "" : "s"}? This cannot be undone.`,
+    run: async (list) => {
+      const r = await eachTask(list, (t) =>
+        apiFetch(`/api/v1/tasks/${t.id}`, { method: "DELETE" }),
+      );
+      return `${r.ok} deleted${r.failed ? `, ${r.failed} failed` : ""}.`;
+    },
+  });
 
   const columns: Column<TaskItem>[] = [
     {
@@ -299,6 +344,7 @@ export function TasksView() {
           caption="Tasks in this demo session"
           testId="tasks-table"
           exportName="tasks"
+          bulk={bulk}
           defaultSort={{ id: "due", dir: "asc" }}
           filter={{
             label: "Filter by status",
