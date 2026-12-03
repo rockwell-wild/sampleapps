@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { SlidersHorizontal, Trash2 } from "lucide-react";
 import { KeyFigures, RecordHeader, RecordLayout } from "@/components/q2c/record-layout";
+import { ApprovalCard } from "@/components/q2c/approval-card";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { orderTotal } from "@/components/q2c/orders-view";
 import { ActivityPanel } from "@/components/q2c/activity-panel";
@@ -20,6 +21,7 @@ import type { Account } from "@/lib/accounts/schema";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
 import type { Contract } from "@/lib/contracts/types";
 import { FileSignature } from "lucide-react";
+import { canGenerateContract } from "@/lib/orders/approval";
 import { formatBps, formatMoney } from "@/lib/money";
 import type { Order } from "@/lib/orders/types";
 import { useQtcUi } from "@/lib/q2c/store";
@@ -301,6 +303,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         }
         rail={
           <>
+            <ApprovalCard order={order} onChange={setOrder} />
             <section
               aria-labelledby="totals-h"
               className="rounded-2xl border border-border bg-card p-5"
@@ -337,7 +340,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                 size="lg"
                 className="mt-4 w-full"
                 onClick={generateContract}
-                disabled={generating || order.lines.length === 0}
+                disabled={generating || order.lines.length === 0 || !canGenerateContract(order)}
               >
                 <FileSignature aria-hidden className="size-4" />
                 {generating ? "Generating…" : "Generate contract"}
@@ -349,7 +352,11 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               ) : null}
             </section>
             <RelatedRecords type="order" id={order.id} refreshKey={generating ? 1 : 0} />
-            <ActivityPanel kind="order" id={order.id} refreshKey={generating ? 1 : 0} />
+            <ActivityPanel
+              kind="order"
+              id={order.id}
+              refreshKey={order.rev * 2 + (generating ? 1 : 0)}
+            />
           </>
         }
       />

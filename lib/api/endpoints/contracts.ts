@@ -12,6 +12,7 @@ import {
 import { signatureMarkSchema } from "@/lib/contracts/signature-mark";
 import { canTransition, isEditable, nextStatuses } from "@/lib/contracts/state";
 import { TERM_IDS } from "@/lib/contracts/optional-terms";
+import { approvalState, canGenerateContract } from "@/lib/orders/approval";
 import { generateContractDoc } from "@/lib/contracts/template";
 import {
   MAX_DOC_BYTES,
@@ -168,6 +169,13 @@ export const createContract = defineEndpoint({
         409,
         "order_empty",
         "Add at least one line to the order before generating a contract",
+      );
+    if (!canGenerateContract(order))
+      throw new ApiError(
+        409,
+        "approval_required",
+        "Discounts above the approval limit need approval before a contract can be generated",
+        { state: approvalState(order) },
       );
     const existing = (await listRecords<Contract>(ctx, "contract")).find(
       (c) => c.orderId === order.id && c.kind === "master",
