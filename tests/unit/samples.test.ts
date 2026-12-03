@@ -11,6 +11,9 @@ const ep = {
   ...(await import("@/lib/api/endpoints/orders")),
   ...(await import("@/lib/api/endpoints/tasks")),
   ...(await import("@/lib/api/endpoints/search")),
+  ...(await import("@/lib/api/endpoints/contracts")),
+  ...(await import("@/lib/api/endpoints/amendments")),
+  ...(await import("@/lib/api/endpoints/assets")),
 };
 const { __resetMemoryLimiter } = await import("@/lib/rate-limit");
 const { newSessionId, signSessionId } = await import("@/lib/session/sign");
@@ -69,6 +72,48 @@ describe("sample data", () => {
     expect(
       (await call(ep.loadSample, "POST", "/api/v1/samples", { kind: "large-order" })).status,
     ).toBe(409);
+  });
+
+  it("loads closed-won deals with discounts, waiting contracts and amendments, once", async () => {
+    const r = await call(ep.loadSample, "POST", "/api/v1/samples", { kind: "deals" });
+    expect(r.status).toBe(201);
+    const orders = (await call(ep.listOrders, "GET", "/api/v1/orders")).body.data;
+    const won = orders.filter((o: any) => o.status === "active");
+    expect(won).toHaveLength(6);
+    // discounts are recorded on the won lines and grow with deal size
+    const pinecrest = won
+      .flatMap((o: any) => o.lines)
+      .filter((l: any) => l.productId === "pinecrest-analytics")
+      .sort((a: any, b: any) => a.qty - b.qty);
+    expect(pinecrest.every((l: any) => l.adjust?.discountBps > 0)).toBe(true);
+    expect(pinecrest[0].adjust.discountBps).toBeLessThan(pinecrest.at(-1).adjust.discountBps);
+
+    const contracts = (await call(ep.listContracts, "GET", "/api/v1/contracts")).body.data;
+    const status = (s: string) =>
+      contracts.filter((c: any) => c.kind === "master" && c.status === s);
+    expect(status("active")).toHaveLength(6);
+    expect(status("in_review")).toHaveLength(1);
+    expect(status("approved")).toHaveLength(1);
+    expect(
+      contracts.filter((c: any) => c.kind === "amendment" && c.status === "active"),
+    ).toHaveLength(2);
+
+    const amds = (await call(ep.listAmendments, "GET", "/api/v1/amendments")).body.data;
+    expect(amds.filter((a: any) => a.status === "active")).toHaveLength(2);
+    expect(amds.filter((a: any) => a.status === "draft")).toHaveLength(1);
+
+    // the pipeline deal above 20% has its approval recorded
+    const pipeline = orders.find((o: any) => o.status === "draft" && o.approvals?.length);
+    expect(pipeline.approvals.at(-1).action).toBe("approved");
+
+    expect((await call(ep.loadSample, "POST", "/api/v1/samples", { kind: "deals" })).status).toBe(
+      409,
+    );
+  });
+
+  it("loads every example together within the record limit", async () => {
+    for (const kind of ["portfolio", "deals", "large-order"])
+      expect((await call(ep.loadSample, "POST", "/api/v1/samples", { kind })).status).toBe(201);
   });
 
   it("validates the kind", async () => {

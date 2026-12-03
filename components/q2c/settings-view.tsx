@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { Download, Globe, RotateCcw, Table2 } from "lucide-react";
+import { Download, Globe, Handshake, RotateCcw, Table2 } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api/client";
@@ -118,7 +118,7 @@ export function SettingsView() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
-  const [loading, setLoading] = useState<"portfolio" | "large-order" | null>(null);
+  const [loading, setLoading] = useState<"portfolio" | "large-order" | "deals" | null>(null);
   const [sampleError, setSampleError] = useState<string | null>(null);
 
   async function exportAll() {
@@ -141,7 +141,7 @@ export function SettingsView() {
     }
   }
 
-  async function loadSample(kind: "portfolio" | "large-order") {
+  async function loadSample(kind: "portfolio" | "large-order" | "deals") {
     setLoading(kind);
     setSampleError(null);
     try {
@@ -153,12 +153,16 @@ export function SettingsView() {
         message:
           kind === "portfolio"
             ? "Loaded the multi-currency portfolio."
-            : "Loaded a 240 line order.",
+            : kind === "deals"
+              ? "Loaded the closed-won deals."
+              : "Loaded a 240 line order.",
       });
       router.push(
-        kind === "portfolio"
-          ? "/quote-to-cash/orders"
-          : `/quote-to-cash/orders/${r.orderIds[0]}/sheet`,
+        kind === "large-order"
+          ? `/quote-to-cash/orders/${r.orderIds[0]}/sheet`
+          : kind === "deals"
+            ? "/quote-to-cash/contracts"
+            : "/quote-to-cash/orders",
       );
     } catch (e) {
       setSampleError(e instanceof Error ? e.message : "Could not load the example");
@@ -251,6 +255,22 @@ export function SettingsView() {
                 Customers in Japan (JPY), Germany (EUR) and the UK (GBP) with signed contracts and
                 assets, a renewal due soon, a note and a task, plus a US prospect with a draft
                 order.
+              </p>
+            </div>
+            <div>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={loading !== null}
+                onClick={() => void loadSample("deals")}
+              >
+                <Handshake aria-hidden className="size-4" />
+                Load closed-won deals
+              </Button>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Six signed deals with their negotiated discounts, two contracts waiting in review
+                and approved, two signed amendments and one open. Smart Price uses these as
+                evidence.
               </p>
             </div>
             <div>
