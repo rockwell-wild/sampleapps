@@ -22,6 +22,7 @@ import { ApiPanel, usePanelInsets } from "@/components/q2c/api-panel/api-panel";
 import { JourneyBar } from "@/components/q2c/journey-bar";
 import { AboutDrawer } from "@/components/about/about-drawer";
 import { ChatDrawer, ChatToggle } from "@/components/q2c/chat/chat-drawer";
+import { CommandPalette } from "@/components/q2c/command-palette";
 import { Toaster } from "@/components/q2c/toaster";
 import { cn } from "@/lib/utils";
 
@@ -113,6 +114,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
               {resetError}
             </p>
           ) : null}
+          <CommandPalette />
           <AboutDrawer app="q2c" />
           <ChatToggle />
           <Button variant="outline" size="sm" onClick={reset} disabled={resetting}>
