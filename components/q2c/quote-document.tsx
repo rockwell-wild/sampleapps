@@ -99,9 +99,9 @@ export function QuoteDocument({ orderId }: { orderId: string }) {
             Use Print, then choose Save as PDF. Only the document is printed.
           </p>
           <div className="flex items-center gap-3">
-            <Link href={`/quote-to-cash/orders/${order.id}`} className="text-link underline">
-              Back to order
-            </Link>
+            <Button asChild variant="outline">
+              <Link href={`/quote-to-cash/orders/${order.id}`}>Back to order</Link>
+            </Button>
             <Button onClick={() => window.print()}>
               <Printer aria-hidden className="size-4" /> Print or save as PDF
             </Button>
