@@ -104,12 +104,14 @@ describe("what is sent to the provider", () => {
       "sign_contract",
       "amend_contract",
       "amend_lines",
+      "invite_reviewer",
+      "list_contract_terms",
       "list_related",
       "list_records",
     ]) {
       expect(names).toContain(n);
     }
-    expect(names.length).toBeLessThanOrEqual(20);
+    expect(names.length).toBeLessThanOrEqual(22);
   });
 
   it("replays only the recent window of the stored conversation", async () => {

@@ -439,6 +439,34 @@ describe("confirmation is enforced by the server, never by the model", () => {
     expect(r.pending).toBeUndefined();
   });
 
+  it("list_contract_terms is read-only and recommends terms for the order", async () => {
+    await approvedContract();
+    const out = toolOutputs(await turn("Show the optional terms"))[0]!;
+    expect(out.ok).toBe(true);
+    expect(out.data.terms.length).toBeGreaterThan(5);
+    expect(out.data.recommended).toContain("auto-renewal"); // Software order
+    expect(out.pending).toBeUndefined();
+  });
+
+  it("invite_reviewer waits for confirmation, then invites through the real handler", async () => {
+    const { id } = await approvedContract();
+    const ask = toolOutputs(await turn("Invite Sam Reviewer (sam@example.test)"))[0]!;
+    expect(ask.pending).toMatchObject({ kind: "invite_reviewer" });
+    expect((await get(id)).reviewers ?? []).toHaveLength(0); // nothing happens until Confirm
+
+    const r = await decide(ask.pending.actionId, "confirm");
+    expect(r.body.action.status).toBe("confirmed");
+    expect(r.body.events.map((e: any) => e.method)).toEqual(["POST"]);
+    const c = await get(id);
+    expect(c.reviewers).toHaveLength(1);
+    expect(c.reviewers[0]).toMatchObject({ email: "sam@example.test", name: "Sam Reviewer" });
+
+    // a second invite for the same address is refused before any card is shown
+    const dup = toolOutputs(await turn("Invite Sam Again (sam@example.test)"))[0]!;
+    expect(dup).toMatchObject({ ok: false, error: { code: "already_invited" } });
+    expect(dup.pending).toBeUndefined();
+  });
+
   it("amend terms and amend lines also wait for confirmation, then run through the real handlers", async () => {
     const { id } = await approvedContract();
     await approve(id);

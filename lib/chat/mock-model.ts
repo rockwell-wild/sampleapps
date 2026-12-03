@@ -122,6 +122,18 @@ export function decide(prompt: Msg[]): Decision {
     return ctr
       ? { tool: "sign_contract", args: { contractId: ctr, typedName: sign[1]!.trim() } }
       : { text: "I need a contract first." };
+  const invite = /invite (.+?) \(([^)\s]+@[^)\s]+)\)/i.exec(user);
+  if (invite)
+    return ctr
+      ? {
+          tool: "invite_reviewer",
+          args: { contractId: ctr, name: invite[1]!.trim(), email: invite[2] },
+        }
+      : { text: "I need a contract first." };
+  if (/(list|show) .*terms/.test(u))
+    return ord
+      ? { tool: "list_contract_terms", args: { orderId: ord } }
+      : { text: "I need an order first." };
   if (/amend (the )?terms/.test(u))
     return ctr
       ? { tool: "amend_contract", args: { contractId: ctr } }

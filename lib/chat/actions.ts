@@ -4,7 +4,7 @@ import {
   createAmendmentContract,
   patchAmendment,
 } from "@/lib/api/endpoints/amendments";
-import { getContract, signContractEndpoint } from "@/lib/api/endpoints/contracts";
+import { getContract, inviteReviewer, signContractEndpoint } from "@/lib/api/endpoints/contracts";
 import type { Amendment, AmendmentOp } from "@/lib/amendments/types";
 import type { Contract } from "@/lib/contracts/types";
 import { getRecord } from "@/lib/data/records";
@@ -55,6 +55,21 @@ export async function executePending(rc: RunCtx, a: PendingAction): Promise<Acti
     );
     if (isError(r)) return fail(r.body.error.code, r.body.error.message);
     return { ok: true, card: contractCard(r.body as Contract) };
+  }
+
+  if (a.kind === "invite_reviewer") {
+    const contractId = String(a.args.contractId);
+    const r = await runEndpoint(
+      rc,
+      inviteReviewer,
+      { name: a.args.name, email: a.args.email, message: a.args.message },
+      { id: contractId },
+    );
+    if (isError(r)) return fail(r.body.error.code, r.body.error.message);
+    const c = await loadContract(rc, contractId);
+    return c
+      ? { ok: true, card: contractCard(c) }
+      : fail("not_found", "The contract no longer exists.");
   }
 
   if (a.kind === "amend_terms") {

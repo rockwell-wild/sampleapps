@@ -225,6 +225,34 @@ test.describe("working through the assistant", () => {
     await axe(page);
   });
 
+  test("inviting a reviewer needs confirmation, then the contract moves to In review", async ({
+    page,
+  }) => {
+    await openAssistant(page);
+    for (const m of [
+      "Create a new account",
+      "Create an order",
+      "Add 120 analytics seats",
+      "Generate the contract",
+    ])
+      await say(page, m);
+    await say(page, "Show the optional terms");
+    await say(page, "Invite Sam Reviewer (sam@example.test)");
+
+    const confirm = page.getByTestId("confirm-card");
+    await expect(confirm).toContainText("Invite Sam Reviewer");
+    await expect(confirm).toContainText("No email is sent");
+    const contract = async () =>
+      (await (await page.request.get("/api/v1/contracts")).json()).data.at(-1);
+    expect((await contract()).reviewers ?? []).toHaveLength(0);
+    await axe(page);
+
+    await confirm.getByRole("button", { name: "Confirm" }).click();
+    await expect(page.getByTestId("confirm-status")).toHaveText("Confirmed");
+    await expect(confirm.getByTestId("chat-card")).toContainText("In Review");
+    expect((await contract()).reviewers).toHaveLength(1);
+  });
+
   test("Cancel leaves everything untouched", async ({ page }) => {
     await openAssistant(page);
     for (const m of [

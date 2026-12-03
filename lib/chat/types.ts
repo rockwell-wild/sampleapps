@@ -18,7 +18,7 @@ export interface ChatCard {
   redline?: { before: string; after: string; changeId: string };
 }
 
-export type PendingKind = "sign" | "amend_terms" | "amend_lines";
+export type PendingKind = "sign" | "amend_terms" | "amend_lines" | "invite_reviewer";
 
 /** A sign or amend action waiting for the user's explicit confirmation. The model cannot confirm it. */
 export interface PendingCard {
