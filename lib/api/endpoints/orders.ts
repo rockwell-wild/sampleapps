@@ -5,6 +5,13 @@ import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
 import { getRecord, listRecords, newId, putRecord } from "@/lib/data/records";
 import { MAX_LINES_PER_ORDER, type Order, type OrderLine } from "@/lib/orders/types";
+import {
+  APPROVAL_COMMENT_MAX,
+  MAX_APPROVAL_ENTRIES,
+  approvalState,
+  fingerprint,
+  type ApprovalEntry,
+} from "@/lib/orders/approval";
 import { assertDraft, buildLine, repriceLine } from "@/lib/orders/lines";
 import { adjustSchema, lineInputSchema } from "./schemas";
 
@@ -246,5 +253,62 @@ export const removeOrderLinesBatch = defineEndpoint({
       false,
     );
     return json({ rev, removed: order.lines.length - lines.length });
+  },
+});
+
+/**
+ * POST /api/v1/orders/:id/approval : request, approve or reject the order's discounts. Approvals
+ * are tied to the exact discounted lines, so changing them afterwards asks for approval again.
+ * In this demo one visitor plays both the requester and the approver.
+ */
+export const decideOrderApproval = defineEndpoint({
+  name: "orders.approval",
+  method: "POST",
+  path: "/api/v1/orders/:id/approval",
+  input: z.strictObject({
+    action: z.enum(["request", "approve", "reject"]),
+    comment: z.string().trim().max(APPROVAL_COMMENT_MAX).optional(),
+  }),
+  async run(ctx, input) {
+    const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
+    if (!order) throw notFound("Order");
+    await assertDraft(ctx, order);
+    const state = approvalState(order);
+    const allowed =
+      input.action === "request"
+        ? state === "required" || state === "rejected"
+        : state === "pending";
+    if (!allowed)
+      throw new ApiError(
+        409,
+        "invalid_state",
+        `Cannot ${input.action} while approval is ${state}`,
+        {
+          state,
+        },
+      );
+    const history = order.approvals ?? [];
+    if (history.length >= MAX_APPROVAL_ENTRIES)
+      throw new ApiError(409, "limit_reached", "Approval history is full for this order");
+    const entry: ApprovalEntry = {
+      at: now(),
+      action:
+        input.action === "request"
+          ? "requested"
+          : input.action === "approve"
+            ? "approved"
+            : "rejected",
+      actor: input.action === "request" ? "Sales rep (you)" : "Deal desk approver (demo)",
+      ...(input.comment ? { comment: input.comment } : {}),
+      fingerprint: fingerprint(order),
+    };
+    const updated: Order = {
+      ...order,
+      approvals: [...history, entry],
+      rev: order.rev + 1,
+      updatedAt: now(),
+    };
+    await putRecord(ctx, "order", updated, false);
+    return json(updated);
   },
 });

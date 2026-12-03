@@ -1,5 +1,6 @@
 import type { CustomerType } from "@/lib/catalog/types";
 import type { Currency } from "@/lib/money";
+import type { ApprovalEntry } from "./approval";
 import type { PriceAdjust, PricedLine } from "@/lib/pricing/types";
 
 export interface OrderLine {
@@ -29,6 +30,8 @@ export interface Order {
   /** Set when the order's contract is signed. */
   contractId?: string | null;
   lines: OrderLine[];
+  /** Discount approval history, oldest first. */
+  approvals?: ApprovalEntry[];
   rev: number;
   createdAt: string;
   updatedAt: string;

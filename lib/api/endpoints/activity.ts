@@ -76,6 +76,18 @@ export const activityEndpoint = defineEndpoint({
       ev.push(...edited(rec));
     }
     if (kind === "order") {
+      for (const a of (rec as unknown as Order).approvals ?? [])
+        ev.push({
+          at: a.at,
+          type: "status",
+          title:
+            a.action === "requested"
+              ? "Discount approval requested"
+              : a.action === "approved"
+                ? "Discounts approved"
+                : "Discounts rejected",
+          detail: [a.actor, a.comment].filter(Boolean).join(": "),
+        });
       for (const c of contracts.filter((x) => x.orderId === id))
         ev.push(
           child(c.createdAt, `Contract ${c.number} generated`, `/quote-to-cash/contracts/${c.id}`),
