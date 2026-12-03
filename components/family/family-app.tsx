@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronsDownUp, ChevronsUpDown, History, Minus, Plus, UserPlus } from "lucide-react";
@@ -16,7 +17,6 @@ import {
   RelationshipFinder,
 } from "@/components/family/side-panels";
 import { SourcesPanel } from "@/components/family/sources-panel";
-import { TimelineView } from "@/components/family/timeline-view";
 import { collapseAllIds, collapseBeyond, generationsBelow } from "@/lib/family/expand";
 import { TreeCanvas } from "@/components/family/tree-canvas";
 import { buildGraph } from "@/lib/family/graph";
@@ -42,6 +42,19 @@ const MODES: Array<{ id: ViewMode; label: string; hint: string }> = [
     hint: "Only the centered person and their descendants",
   },
 ];
+
+// The timeline is only fetched when it is opened.
+const TimelineView = dynamic(
+  () => import("@/components/family/timeline-view").then((m) => m.TimelineView),
+  {
+    ssr: false,
+    loading: () => (
+      <p role="status" className="text-sm text-muted-foreground">
+        Loading timeline…
+      </p>
+    ),
+  },
+);
 
 type Tab = "person" | "people" | "relationship" | "builder" | "sources" | "checks";
 

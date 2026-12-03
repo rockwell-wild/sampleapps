@@ -224,7 +224,7 @@ A privacy-first family tree app. **Everything runs in the browser.** There is no
 
 **Accessibility**: skip link, landmarks, visible focus, keyboard operation everywhere (including the tree and the redline editor), `prefers-reduced-motion` respected, and axe (WCAG 2.2 AA tags) runs in light and dark mode on the landing page, tour, Quote-to-Cash pages, API panel, assistant, Family Tree tabs and both About drawers.
 
-**Performance** (Lighthouse 12, production build served locally, performance score, mobile emulation with throttling / desktop preset): landing 96 / 100, tour 95 / 100, Family Tree 90 / 100, Quote-to-Cash account 86 / 100. Accessibility is 100 on all of them. The Family Tree starts from the sample tree so the server-rendered page matches a first visit (no layout shift). Numbers vary by machine; re-run with `npx lighthouse http://localhost:3000 [--preset=desktop]` against `npm run build && npm start`.
+**Performance** (Lighthouse 12, production build served locally, performance score, mobile emulation with throttling / desktop preset): landing 96 / 100, tour 97 / 100, Family Tree 92 / 100, Quote-to-Cash account 90 / 100. Accessibility is 100 on all of them. The Family Tree starts from the sample tree so the server-rendered page matches a first visit (no layout shift), and the timeline is loaded only when opened. The account page reserves space for the account list so nothing jumps when it loads (CLS 0). Numbers vary by machine; re-run with `npx lighthouse http://localhost:3000 [--preset=desktop]` against `npm run build && npm start`.
 
 ## Environment variables
 
