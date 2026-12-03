@@ -254,6 +254,9 @@ describe("tools, streaming and server-held history", () => {
     expect(outs.filter((o) => o.ok)).toHaveLength(8);
     expect(outs.at(-1)).toMatchObject({ ok: false, error: { code: "tool_limit" } });
     expect(toolNames(chunks).length).toBeLessThanOrEqual(9);
+    // the visitor is told the message hit a cap
+    expect(JSON.stringify(chunks)).toContain('"type":"data-limit"');
+    expect(JSON.stringify(chunks)).toContain('"kind":"tools"');
   });
 
   it("an off-topic request is declined by the (scripted) model without tools", async () => {

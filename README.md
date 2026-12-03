@@ -161,7 +161,9 @@ A tool-calling chatbot built with the Vercel AI SDK (v7) and the direct `@ai-sdk
 | Llama 3.3 70B Versatile    | $0.59  | $0.79  |              |
 | Qwen 3.6 27B               | $0.60  | $3.00  |              |
 
-The caps are in tokens, so cost is bounded whatever the price. Worst case, billing every token at the dearer rate: the default 500,000-token daily budget costs at most $0.30 a day on GPT-OSS 120B (about $9 over 30 days), $0.40 on Llama 3.3 70B and $1.50 on Qwen 3.6 27B; one turn at the 24,000-token cap is at most about $0.014 on the default model. Real spend is lower because input tokens are cheaper than output tokens.
+The defaults are sized for Groq's free plan on the default model (30 requests/min, 1,000 requests/day, 8,000 tokens/min, 200,000 tokens/day per the [Groq rate limits](https://console.groq.com/docs/rate-limits); check your own limits page). The 150,000-token daily budget leaves headroom under the 200,000 daily cap. The per-minute cap is Groq's and cannot be enforced here: a busy minute returns a 429, which the chat explains to the visitor. To keep multi-step turns under that per-minute cap, each request sends only the tools that fit the conversation (`lib/chat/tool-select.ts`: keywords in the last two messages plus recently used tools, all tools when there is no signal), which cuts the tool schemas from about 3,000 tokens to roughly 700 to 1,200 per step, and tool results replayed to the model are trimmed to 3,500 characters. If you move to a paid tier, raise `CHAT_DAILY_TOKEN_BUDGET`.
+
+The caps are in tokens, so cost is bounded whatever the price. Worst case, billing every token at the dearer rate: the default 150,000-token daily budget costs at most $0.09 a day on GPT-OSS 120B (about $2.70 over 30 days), $0.12 on Llama 3.3 70B and $0.45 on Qwen 3.6 27B; one turn at the 16,000-token cap is at most about $0.01 on the default model. Real spend is lower because input tokens are cheaper than output tokens.
 
 **Tools** map one-to-one to the handlers the UI uses (`runEndpoint` calls the same `defineEndpoint` handlers in-process, with the same validation, and reports each call to the API panel as a chatbot call): create and update account, create order, search catalog, configure product (rules), price line, add line, generate contract, read contract, suggest a contract edit (a tracked change attributed to "Assistant"), accept or reject a change, send for signature, sign, amend contract terms, amend line items, list and search records, list related records. After a change, the result is shown inline as a record card with an Open link; contract edits include a mini redline preview.
 
@@ -178,10 +180,10 @@ The caps are in tokens, so cost is bounded whatever the price. Worst case, billi
 | Input                     | strict zod, 2,000 characters, 8 KB body, only the new message is accepted |
 | Per IP                    | 10 messages per hour, 40 per day                                          |
 | Per session               | 30 messages per 24 hours                                                  |
-| Per turn                  | max 8 tool calls, 800 output tokens, 24,000 tokens, 45 second timeout     |
+| Per turn                  | max 8 tool calls, 800 output tokens, 16,000 tokens, 45 second timeout     |
 | Context sent to the model | last 12 messages (more are stored, 40 and 200 KB max)                     |
-| Global daily token budget | `CHAT_DAILY_TOKEN_BUDGET`, default 500,000 per UTC day                    |
-| Per-IP daily token budget | 60,000                                                                    |
+| Global daily token budget | `CHAT_DAILY_TOKEN_BUDGET`, default 150,000 per UTC day                    |
+| Per-IP daily token budget | 40,000                                                                    |
 
 The token budgets are enforced by atomic reservation: 12,000 tokens are reserved with `INCRBY` before a turn (rolled back if over the cap) and settled to real usage afterwards, also when the client disconnects. If Redis is unavailable the request is refused. Visitors see plain explanations for every limit, not generic errors, and a provider 429 becomes "The assistant is busy" without leaking provider text.
 
@@ -245,7 +247,7 @@ A privacy-first family tree app. **Everything runs in the browser.** There is no
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`     | store, rate limits, budgets | Required in production unless `ALLOW_MEMORY_STORE=1`. |
 | `GROQ_API_KEY`                                           | `/api/chat` only            | Server only, never logged or sent to the client.      |
 | `CHAT_ENABLED`                                           | chat kill switch            | `false` disables the assistant.                       |
-| `CHAT_DAILY_TOKEN_BUDGET`                                | chat cost cap               | Default 500,000 tokens per UTC day.                   |
+| `CHAT_DAILY_TOKEN_BUDGET`                                | chat cost cap               | Default 150,000 tokens per UTC day.                   |
 | `ALLOW_MEMORY_STORE`                                     | local and CI                | Never set in production.                              |
 | `RATE_LIMIT_MULTIPLIER`, `ALLOW_CHAT_MOCK`, `CHAT_BOTID` | test server only            | Ignored when `VERCEL` is set.                         |
 

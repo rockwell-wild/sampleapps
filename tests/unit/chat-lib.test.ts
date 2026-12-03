@@ -49,11 +49,11 @@ describe("token budget", () => {
 
   it("per-IP cap: one address cannot use more than its daily share, and the global reservation is released", async () => {
     const s = createMemoryStore();
-    for (let i = 0; i < 5; i++) expect((await reserve(s, "same", 12_000)).ok).toBe(true); // 60,000
-    const over = await reserve(s, "same", 12_000);
+    for (let i = 0; i < 5; i++) expect((await reserve(s, "same", 8_000)).ok).toBe(true); // 40,000
+    const over = await reserve(s, "same", 8_000);
     expect(over).toEqual({ ok: false, reason: "ip" });
-    expect(await s.get(`chat:tok:g:${day}`)).toBe("60000");
-    expect((await reserve(s, "other", 12_000)).ok).toBe(true); // a different IP is unaffected
+    expect(await s.get(`chat:tok:g:${day}`)).toBe("40000");
+    expect((await reserve(s, "other", 8_000)).ok).toBe(true); // a different IP is unaffected
   });
 
   it("budgets are per UTC day", async () => {
@@ -72,7 +72,7 @@ describe("token budget", () => {
     expect((await budgetState(s)).state).toBe("ok");
     await s.incrBy(`chat:tok:g:${day}`, 80_000, 100);
     expect((await budgetState(s)).state).toBe("low");
-    await s.incrBy(`chat:tok:g:${day}`, 10_000, 100); // 90,000 + 12,000 reserve > 100,000
+    await s.incrBy(`chat:tok:g:${day}`, 15_000, 100); // 95,000 + 8,000 reserve > 100,000
     expect((await budgetState(s)).state).toBe("exhausted");
     vi.unstubAllEnvs();
   });
@@ -128,7 +128,7 @@ describe("config flags", () => {
     vi.unstubAllEnvs();
     expect(chatEnabled()).toBe(true);
     expect(modelId()).toBe("openai/gpt-oss-120b");
-    expect(dailyBudget()).toBe(500_000);
+    expect(dailyBudget()).toBe(150_000);
     vi.stubEnv("CHAT_ENABLED", "off");
     vi.stubEnv("GROQ_MODEL", " llama-3.3-70b-versatile ");
     vi.stubEnv("CHAT_DAILY_TOKEN_BUDGET", "123456");
@@ -136,8 +136,12 @@ describe("config flags", () => {
     expect(modelId()).toBe("llama-3.3-70b-versatile");
     expect(dailyBudget()).toBe(123_456);
     vi.stubEnv("CHAT_DAILY_TOKEN_BUDGET", "nonsense");
-    expect(dailyBudget()).toBe(500_000);
+    expect(dailyBudget()).toBe(150_000);
     vi.unstubAllEnvs();
+  });
+  it("defaults stay inside Groq's free plan for the default model (200,000 tokens/day)", () => {
+    expect(CHAT.defaultDailyBudget).toBeLessThanOrEqual(200_000 * 0.8);
+    expect(CHAT.turnReserve).toBeLessThanOrEqual(CHAT.turnTokenCap);
   });
   it("the mock model and the bot-check opt-out never apply on Vercel", () => {
     vi.stubEnv("ALLOW_CHAT_MOCK", "1");
@@ -156,8 +160,10 @@ describe("config flags", () => {
       maxToolCallsPerTurn: 8,
       maxMessageChars: 2000,
       historyWindow: 12,
-      ipDailyTokens: 60_000,
-      defaultDailyBudget: 500_000,
+      ipDailyTokens: 40_000,
+      defaultDailyBudget: 150_000,
+      turnTokenCap: 16_000,
+      turnReserve: 8_000,
     });
   });
 });

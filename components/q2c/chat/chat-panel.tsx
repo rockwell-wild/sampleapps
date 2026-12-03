@@ -92,6 +92,7 @@ function Message({ m }: { m: ChatUIMessage }) {
 export default function ChatPanel({ onClose }: { onClose: () => void }) {
   const [status, setStatus] = useState<ChatStatus | null>(null);
   const [error, setError] = useState<ChatErrorInfo | null>(null);
+  const [turnLimit, setTurnLimit] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -120,6 +121,12 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
     transport,
     onData: (part) => {
       // Tool calls the assistant makes on the server stream in here and join the API panel.
+      if (part.type === "data-limit")
+        setTurnLimit(
+          part.data.kind === "turn"
+            ? "This answer hit the per-message size limit and may be cut short. Ask for the next step to continue."
+            : "This message used the maximum number of tool calls. Ask again to continue.",
+        );
       if (part.type === "data-apilog")
         useApiLog.getState().push({ ...part.data, source: "chatbot" });
     },
@@ -191,12 +198,17 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
           ? "The assistant has reached its daily budget. It resets at midnight UTC."
           : status.messagesLeft === 0
             ? `You have used all ${status.limits.messagesPerSession} assistant messages for today.`
-            : null;
+            : status.budget === "low"
+              ? "The assistant is close to today's usage limit. It may stop until midnight UTC."
+              : status.messagesLeft <= 3
+                ? `${status.messagesLeft} assistant message${status.messagesLeft === 1 ? "" : "s"} left today.`
+                : null;
 
   function send(text: string) {
     const t = text.trim();
     if (!t || busy || blocked) return;
     setError(null);
+    setTurnLimit(null);
     setInput("");
     void sendMessage({ text: t });
   }
@@ -210,6 +222,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
     }
     setMessages([]);
     setError(null);
+    setTurnLimit(null);
   }
 
   const max = status?.limits.maxMessageChars ?? 2000;
@@ -296,6 +309,14 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
           {error ? (
             <p role="alert" className="mb-2 text-xs text-danger" data-testid="chat-error">
               {error.message}
+            </p>
+          ) : turnLimit ? (
+            <p
+              role="status"
+              className="mb-2 text-xs text-muted-foreground"
+              data-testid="chat-turn-limit"
+            >
+              {turnLimit}
             </p>
           ) : notice ? (
             <p

@@ -2,7 +2,10 @@ import type { UIMessage } from "ai";
 import type { ApiLogEvent } from "@/lib/api/types";
 
 /** Messages carry transient `data-apilog` parts so tool calls reach the API panel. */
-export type ChatUIMessage = UIMessage<never, { apilog: ApiLogEvent }>;
+export type ChatUIMessage = UIMessage<
+  never,
+  { apilog: ApiLogEvent; limit: { kind: "turn" | "tools" } }
+>;
 
 /** A record shown inline in the chat after a tool changes (or finds) something. */
 export interface ChatCard {
