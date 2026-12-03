@@ -52,6 +52,8 @@ export const accountFieldsSchema = z.strictObject({
 export type AccountFields = z.infer<typeof accountFieldsSchema>;
 
 export interface Account extends AccountFields {
+  /** Field level change history, oldest first. */
+  history?: import("@/lib/history").FieldChange[];
   id: string;
   /** Seed that produced the generated values. Regenerate replaces it. */
   seed: string;
