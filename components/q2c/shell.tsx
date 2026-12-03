@@ -78,7 +78,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-[calc(100vh-4rem)] flex-1 flex-col md:flex-row" style={insets}>
-      <aside className="border-b border-border print:hidden md:w-56 md:shrink-0 md:border-b-0 md:border-r">
+      <aside className="border-b border-border print:hidden md:sticky md:top-0 md:max-h-screen md:w-56 md:shrink-0 md:self-start md:overflow-y-auto md:border-b-0 md:border-r">
         <div className="flex items-center justify-between gap-2 px-4 py-3 md:block">
           <Link href="/" className="flex items-center gap-2 text-sm font-semibold">
             <Home aria-hidden className="size-4" />

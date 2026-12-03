@@ -60,7 +60,11 @@ export function RecordLayout({ main, rail }: { main: ReactNode; rail: ReactNode 
   return (
     <div className="mt-6 grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
       <div className="min-w-0 grid-cols-[minmax(0,1fr)]">{main}</div>
-      <aside aria-label="Summary and related records" className="grid min-w-0 content-start gap-6">
+      <aside
+        aria-label="Summary and related records"
+        tabIndex={0}
+        className="grid min-w-0 content-start gap-6 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:self-start lg:overflow-y-auto lg:pb-2"
+      >
         {rail}
       </aside>
     </div>
