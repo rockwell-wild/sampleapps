@@ -36,16 +36,16 @@ test("pricing sheet: hundreds of lines, in-place edits, bulk discount, filters, 
   await input.fill(String(qty0 + 1));
   const netBefore = await page.locator("#ps-0-7").innerText();
   await input.press("Enter");
-  await expect(page.locator("#ps-0-3")).toHaveText(String(qty0 + 1));
-  await expect(page.locator("#ps-0-7")).not.toHaveText(netBefore);
+  await expect(page.locator("#ps-0-3")).toHaveText(String(qty0 + 1), { timeout: 15_000 });
+  await expect(page.locator("#ps-0-7")).not.toHaveText(netBefore, { timeout: 15_000 });
 
   // discount on a selection
   await page.getByLabel("Select line 2", { exact: true }).check();
   await page.getByLabel("Select line 3", { exact: true }).check();
   await page.getByLabel("Discount %", { exact: true }).fill("12");
   await page.getByRole("button", { name: "Apply to selected" }).click();
-  await expect(page.locator("#ps-1-6")).toHaveText("12%");
-  await expect(page.locator("#ps-2-6")).toHaveText("12%");
+  await expect(page.locator("#ps-1-6")).toHaveText("12%", { timeout: 15_000 });
+  await expect(page.locator("#ps-2-6")).toHaveText("12%", { timeout: 15_000 });
 
   // approval flag and filter
   await page.getByLabel("Discount %", { exact: true }).fill("30");

@@ -4,7 +4,8 @@ import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
-import { DataList, type Column } from "@/components/q2c/data-list";
+import { deleteMany } from "@/components/q2c/bulk-delete";
+import { DataList, type BulkAction, type Column } from "@/components/q2c/data-list";
 import { useAccountNames } from "@/components/q2c/use-account-names";
 import { apiFetch } from "@/lib/api/client";
 import { formatMoney, toUsdMinor } from "@/lib/money";
@@ -16,11 +17,30 @@ export function OrdersView() {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const names = useAccountNames();
-  useEffect(() => {
+  const load = () =>
     apiFetch<{ data: Order[] }>("/api/v1/orders")
       .then((r) => setOrders(r.data))
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load orders"));
+  useEffect(() => {
+    void load();
   }, []);
+
+  const bulk: BulkAction<Order>[] = [
+    {
+      id: "delete",
+      label: "Delete drafts",
+      eligible: (o) => o.status === "draft" && !o.contractId,
+      confirm: (n) => `Move ${n} draft order${n === 1 ? "" : "s"} to the recycle bin?`,
+      run: async (rows) => {
+        const msg = await deleteMany(
+          "order",
+          rows.map((o) => ({ id: o.id, label: o.number })),
+        );
+        await load();
+        return msg;
+      },
+    },
+  ];
 
   const byCurrency = new Map<string, { count: number; net: number }>();
   for (const o of orders ?? []) {
@@ -139,6 +159,7 @@ export function OrdersView() {
           caption="Orders in this demo session"
           testId="orders-table"
           exportName="orders"
+          bulk={bulk}
           defaultSort={{ id: "number", dir: "asc" }}
           filter={{
             label: "Filter by status",
