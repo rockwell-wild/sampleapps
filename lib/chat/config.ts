@@ -16,11 +16,11 @@ export const CHAT = {
   storedMessages: 40,
   maxStoredBytes: 200 * 1024,
   /** The loop stops once one turn has used this many tokens. */
-  turnTokenCap: 24_000,
+  turnTokenCap: 16_000,
   /** Reserved against the budgets before a turn starts; settled with real usage afterwards. */
-  turnReserve: 12_000,
-  ipDailyTokens: 60_000,
-  defaultDailyBudget: 500_000,
+  turnReserve: 8_000,
+  ipDailyTokens: 40_000,
+  defaultDailyBudget: 150_000,
   requestTimeoutMs: 45_000,
   maxToolOutputChars: 6_000,
   pendingTtlMs: 10 * 60 * 1000,

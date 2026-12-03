@@ -5,7 +5,7 @@ import { chatEnv, readChunks } from "../helpers/chat";
 
 chatEnv();
 const calls: unknown[] = [];
-let behaviour: "ok" | "rate" | "boom" = "ok";
+let behaviour: "ok" | "rate" | "rate-day" | "boom" = "ok";
 
 vi.mock("@/lib/chat/model", () => ({
   getChatModel: async () =>
@@ -17,6 +17,12 @@ vi.mock("@/lib/chat/model", () => ({
             new Error("Rate limit reached for model; org_secret_internal_detail"),
             { statusCode: 429 },
           );
+        if (behaviour === "rate-day")
+          throw Object.assign(new Error("limit"), {
+            statusCode: 429,
+            responseBody:
+              "Rate limit reached ... tokens per day (TPD): Limit 200000 org_secret_internal_detail",
+          });
         if (behaviour === "boom") throw new Error("upstream exploded: key gsk_leak_me");
         return {
           stream: simulateReadableStream({
@@ -152,10 +158,17 @@ describe("provider failures", () => {
     const before = await spent();
     const res = await send("hello");
     const body = await res.text();
-    expect(body).toContain("busy right now");
+    expect(body).toContain("free per-minute limit");
     expect(body).not.toContain("org_secret_internal_detail");
     await new Promise((r) => setTimeout(r, 20));
     expect(await spent()).toBe(before + 1); // refunded down to the minimum charge of 1
+  });
+
+  it("a provider daily-limit 429 says the free daily limit is reached, without provider details", async () => {
+    behaviour = "rate-day";
+    const body = await (await send("hello")).text();
+    expect(body).toContain("free daily limit is reached");
+    expect(body).not.toContain("org_secret_internal_detail");
   });
 
   it("any other provider error is generic and never echoes the message", async () => {

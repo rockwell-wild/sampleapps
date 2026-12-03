@@ -30,7 +30,13 @@ const friendly = (e: unknown): string => {
   const status =
     (e as { statusCode?: number; status?: number } | null)?.statusCode ??
     (e as { status?: number } | null)?.status;
-  if (status === 429) return "The assistant is busy right now. Please try again in a moment.";
+  if (status === 429) {
+    // Groq's free plan: per-minute and per-day caps. Match on the provider body only to pick our own wording.
+    const body = String((e as { responseBody?: unknown } | null)?.responseBody ?? "");
+    return /per day|\bTPD\b|\bRPD\b/i.test(body)
+      ? "The model provider's free daily limit is reached. The assistant is back after it resets (UTC midnight)."
+      : "The model provider's free per-minute limit was reached. Wait a minute, then send again.";
+  }
   return "Something went wrong with the assistant. Please try again.";
 };
 
@@ -87,6 +93,7 @@ export async function POST(req: Request): Promise<Response> {
       },
       execute: async ({ writer }) => {
         const counter = { n: 0 };
+        let limitSent = false;
         const tools = buildTools(
           {
             sid,
@@ -113,6 +120,17 @@ export async function POST(req: Request): Promise<Response> {
           onStepEnd: (step) => {
             used += stepTokens(step as never);
             toolCalls = counter.n;
+            // Tell the visitor when this message was cut short by a per-turn cap.
+            const kind =
+              used >= CHAT.turnTokenCap
+                ? "turn"
+                : toolCalls >= CHAT.maxToolCallsPerTurn
+                  ? "tools"
+                  : null;
+            if (kind && !limitSent) {
+              limitSent = true;
+              writer.write({ type: "data-limit", data: { kind }, transient: true });
+            }
           },
           // Replace the SDK's default error logging: only the status, never provider text or prompts.
           onError: ({ error }) => {
