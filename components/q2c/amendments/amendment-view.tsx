@@ -1,5 +1,6 @@
 "use client";
 
+import { RecordHeader } from "@/components/q2c/record-layout";
 import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -293,32 +294,29 @@ export function AmendmentView({ amendmentId }: { amendmentId: string }) {
           { label: amendment.number },
         ]}
       />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">
-            {amendment.number}{" "}
-            <StatusChip
-              className="ml-2 align-middle"
-              status={amendment.status === "active" ? "Applied" : "Draft"}
-            />
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+      <RecordHeader
+        title={amendment.number}
+        status={<StatusChip status={amendment.status === "active" ? "Applied" : "Draft"} />}
+        meta={
+          <>
             {amendment.mode === "terms" ? "Contract terms amendment" : "Line-item amendment"} of{" "}
             <Link href={`/quote-to-cash/contracts/${parent.id}`} className="text-link underline">
               {parent.number}
             </Link>
             , effective {amendment.effectiveDate}.
-          </p>
-        </div>
-        {amendment.contractId ? (
-          <Link
-            href={`/quote-to-cash/contracts/${amendment.contractId}`}
-            className="text-link underline"
-          >
-            Open the amendment document
-          </Link>
-        ) : null}
-      </div>
+          </>
+        }
+        actions={
+          amendment.contractId ? (
+            <Link
+              href={`/quote-to-cash/contracts/${amendment.contractId}`}
+              className="text-link underline"
+            >
+              Open the amendment document
+            </Link>
+          ) : null
+        }
+      />
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-8">

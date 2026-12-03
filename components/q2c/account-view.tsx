@@ -1,5 +1,6 @@
 "use client";
 
+import { RecordHeader } from "@/components/q2c/record-layout";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dices, FilePlus2, Save } from "lucide-react";
@@ -207,30 +208,30 @@ export function AccountView() {
         items={[{ label: "Quote-to-Cash" }, { label: "Account" }, { label: account.name }]}
       />
       <AccountSwitcher currentId={account.id} refreshKey={account.rev} onSelect={adopt} />
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Account</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            A fictional customer. Edit anything, or regenerate a new one.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={regenerate} disabled={disabled}>
-            <Dices aria-hidden className="size-4" />
-            Regenerate
-          </Button>
-          <Button onClick={createOrder} disabled={disabled}>
-            <FilePlus2 aria-hidden className="size-4" />
-            Create order
-          </Button>
-          <DeleteRecord
-            kind="account"
-            id={account.id}
-            label={account.name}
-            consequence="Its orders and draft contracts go with it."
-            after="/quote-to-cash/account"
-          />
-        </div>
+      <div className="mb-6">
+        <RecordHeader
+          title="Account"
+          meta="A fictional customer. Edit anything, or regenerate a new one."
+          actions={
+            <>
+              <Button variant="outline" onClick={regenerate} disabled={disabled}>
+                <Dices aria-hidden className="size-4" />
+                Regenerate
+              </Button>
+              <Button onClick={createOrder} disabled={disabled}>
+                <FilePlus2 aria-hidden className="size-4" />
+                Create order
+              </Button>
+              <DeleteRecord
+                kind="account"
+                id={account.id}
+                label={account.name}
+                consequence="Its orders and draft contracts go with it."
+                after="/quote-to-cash/account"
+              />
+            </>
+          }
+        />
       </div>
 
       <form

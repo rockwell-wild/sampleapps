@@ -1,5 +1,6 @@
 "use client";
 
+import { RecordHeader } from "@/components/q2c/record-layout";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useEffect, useState } from "react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
@@ -44,13 +45,10 @@ export function AssetDetail({ assetId }: { assetId: string }) {
           { label: asset.number },
         ]}
       />
-      <h1 className="text-2xl font-bold">
-        {asset.number} {asset.productName}{" "}
-        <StatusChip
-          className="ml-2 align-middle"
-          status={asset.status === "active" ? "Active" : "Removed"}
-        />
-      </h1>
+      <RecordHeader
+        title={`${asset.number} ${asset.productName}`}
+        status={<StatusChip status={asset.status === "active" ? "Active" : "Removed"} />}
+      />
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-8">
           <section aria-labelledby="snap-h">
