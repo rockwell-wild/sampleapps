@@ -15,8 +15,15 @@ const GROUPS: Record<string, { words: RegExp; tools: string[] }> = {
     tools: ["search_catalog", "get_product", "configure_product", "price_line"],
   },
   order: {
-    words: /\b(orders?|lines?|quantit\w*|add|seats?|terms?|months?|years?)\b/i,
-    tools: ["create_order", "add_line_to_order", "price_line", "search_catalog"],
+    words:
+      /\b(orders?|lines?|quantit\w*|add|seats?|terms?|months?|years?|discount\w*|negotiat\w*)\b/i,
+    tools: [
+      "create_order",
+      "add_line_to_order",
+      "price_line",
+      "search_catalog",
+      "adjust_order_pricing",
+    ],
   },
   contract: {
     words:

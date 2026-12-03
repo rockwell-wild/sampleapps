@@ -134,6 +134,18 @@ export function decide(prompt: Msg[]): Decision {
     return ord
       ? { tool: "list_contract_terms", args: { orderId: ord } }
       : { text: "I need an order first." };
+  const disc = /(\d+(?:\.\d+)?)% discount(?: on (\S+))?/i.exec(user);
+  if (disc)
+    return ord
+      ? {
+          tool: "adjust_order_pricing",
+          args: {
+            orderId: ord,
+            discountPercent: Number(disc[1]),
+            ...(disc[2] ? { match: disc[2] } : {}),
+          },
+        }
+      : { text: "I need an order first." };
   const newTask = /(?:add|create) a task[: ]+(.+?)(?: due (\d{4}-\d{2}-\d{2}))?$/i.exec(user);
   if (newTask)
     return {

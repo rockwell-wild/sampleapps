@@ -5,12 +5,15 @@ import {
   patchAmendment,
 } from "@/lib/api/endpoints/amendments";
 import { getContract, inviteReviewer, signContractEndpoint } from "@/lib/api/endpoints/contracts";
+import { editOrderLinesBatch } from "@/lib/api/endpoints/orders";
+import { planDiscount } from "@/lib/orders/discount-plan";
+import type { Order } from "@/lib/orders/types";
 import type { Amendment, AmendmentOp } from "@/lib/amendments/types";
 import type { Contract } from "@/lib/contracts/types";
 import { getRecord } from "@/lib/data/records";
 import { parseDoc } from "@/lib/editor/changes";
 import { hashDocument } from "@/lib/hash";
-import { amendmentCard, contractCard } from "./summarize";
+import { amendmentCard, contractCard, orderCard } from "./summarize";
 import { hctx, isError, runEndpoint, type RunCtx } from "./run";
 import type { PendingAction } from "./history";
 import type { ChatCard } from "./types";
@@ -70,6 +73,26 @@ export async function executePending(rc: RunCtx, a: PendingAction): Promise<Acti
     return c
       ? { ok: true, card: contractCard(c) }
       : fail("not_found", "The contract no longer exists.");
+  }
+
+  if (a.kind === "adjust_pricing") {
+    const orderId = String(a.args.orderId);
+    const order = await getRecord<Order>({ ...hctx(rc), source: "chatbot" }, "order", orderId);
+    if (!order) return fail("not_found", "The order no longer exists.");
+    const plan = planDiscount(
+      order,
+      Number(a.args.discountBps),
+      a.args.match as string | undefined,
+      a.args.reason as string | undefined,
+    );
+    if (!plan.edits.length || plan.invalid.length)
+      return fail("invalid_adjustment", "The discount no longer applies to this order.");
+    const r = await runEndpoint(rc, editOrderLinesBatch, { edits: plan.edits }, { id: orderId });
+    if (isError(r)) return fail(r.body.error.code, r.body.error.message);
+    const after = await getRecord<Order>({ ...hctx(rc), source: "chatbot" }, "order", orderId);
+    return after
+      ? { ok: true, card: orderCard(after) }
+      : fail("not_found", "The order no longer exists.");
   }
 
   if (a.kind === "amend_terms") {
