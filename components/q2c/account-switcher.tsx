@@ -58,7 +58,7 @@ export function AccountSwitcher({
   }
 
   return (
-    <section aria-labelledby="accounts-h" className="mb-8 min-h-48 max-w-3xl sm:min-h-28">
+    <section aria-labelledby="accounts-h" className="mb-5 min-h-48 max-w-3xl sm:min-h-28">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="accounts-h" className="text-lg font-semibold">
           Your accounts
@@ -72,44 +72,51 @@ export function AccountSwitcher({
           {error}
         </p>
       ) : null}
-      <ul className="mt-3 grid gap-2 sm:grid-cols-2" aria-label="Accounts in this session">
-        {accounts?.map((a) => {
-          const n = orders.filter((o) => o.accountId === a.id).length;
-          const current = a.id === currentId;
-          return (
-            <li key={a.id}>
-              <button
-                type="button"
-                onClick={() => !current && onSelect(a)}
-                aria-current={current ? "true" : undefined}
-                className={cn(
-                  "flex w-full items-start justify-between gap-3 rounded-lg border p-3 text-left",
-                  current ? "border-primary bg-muted" : "border-border bg-card hover:bg-muted",
-                )}
-              >
-                <span>
-                  <span className="block font-medium">{a.name}</span>
-                  <span className="block text-sm text-muted-foreground">
-                    {a.industry} · {a.currency} · {n} order{n === 1 ? "" : "s"}
+      <div
+        role="region"
+        aria-label="Accounts, scrollable"
+        tabIndex={0}
+        className="mt-3 max-h-40 overflow-y-auto"
+      >
+        <ul className="grid gap-2 sm:grid-cols-2" aria-label="Accounts in this session">
+          {accounts?.map((a) => {
+            const n = orders.filter((o) => o.accountId === a.id).length;
+            const current = a.id === currentId;
+            return (
+              <li key={a.id}>
+                <button
+                  type="button"
+                  onClick={() => !current && onSelect(a)}
+                  aria-current={current ? "true" : undefined}
+                  className={cn(
+                    "flex w-full items-start justify-between gap-3 rounded-lg border p-3 text-left",
+                    current ? "border-primary bg-muted" : "border-border bg-card hover:bg-muted",
+                  )}
+                >
+                  <span>
+                    <span className="block font-medium">{a.name}</span>
+                    <span className="block text-sm text-muted-foreground">
+                      {a.industry} · {a.currency} · {n} order{n === 1 ? "" : "s"}
+                    </span>
                   </span>
-                </span>
-                {current ? (
-                  <span className="flex items-center gap-1 text-sm font-medium">
-                    <Check aria-hidden className="size-4" /> Current
-                  </span>
-                ) : (
-                  <span className="text-sm text-link underline">Open</span>
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+                  {current ? (
+                    <span className="flex items-center gap-1 text-sm font-medium">
+                      <Check aria-hidden className="size-4" /> Current
+                    </span>
+                  ) : (
+                    <span className="text-sm text-link underline">Open</span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </section>
   );
 }
 
 /** Reserves the switcher's space while the account loads, so the page does not jump when it appears. */
 export function AccountSwitcherPlaceholder() {
-  return <div aria-hidden className="mb-8 min-h-48 max-w-3xl sm:min-h-28" />;
+  return <div aria-hidden className="mb-5 min-h-48 max-w-3xl sm:min-h-28" />;
 }

@@ -120,13 +120,13 @@ export function CatalogView({ products }: { products: CatalogSummary[] }) {
         </p>
       ) : null}
 
-      <ul className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Products">
+      <ul className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Products">
         {items.map((p) => (
           <li
             key={p.id}
             className="lift group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card focus-within:ring-2 focus-within:ring-[var(--ring)]"
           >
-            <ProductArt productId={p.id} category={p.category} className="aspect-[16/10] w-full" />
+            <ProductArt productId={p.id} category={p.category} className="aspect-[16/7] w-full" />
             <div className="flex flex-1 flex-col p-6 pt-5">
               <div className="flex flex-wrap gap-2">
                 <Badge>{p.category}</Badge>

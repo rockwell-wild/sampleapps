@@ -188,7 +188,7 @@ export function SettingsView() {
         Preferences are saved in this browser only. Your demo records stay in your session and are
         never tied to an account.
       </p>
-      <div className="mt-6 grid max-w-2xl gap-4">
+      <div className="mt-4 grid max-w-5xl items-start gap-4 lg:grid-cols-2">
         <Card title="Appearance">
           <Segmented
             legend="Theme"
