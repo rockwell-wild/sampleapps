@@ -313,7 +313,6 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         }
         rail={
           <>
-            <ApprovalCard order={order} onChange={setOrder} />
             <section
               aria-labelledby="totals-h"
               className="rounded-2xl border border-border bg-card p-5"
@@ -341,26 +340,27 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                   </div>
                 ) : null}
               </dl>
-              {order.lines.length ? (
-                <div className="mt-6">
-                  <TermsPicker order={order} value={terms} onChange={setTerms} />
-                </div>
-              ) : null}
               <Button
                 size="lg"
-                className="mt-4 w-full"
+                className="mt-3 w-full"
                 onClick={generateContract}
                 disabled={generating || order.lines.length === 0 || !canGenerateContract(order)}
               >
                 <FileSignature aria-hidden className="size-4" />
                 {generating ? "Generating…" : "Generate contract"}
               </Button>
+              {order.lines.length ? (
+                <div className="mt-4">
+                  <TermsPicker order={order} value={terms} onChange={setTerms} />
+                </div>
+              ) : null}
               {order.lines.length === 0 ? (
                 <p className="mt-2 text-xs text-muted-foreground">
                   Add at least one line to generate a contract.
                 </p>
               ) : null}
             </section>
+            <ApprovalCard order={order} onChange={setOrder} />
             <RelatedRecords type="order" id={order.id} refreshKey={generating ? 1 : 0} />
             <HistoryPanel history={order.history} />
             <ActivityPanel
