@@ -17,8 +17,11 @@ export type ApprovalState = "not_required" | "required" | "pending" | "approved"
 export const MAX_APPROVAL_ENTRIES = 40;
 export const APPROVAL_COMMENT_MAX = 300;
 
-export const exceedsLimit = (l: OrderLine): boolean =>
-  (l.adjust?.discountBps ?? 0) > APPROVAL_DISCOUNT_BPS;
+/** The deepest discount on the line: the line discount or any ramp period's extra discount. */
+export const deepestDiscountBps = (l: OrderLine): number =>
+  Math.max(l.adjust?.discountBps ?? 0, ...(l.adjust?.periodDiscountBps ?? []));
+
+export const exceedsLimit = (l: OrderLine): boolean => deepestDiscountBps(l) > APPROVAL_DISCOUNT_BPS;
 
 /** Lines that need a decision: manual discount above the approval limit. */
 export const approvalLines = (o: Order): OrderLine[] => o.lines.filter(exceedsLimit);
@@ -30,7 +33,7 @@ export const approvalLines = (o: Order): OrderLine[] => o.lines.filter(exceedsLi
  */
 export function fingerprint(o: Order): string {
   const s = approvalLines(o)
-    .map((l) => `${l.id}:${l.adjust?.discountBps}:${l.pricing.netTotalMinor}`)
+    .map((l) => `${l.id}:${deepestDiscountBps(l)}:${l.pricing.netTotalMinor}`)
     .join("|");
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;

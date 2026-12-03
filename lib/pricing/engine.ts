@@ -3,6 +3,11 @@ import { allocate, BPS, formatMoney, marginBps, mulDiv, pct, type Currency } fro
 import { evaluate, pricedOptions, type Selection } from "@/lib/rules";
 import {
   APPROVAL_DISCOUNT_BPS,
+  MAX_MANUAL_DISCOUNT_BPS,
+  MAX_PERIODS,
+  RAMP_PERIOD_MONTHS,
+  type InvoiceRow,
+  type PeriodRow,
   type PriceInput,
   type PriceResult,
   type ScheduleRow,
@@ -57,6 +62,12 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
     }
   }
   if (input.adjust?.rampBps && !product.ramp) return fail(["This product has no ramp to edit"]);
+  if ((input.adjust?.rampPeriod || input.adjust?.periodDiscountBps) && !product.ramp)
+    return fail(["Ramp periods and period discounts apply to ramp products only"]);
+  if (input.adjust?.billing && !annual)
+    return fail(["One-time items are invoiced once, so billing frequency does not apply"]);
+  if (input.adjust?.periodDiscountBps?.some((b) => b > MAX_MANUAL_DISCOUNT_BPS || b < 0))
+    return fail([`Period discounts must be 0 to ${MAX_MANUAL_DISCOUNT_BPS / 100}%`]);
   if (input.adjust?.upliftAnnualBps !== undefined && !product.uplift)
     return fail(["This product has no renewal uplift to edit"]);
   const qty = input.qty;
@@ -139,6 +150,8 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
 
   /* ------------------------- ramp / uplift schedule ----------------------- */
   let schedule: ScheduleRow[] = [];
+  let periodRows: Array<{ startMonth: number; months: number; qty: number; listMinor: number }> =
+    [];
   if (product.ramp || product.uplift) {
     if (termMonths % 12 !== 0 || termMonths < 12)
       return fail(["Term must be whole years for this product"]);
@@ -149,36 +162,70 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
       if (product.ramp.years.length !== nYears) {
         return fail([`This ramp covers ${product.ramp.years.length} years`]);
       }
+      const period = input.adjust?.rampPeriod ?? "yearly";
+      const pm = RAMP_PERIOD_MONTHS[period];
+      const nPeriods = termMonths / pm;
+      if (nPeriods > MAX_PERIODS) return fail([`At most ${MAX_PERIODS} ramp periods`]);
       const custom = input.adjust?.rampBps;
-      if (custom && custom.length !== nYears)
-        return fail([`The ramp needs one percentage for each of the ${nYears} years`]);
-      const years = product.ramp.years.map((y, i) => ({ ...y, bps: custom ? custom[i]! : y.bps }));
-      const rows: ScheduleRow[] = years.map((y) => {
-        const rQty = product.ramp!.dimension === "quantity" ? mulDiv(qty, y.bps, BPS) : qty;
-        const rUnit = product.ramp!.dimension === "price" ? mulDiv(unit, y.bps, BPS) : unit;
+      if (custom && custom.length !== nPeriods)
+        return fail([
+          period === "yearly"
+            ? `The ramp needs one percentage for each of the ${nYears} years`
+            : `The ramp needs one percentage for each of the ${nPeriods} ${period} periods`,
+        ]);
+      const perDisc = input.adjust?.periodDiscountBps;
+      if (perDisc && perDisc.length !== nPeriods)
+        return fail([`Period discounts need one value for each of the ${nPeriods} periods`]);
+      const byPeriod = Array.from({ length: nPeriods }, (_, i) => {
+        const startMonth = i * pm;
+        const bps = custom ? custom[i]! : product.ramp!.years[Math.floor(startMonth / 12)]!.bps;
+        const rQty = product.ramp!.dimension === "quantity" ? mulDiv(qty, bps, BPS) : qty;
+        const rUnit = product.ramp!.dimension === "price" ? mulDiv(unit, bps, BPS) : unit;
+        return { startMonth, bps, rQty, rUnit, listMinor: mulDiv(rUnit * rQty, pm, 12) };
+      });
+      periodRows = byPeriod.map((r) => ({
+        startMonth: r.startMonth,
+        months: pm,
+        qty: r.rQty,
+        listMinor: r.listMinor,
+      }));
+      // The contract-year schedule that contracts and assets read: periods rolled up by year.
+      const rows: ScheduleRow[] = Array.from({ length: nYears }, (_, y) => {
+        const inYear = byPeriod.filter((r) => Math.floor(r.startMonth / 12) === y);
         return {
-          year: y.year,
-          qty: rQty,
-          unitListMinor: rUnit,
-          listMinor: rUnit * rQty,
+          year: y + 1,
+          qty: mulDiv(
+            inYear.reduce((a, r) => a + r.rQty * pm, 0),
+            1,
+            12,
+          ),
+          unitListMinor: inYear[0]!.rUnit,
+          listMinor: inYear.reduce((a, r) => a + r.listMinor, 0),
           netMinor: 0,
           capped: false,
         };
       });
       const rampedTotal = rows.reduce((a, r) => a + r.listMinor, 0);
       if (product.ramp.dimension === "quantity") {
-        costTotal = rows.reduce((a, r) => a + product.costUnitMinor * r.qty, 0);
+        costTotal = byPeriod.reduce(
+          (a, r) => a + mulDiv(product.costUnitMinor * r.rQty, pm, 12),
+          0,
+        );
       }
       const delta = rampedTotal - running;
       running = rampedTotal;
       const snapshot = running;
-      const desc = years.map((y) => `Y${y.year} ${y.bps / 100}%`).join(", ");
+      const bpsList = byPeriod.map((r) => r.bps);
+      const desc =
+        period === "yearly"
+          ? rows.map((y, i) => `Y${y.year} ${bpsList[i]! / 100}%`).join(", ")
+          : `${nPeriods} ${period} periods from ${Math.min(...bpsList) / 100}% to ${Math.max(...bpsList) / 100}%`;
       pending.push(() =>
         push({
           id: "ramp",
           kind: "ramp",
           label: "Ramp schedule",
-          reason: `${product.ramp!.dimension === "quantity" ? "Committed quantity" : "Unit price"} ramps: ${desc}${custom ? " (edited for this deal)" : ""}`,
+          reason: `${product.ramp!.dimension === "quantity" ? "Committed quantity" : "Unit price"} ramps: ${desc}${custom || period !== "yearly" ? " (edited for this deal)" : ""}`,
           deltaMinor: delta,
           applied: true,
           runningMinor: snapshot,
@@ -338,6 +385,35 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
     );
   }
 
+  /* ---------------------------- period discounts -------------------------- */
+  const perDisc = input.adjust?.periodDiscountBps;
+  let periodNets: number[] | null = null;
+  if (periodRows.length) {
+    const before = allocate(
+      running,
+      periodRows.map((r) => r.listMinor),
+    );
+    const deltas = before.map((n, i) => -pct(n, perDisc?.[i] ?? 0));
+    periodNets = before.map((n, i) => n + deltas[i]!);
+    const total = deltas.reduce((a, d) => a + d, 0);
+    if (total < 0) {
+      running += total;
+      const snapshot = running;
+      const used = (perDisc ?? []).filter((b) => b > 0);
+      pending.push(() =>
+        push({
+          id: "period-discounts",
+          kind: "discount",
+          label: `Period discounts (${used.length} of ${periodRows.length} periods)`,
+          reason: `Extra discount on selected ramp periods, up to ${Math.max(...used) / 100}%.${Math.max(...used) > APPROVAL_DISCOUNT_BPS ? " Above the approval limit: needs approval." : ""}`,
+          deltaMinor: total,
+          applied: true,
+          runningMinor: snapshot,
+        }),
+      );
+    }
+  }
+
   /* ----------------------------------- net -------------------------------- */
   const net = running;
   pending.push(() =>
@@ -388,7 +464,35 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
   for (const fn of pending) fn();
 
   /* -------------------------- schedule net allocation --------------------- */
-  if (schedule.length) {
+  let periods: PeriodRow[] | undefined;
+  if (periodNets) {
+    periods = periodRows.map((r, i) => {
+      const y = Math.floor(r.startMonth / 12) + 1;
+      const within = r.startMonth % 12;
+      const label =
+        r.months === 12
+          ? `Year ${y}`
+          : r.months === 3
+            ? `Y${y} Q${within / 3 + 1}`
+            : `Y${y} M${within + 1}`;
+      return {
+        index: i,
+        label,
+        startMonth: r.startMonth,
+        months: r.months,
+        qty: r.qty,
+        listMinor: r.listMinor,
+        discountBps: perDisc?.[i] ?? 0,
+        netMinor: periodNets![i]!,
+      };
+    });
+    schedule = schedule.map((r) => ({
+      ...r,
+      netMinor: periods!
+        .filter((p) => Math.floor(p.startMonth / 12) + 1 === r.year)
+        .reduce((a, p) => a + p.netMinor, 0),
+    }));
+  } else if (schedule.length) {
     const parts = allocate(
       net,
       schedule.map((r) => r.listMinor),
@@ -396,11 +500,23 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
     schedule = schedule.map((r, i) => ({ ...r, netMinor: parts[i]! }));
   }
 
+  /* ------------------------------ billing schedule ------------------------ */
+  const invoices = buildInvoices({
+    annual,
+    termMonths,
+    net,
+    frequency: input.adjust?.billing ?? "annual",
+    periods,
+    schedule,
+  });
+
   const effective = net - rebate;
   const warnings: string[] = [];
-  if (manualBps > APPROVAL_DISCOUNT_BPS)
+  const topPeriod = Math.max(0, ...(perDisc ?? []));
+  const topDiscount = Math.max(manualBps, topPeriod);
+  if (topDiscount > APPROVAL_DISCOUNT_BPS)
     warnings.push(
-      `A ${manualBps / 100}% discount needs approval (limit ${APPROVAL_DISCOUNT_BPS / 100}%).`,
+      `A ${topDiscount / 100}% discount needs approval (limit ${APPROVAL_DISCOUNT_BPS / 100}%).`,
     );
   if (net < costTotal) warnings.push("Net price is below cost.");
   else if (effective < costTotal) warnings.push("Effective net after rebate is below cost.");
@@ -421,7 +537,39 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
     effectiveMarginBps: marginBps(effective, costTotal),
     steps,
     schedule,
+    ...(periods ? { periods } : {}),
+    invoices,
     warnings,
     evaluation,
   };
+}
+
+/**
+ * When the net total is invoiced. Each period's (or year's) net is spread evenly over its months and
+ * the months are grouped into invoices, so the amounts always sum exactly to the net total.
+ */
+function buildInvoices(a: {
+  annual: boolean;
+  termMonths: number;
+  net: number;
+  frequency: "annual" | "quarterly";
+  periods?: PeriodRow[];
+  schedule: ScheduleRow[];
+}): InvoiceRow[] {
+  if (!a.annual || a.termMonths <= 0) return [{ label: "On order", month: 0, amountMinor: a.net }];
+  const months: number[] = [];
+  const spread = (amount: number, n: number) => months.push(...allocate(amount, Array(n).fill(1)));
+  if (a.periods) for (const p of a.periods) spread(p.netMinor, p.months);
+  else if (a.schedule.length) for (const r of a.schedule) spread(r.netMinor, 12);
+  else spread(a.net, a.termMonths);
+  const every = a.frequency === "quarterly" ? 3 : 12;
+  const out: InvoiceRow[] = [];
+  for (let m = 0, k = 0; m < a.termMonths; m += every, k++) {
+    out.push({
+      label: every === 12 ? `Year ${k + 1}` : `Y${Math.floor(k / 4) + 1} Q${(k % 4) + 1}`,
+      month: m,
+      amountMinor: months.slice(m, m + every).reduce((x, y) => x + y, 0),
+    });
+  }
+  return out;
 }

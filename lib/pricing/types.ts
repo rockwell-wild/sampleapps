@@ -21,8 +21,46 @@ export interface PriceAdjust {
   discountReason?: string;
   /** Replaces the yearly renewal uplift on uplift products (the catalog cap still applies). */
   upliftAnnualBps?: number;
-  /** Replaces the share of full quantity (or price) per contract year on ramp products. */
+  /**
+   * Replaces the share of full quantity (or price) on ramp products: one entry per ramp period
+   * (contract years by default, or quarters or months when `rampPeriod` says so).
+   */
   rampBps?: number[];
+  /** How finely the ramp is set. Defaults to yearly. */
+  rampPeriod?: RampPeriod;
+  /** Extra discount per ramp period, after the line discount. One entry per period. */
+  periodDiscountBps?: number[];
+  /** How the line is invoiced. Defaults to annual. Does not change the price. */
+  billing?: BillingFrequency;
+}
+
+export type RampPeriod = "monthly" | "quarterly" | "yearly";
+export const RAMP_PERIOD_MONTHS: Record<RampPeriod, number> = {
+  monthly: 1,
+  quarterly: 3,
+  yearly: 12,
+};
+export type BillingFrequency = "annual" | "quarterly";
+export const MAX_PERIODS = 60;
+
+/** One ramp period: its share of the commitment, list price, extra discount and net price. */
+export interface PeriodRow {
+  index: number;
+  label: string;
+  startMonth: number;
+  months: number;
+  qty: number;
+  listMinor: number;
+  discountBps: number;
+  netMinor: number;
+}
+
+/** One invoice in the billing schedule. Amounts sum exactly to the net total. */
+export interface InvoiceRow {
+  label: string;
+  /** Months after the start of the term. */
+  month: number;
+  amountMinor: number;
 }
 
 /** A manual discount above this needs approval; the price is still computed and flagged. */
@@ -79,6 +117,10 @@ export interface PricedLine {
   effectiveMarginBps: number | null;
   steps: TraceStep[];
   schedule: ScheduleRow[];
+  /** Ramp products: the schedule by ramp period (year, quarter or month). */
+  periods?: PeriodRow[];
+  /** When each part of the net total is invoiced. */
+  invoices?: InvoiceRow[];
   warnings: string[];
   evaluation?: EvalResult;
 }

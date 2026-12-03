@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CUSTOMER_TYPES } from "@/lib/accounts/schema";
-import { MAX_MANUAL_DISCOUNT_BPS, MAX_UPLIFT_BPS } from "@/lib/pricing/types";
+import { MAX_MANUAL_DISCOUNT_BPS, MAX_PERIODS, MAX_UPLIFT_BPS } from "@/lib/pricing/types";
 
 const id = z.string().regex(/^[a-z0-9_-]{1,40}$/);
 
@@ -23,7 +23,14 @@ export const adjustSchema = z.strictObject({
   discountBps: z.number().int().min(0).max(MAX_MANUAL_DISCOUNT_BPS).optional(),
   discountReason: z.string().trim().max(120).optional(),
   upliftAnnualBps: z.number().int().min(0).max(MAX_UPLIFT_BPS).optional(),
-  rampBps: z.array(z.number().int().min(0).max(10_000)).min(1).max(5).optional(),
+  rampBps: z.array(z.number().int().min(0).max(10_000)).min(1).max(MAX_PERIODS).optional(),
+  rampPeriod: z.enum(["monthly", "quarterly", "yearly"]).optional(),
+  periodDiscountBps: z
+    .array(z.number().int().min(0).max(MAX_MANUAL_DISCOUNT_BPS))
+    .min(1)
+    .max(MAX_PERIODS)
+    .optional(),
+  billing: z.enum(["annual", "quarterly"]).optional(),
 });
 
 export type LineInput = z.infer<typeof lineInputSchema>;
