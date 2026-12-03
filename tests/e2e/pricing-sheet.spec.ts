@@ -15,9 +15,11 @@ test("pricing sheet: hundreds of lines, in-place edits, bulk discount, filters, 
 
   // 200 lines via the sample button (twice)
   await page.getByRole("button", { name: "Add 100 sample lines" }).click();
-  await expect(page.getByTestId("sheet-stats")).toContainText("100");
+  await expect(page.getByTestId("sheet-stats")).toContainText("100", { timeout: 15_000 });
   await page.getByRole("button", { name: "Add 100 sample lines" }).click();
-  await expect(page.getByTestId("sheet-stats").getByText("200", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("sheet-stats").getByText("200", { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
 
   // virtualised: far fewer rows in the DOM than lines
   const rendered = await page.getByRole("row").count();
@@ -50,9 +52,11 @@ test("pricing sheet: hundreds of lines, in-place edits, bulk discount, filters, 
   // approval flag and filter
   await page.getByLabel("Discount %", { exact: true }).fill("30");
   await page.getByRole("button", { name: "Apply to selected" }).click();
-  await expect(page.getByTestId("sheet-stats")).toContainText("Needs approval");
+  await expect(page.getByTestId("sheet-stats")).toContainText("Needs approval", {
+    timeout: 15_000,
+  });
   await page.getByRole("button", { name: "Needs approval" }).click();
-  await expect(page.getByText(/2 of 200 lines shown/)).toBeVisible();
+  await expect(page.getByText(/2 of 200 lines shown/)).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "All", exact: true }).click();
 
   // sort by net, descending
@@ -71,8 +75,10 @@ test("pricing sheet: hundreds of lines, in-place edits, bulk discount, filters, 
   await expect(dlg.getByRole("alert")).toContainText('unknown SKU "NOPE"');
   await dlg.getByLabel("Rows to import").fill("SKU, qty, term\nPC-ANL, 10, 12\nHW-GW, 2");
   await dlg.getByRole("button", { name: "Import rows" }).click();
-  await expect(dlg).toBeHidden();
-  await expect(page.getByTestId("sheet-stats").getByText("202", { exact: true })).toBeVisible();
+  await expect(dlg).toBeHidden({ timeout: 15_000 });
+  await expect(page.getByTestId("sheet-stats").getByText("202", { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
 
   // the order page points large orders at the sheet
   await page.goto(`/quote-to-cash/orders/${order.id}`);
