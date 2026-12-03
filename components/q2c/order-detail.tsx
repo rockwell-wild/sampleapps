@@ -4,8 +4,9 @@ import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { SlidersHorizontal, Trash2 } from "lucide-react";
+import { FileText, Plus, SlidersHorizontal, Table2, Trash2 } from "lucide-react";
 import { KeyFigures, RecordHeader, RecordLayout } from "@/components/q2c/record-layout";
+import { HistoryPanel } from "@/components/q2c/history-panel";
 import { ApprovalCard } from "@/components/q2c/approval-card";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { orderTotal } from "@/components/q2c/orders-view";
@@ -145,15 +146,21 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         }
         actions={
           <>
-            <Link href="/quote-to-cash/catalog" className="text-link underline">
-              Add products
-            </Link>
-            <Link href={`/quote-to-cash/orders/${order.id}/sheet`} className="text-link underline">
-              Pricing sheet
-            </Link>
-            <Link href={`/quote-to-cash/orders/${order.id}/quote`} className="text-link underline">
-              Quote
-            </Link>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/quote-to-cash/catalog">
+                <Plus aria-hidden className="size-4" /> Add products
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/quote-to-cash/orders/${order.id}/sheet`}>
+                <Table2 aria-hidden className="size-4" /> Pricing sheet
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/quote-to-cash/orders/${order.id}/quote`}>
+                <FileText aria-hidden className="size-4" /> Quote
+              </Link>
+            </Button>
             {order.status === "draft" ? (
               <DeleteRecord
                 kind="order"
@@ -355,6 +362,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               ) : null}
             </section>
             <RelatedRecords type="order" id={order.id} refreshKey={generating ? 1 : 0} />
+            <HistoryPanel history={order.history} />
             <ActivityPanel
               kind="order"
               id={order.id}

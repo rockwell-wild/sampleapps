@@ -308,12 +308,11 @@ export function AmendmentView({ amendmentId }: { amendmentId: string }) {
         }
         actions={
           amendment.contractId ? (
-            <Link
-              href={`/quote-to-cash/contracts/${amendment.contractId}`}
-              className="text-link underline"
-            >
-              Open the amendment document
-            </Link>
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/quote-to-cash/contracts/${amendment.contractId}`}>
+                Open the amendment document
+              </Link>
+            </Button>
           ) : null
         }
       />

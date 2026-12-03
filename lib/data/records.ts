@@ -1,6 +1,13 @@
 import "server-only";
 import { ApiError } from "@/lib/api/errors";
 import type { HandlerCtx } from "@/lib/api/endpoint";
+import {
+  TRACKED,
+  appendHistory,
+  diffRecord,
+  type FieldChange,
+  type TrackedKind,
+} from "@/lib/history";
 import { SESSION_TTL_SECONDS } from "@/lib/session/sign";
 
 /** Hard cap on records per session, across all kinds (storage and abuse control). */
@@ -77,6 +84,23 @@ export async function putRecord<T extends { id: string }>(
       "limit_reached",
       "This demo session has reached its record limit. Use Reset demo to start over.",
     );
+  }
+  if (!isNew && TRACKED.includes(kind)) {
+    // Field history: compare with what is stored and append what changed. Done here so every
+    // writer (UI, API, assistant) is covered the same way.
+    const before = await getRecordAny<{ history?: FieldChange[] }>(ctx, kind, rec.id);
+    if (before) {
+      const changes = diffRecord(
+        kind as TrackedKind,
+        before,
+        rec,
+        ctx.source === "chatbot" ? "Assistant" : "You",
+        new Date().toISOString(),
+      );
+      (rec as { history?: FieldChange[] }).history = changes.length
+        ? appendHistory(before.history, changes)
+        : before.history;
+    }
   }
   const k = key(ctx.sid, kind);
   await ctx.store.hset(k, { [rec.id]: JSON.stringify(rec) });

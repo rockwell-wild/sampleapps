@@ -461,9 +461,9 @@ export function PricingSheet({ orderId }: { orderId: string }) {
             {locked ? "This order has a contract, so pricing is locked." : ""}
           </p>
         </div>
-        <Link href={`/quote-to-cash/orders/${order.id}`} className="text-link underline">
-          Back to order
-        </Link>
+        <Button asChild variant="outline" size="sm">
+          <Link href={`/quote-to-cash/orders/${order.id}`}>Back to order</Link>
+        </Button>
       </div>
 
       <dl

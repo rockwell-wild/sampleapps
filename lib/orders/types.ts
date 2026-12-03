@@ -1,5 +1,6 @@
 import type { CustomerType } from "@/lib/catalog/types";
 import type { Currency } from "@/lib/money";
+import type { FieldChange } from "@/lib/history";
 import type { ApprovalEntry } from "./approval";
 import type { PriceAdjust, PricedLine } from "@/lib/pricing/types";
 
@@ -32,6 +33,8 @@ export interface Order {
   lines: OrderLine[];
   /** Discount approval history, oldest first. */
   approvals?: ApprovalEntry[];
+  /** Field level change history, oldest first. */
+  history?: FieldChange[];
   rev: number;
   createdAt: string;
   updatedAt: string;
