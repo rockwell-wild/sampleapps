@@ -3,7 +3,7 @@ import { TourStepper } from "@/components/tour/tour-stepper";
 
 export const metadata = {
   title: "Guided tour",
-  description: "A two minute walk through the happy path of each sample app.",
+  description: "A short walk through the main path of each sample app.",
 };
 
 export default function TourPage() {

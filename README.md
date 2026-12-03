@@ -3,7 +3,7 @@
 Public portfolio of working sample apps. **All data is fictional.** Not affiliated with any employer or vendor.
 
 - `/` landing page with a card per app
-- `/tour` guided tour: the happy path of each app in about 2 minutes
+- `/tour` guided tour: the main path of each app in about 6 minutes
 - `/quote-to-cash` quote-to-cash demo: pricing and rules engines, 3D configurator, contract redlines, signing, amendments, API panel, assistant
 - `/family-tree` privacy-first family tree, fully client-side
 

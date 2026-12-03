@@ -20,10 +20,18 @@ describe("account generator", () => {
     }
   });
 
+  it("can force a country, including Japan (JPY, no minor units)", () => {
+    const a = generateAccountFields("force", { country: "JP" });
+    expect(a.address.country).toBe("JP");
+    expect(a.currency).toBe("JPY");
+    expect(a.billingContact.phone).toMatch(/^\+81 /);
+    expect(accountFieldsSchema.safeParse(a).success).toBe(true);
+  });
+
   it("ties currency to country", () => {
     for (let i = 0; i < 100; i++) {
       const a = generateAccountFields(`c${i}`);
-      const want = { US: "USD", GB: "GBP", DE: "EUR" }[a.address.country];
+      const want = { US: "USD", GB: "GBP", DE: "EUR", JP: "JPY" }[a.address.country];
       expect(a.currency).toBe(want);
     }
   });

@@ -1,7 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { Download, RotateCcw } from "lucide-react";
+import { Download, Globe, RotateCcw, Table2 } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api/client";
@@ -116,6 +117,9 @@ export function SettingsView() {
   const push = useToasts((t) => t.push);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+  const [loading, setLoading] = useState<"portfolio" | "large-order" | null>(null);
+  const [sampleError, setSampleError] = useState<string | null>(null);
 
   async function exportAll() {
     setBusy(true);
@@ -134,6 +138,31 @@ export function SettingsView() {
       setError(e instanceof Error ? e.message : "Export failed");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function loadSample(kind: "portfolio" | "large-order") {
+    setLoading(kind);
+    setSampleError(null);
+    try {
+      const r = await apiFetch<{ accountIds: string[]; orderIds: string[] }>("/api/v1/samples", {
+        method: "POST",
+        body: { kind },
+      });
+      push({
+        message:
+          kind === "portfolio"
+            ? "Loaded the multi-currency portfolio."
+            : "Loaded a 240 line order.",
+      });
+      router.push(
+        kind === "portfolio"
+          ? "/quote-to-cash/orders"
+          : `/quote-to-cash/orders/${r.orderIds[0]}/sheet`,
+      );
+    } catch (e) {
+      setSampleError(e instanceof Error ? e.message : "Could not load the example");
+      setLoading(null);
     }
   }
 
@@ -202,6 +231,48 @@ export function SettingsView() {
             checked={s.apiPanel}
             onChange={(apiPanel) => updateSettings({ apiPanel })}
           />
+        </Card>
+        <Card
+          title="Example data"
+          hint="Add ready-made records to explore. Each loads once per session; use Reset demo to start over. Everything is fictional."
+        >
+          <div className="flex flex-col gap-4">
+            <div>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={loading !== null}
+                onClick={() => void loadSample("portfolio")}
+              >
+                <Globe aria-hidden className="size-4" />
+                Load multi-currency portfolio
+              </Button>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Customers in Japan (JPY), Germany (EUR) and the UK (GBP) with signed contracts and
+                assets, a renewal due soon, a note and a task, plus a US prospect with a draft
+                order.
+              </p>
+            </div>
+            <div>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={loading !== null}
+                onClick={() => void loadSample("large-order")}
+              >
+                <Table2 aria-hidden className="size-4" />
+                Load a 240 line order
+              </Button>
+              <p className="mt-2 text-sm text-muted-foreground">
+                A draft order across the whole catalog, opened in the pricing sheet.
+              </p>
+            </div>
+            {sampleError ? (
+              <p role="alert" className="text-sm text-danger">
+                {sampleError}
+              </p>
+            ) : null}
+          </div>
         </Card>
         <Card
           title="Your data"
