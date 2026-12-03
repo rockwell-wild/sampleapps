@@ -143,6 +143,14 @@ export const ABOUT: Record<AppId, AboutContent> = {
         why: "Real tracked changes with attribution for people and the assistant.",
       },
       {
+        name: "Clause library with optional terms",
+        why: "Picked terms are filled from strict variables and inserted into the generated document.",
+      },
+      {
+        name: "Vector signature marks",
+        why: "A drawn signature is stored as bounded, validated strokes with its own hash, never an uploaded image.",
+      },
+      {
         name: "AI SDK with Groq",
         why: "Tool calling through the same handlers. Sign and amend need a server-enforced click.",
       },
@@ -154,7 +162,8 @@ export const ABOUT: Record<AppId, AboutContent> = {
     simplifications: [
       "Anonymous sessions replace authentication. Data expires after 24 hours of inactivity.",
       "Tax, currency conversion and payment are out of scope; invoices are not generated.",
-      "E-signature records a hash and a typed name, not a certified signature.",
+      "E-signature records a hash, a typed name and optionally a drawn mark, not a certified signature.",
+      "Review invites are in-app only: they record the invite, show an email preview and a link, and never send email.",
       "Seed data is generated and fictional. Pricing is generic and not any vendor's schema.",
       "The assistant is capped in tokens, not dollars. Model prices (in the README) explain the cost of those caps and should be re-checked before relying on a dollar figure.",
     ],
@@ -163,7 +172,7 @@ export const ABOUT: Record<AppId, AboutContent> = {
     id: "family",
     title: "Family Tree Builder",
     summary:
-      "A tree editor that never talks to a server about your data. It is a static page plus local code: layout, GEDCOM, search and export all run in the browser.",
+      "A tree editor that never talks to a server about your data. It is a static page plus local code: layout, timeline, GEDCOM, search, source audit and export all run in the browser. Facts can carry a confidence tier and a source, and people marked living are withheld on screen and in exports.",
     diagram: {
       title: "Family Tree architecture",
       width: 720,
@@ -182,7 +191,7 @@ export const ABOUT: Record<AppId, AboutContent> = {
         {
           id: "lib",
           label: "Local libraries",
-          sub: "layout, relationships, GEDCOM, validation",
+          sub: "layout, GEDCOM, audit, privacy filter",
           x: 260,
           y: 20,
           w: 220,
@@ -245,6 +254,14 @@ export const ABOUT: Record<AppId, AboutContent> = {
         why: "The browser itself limits the page to its own origin.",
       },
       {
+        name: "Confidence tiers and a source catalog",
+        why: "Each fact is rated and cited. An audit flags unsupported claims, such as confirmed on a secondary source.",
+      },
+      {
+        name: "Redaction at the data boundary",
+        why: "Living people are filtered once, so the screen, search, print and every export agree.",
+      },
+      {
         name: "GEDCOM 5.5.1",
         why: "The genealogy interchange format. Unsupported tags are reported, never dropped silently.",
       },
@@ -252,7 +269,7 @@ export const ABOUT: Record<AppId, AboutContent> = {
     simplifications: [
       "One tree at a time, up to 1,000 people. No merge on import and no sync between devices.",
       "Dates are free text; only a year is extracted for ordering and checks.",
-      "Sources, citations, media files and alternate names are not modeled.",
+      "Citations are per fact (birth, death, marriage, notes) with a tier and a catalog source. Media files and alternate names are not modeled.",
       "Relationship naming covers blood, half, step, partner and one-hop in-law relations.",
       "Clearing browser data or switching browsers loses the tree unless you exported it.",
     ],
