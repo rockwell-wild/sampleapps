@@ -1,11 +1,11 @@
 "use client";
 
+import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { DataList, type Column } from "@/components/q2c/data-list";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -185,7 +185,7 @@ export function TasksView() {
       header: "Type",
       sort: (t) => t.source,
       text: (t) => (t.source === "auto" ? "Needs attention" : "Mine"),
-      cell: (t) => <Badge>{t.source === "auto" ? "Needs attention" : "Mine"}</Badge>,
+      cell: (t) => <StatusChip status={t.source === "auto" ? "Needs attention" : "Mine"} />,
     },
     {
       id: "related",

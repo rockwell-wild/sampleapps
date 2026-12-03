@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -124,7 +125,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         <div>
           <h1 className="text-2xl font-bold">{order.number}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            <Badge className="mr-2 capitalize">{order.status}</Badge>
+            <StatusChip className="mr-2" status={order.status === "draft" ? "Draft" : "Active"} />
             {account ? (
               <>
                 for{" "}

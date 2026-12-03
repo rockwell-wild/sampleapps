@@ -1,9 +1,9 @@
 "use client";
 
+import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Mail, Send } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
@@ -228,7 +228,7 @@ export function ReviewDialog({ contract, accountName, onClose, onChange }: Props
                       <span className="font-medium">{r.name}</span>{" "}
                       <span className="text-muted-foreground">{r.email}</span>
                     </span>
-                    <Badge>{r.status === "approved" ? "Approved" : "Invited"}</Badge>
+                    <StatusChip status={r.status === "approved" ? "Approved" : "Invited"} />
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <code className="min-w-0 flex-1 break-all rounded bg-muted px-2 py-1 text-xs">

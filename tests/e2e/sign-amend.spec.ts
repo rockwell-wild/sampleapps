@@ -247,10 +247,10 @@ test.describe("amend line items", () => {
     await page.goto("/quote-to-cash/assets");
     const table = page.getByTestId("assets-table");
     await expect(table.getByRole("row", { name: /Pinecrest Analytics Seat/ })).toContainText(
-      "removed",
+      "Removed",
     );
     await expect(table.getByRole("row", { name: /Pinecrest Workflow Seat/ })).toContainText(
-      "active",
+      "Active",
     );
     await expect(table.getByRole("row", { name: /Gateway Hub/ })).toContainText("6");
     await table

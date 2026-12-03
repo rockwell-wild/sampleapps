@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -296,9 +297,10 @@ export function AmendmentView({ amendmentId }: { amendmentId: string }) {
         <div>
           <h1 className="text-2xl font-bold">
             {amendment.number}{" "}
-            <Badge className="ml-2 align-middle">
-              {amendment.status === "active" ? "Applied" : "Draft"}
-            </Badge>
+            <StatusChip
+              className="ml-2 align-middle"
+              status={amendment.status === "active" ? "Applied" : "Draft"}
+            />
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {amendment.mode === "terms" ? "Contract terms amendment" : "Line-item amendment"} of{" "}
