@@ -23,7 +23,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --background: #000000;
     --foreground: #f5f5f7;
     --muted: #1c1c1e;
@@ -43,6 +43,26 @@
     --chart-alt: #c4b5fd;
     --chart-grid: #38383a;
   }
+}
+:root[data-theme="dark"] {
+  --background: #000000;
+  --foreground: #f5f5f7;
+  --muted: #1c1c1e;
+  --muted-foreground: #a1a1a6;
+  --card: #141416;
+  --border: #38383a;
+  --primary: #0a6cdb;
+  --primary-foreground: #ffffff;
+  --link: #2997ff;
+  --ring: #64a8ff;
+  --danger: #f87171;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --chart-total: #6b93ff;
+  --chart-up: #4ade80;
+  --chart-down: #f87171;
+  --chart-alt: #c4b5fd;
+  --chart-grid: #38383a;
 }
 
 @theme inline {
@@ -280,12 +300,18 @@ p {
   --json-keyword: #7c3aed;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --json-key: #9db8ff;
     --json-string: #86efac;
     --json-number: #fbbf24;
     --json-keyword: #c4b5fd;
   }
+}
+:root[data-theme="dark"] {
+  --json-key: #9db8ff;
+  --json-string: #86efac;
+  --json-number: #fbbf24;
+  --json-keyword: #c4b5fd;
 }
 
 /* ---- Product art: category gradients, light and dark ---- */
@@ -321,32 +347,68 @@ p {
   --art-glow: #ffffff80;
 }
 @media (prefers-color-scheme: dark) {
-  .art-software {
+  :root:not([data-theme="light"]) .art-software {
     --art-from: #0e1b36;
     --art-to: #0a2c5e;
     --art-ink: #6fb0ff;
     --art-fill: #ffffff14;
     --art-glow: #4d8dff22;
   }
-  .art-hardware {
+  :root:not([data-theme="light"]) .art-hardware {
     --art-from: #1f1a14;
     --art-to: #33281a;
     --art-ink: #e0b57a;
     --art-fill: #ffffff12;
     --art-glow: #e0b57a1f;
   }
-  .art-services {
+  :root:not([data-theme="light"]) .art-services {
     --art-from: #0f2018;
     --art-to: #12362a;
     --art-ink: #6fd8a0;
     --art-fill: #ffffff12;
     --art-glow: #6fd8a01f;
   }
-  .art-support {
+  :root:not([data-theme="light"]) .art-support {
     --art-from: #1d1228;
     --art-to: #321a47;
     --art-ink: #cf9bf0;
     --art-fill: #ffffff12;
     --art-glow: #cf9bf01f;
   }
+}
+:root[data-theme="dark"] .art-software {
+  --art-from: #0e1b36;
+  --art-to: #0a2c5e;
+  --art-ink: #6fb0ff;
+  --art-fill: #ffffff14;
+  --art-glow: #4d8dff22;
+}
+:root[data-theme="dark"] .art-hardware {
+  --art-from: #1f1a14;
+  --art-to: #33281a;
+  --art-ink: #e0b57a;
+  --art-fill: #ffffff12;
+  --art-glow: #e0b57a1f;
+}
+:root[data-theme="dark"] .art-services {
+  --art-from: #0f2018;
+  --art-to: #12362a;
+  --art-ink: #6fd8a0;
+  --art-fill: #ffffff12;
+  --art-glow: #6fd8a01f;
+}
+:root[data-theme="dark"] .art-support {
+  --art-from: #1d1228;
+  --art-to: #321a47;
+  --art-ink: #cf9bf0;
+  --art-fill: #ffffff12;
+  --art-glow: #cf9bf01f;
+}
+
+/* Form controls and scrollbars follow an explicit theme choice. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }

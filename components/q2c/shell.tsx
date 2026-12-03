@@ -8,6 +8,7 @@ import {
   FileSignature,
   ListChecks,
   Home,
+  Settings as SettingsIcon,
   Trash2,
   ListOrdered,
   PackageCheck,
@@ -24,6 +25,7 @@ import { AboutDrawer } from "@/components/about/about-drawer";
 import { ChatDrawer, ChatToggle } from "@/components/q2c/chat/chat-drawer";
 import { CommandPalette } from "@/components/q2c/command-palette";
 import { Toaster } from "@/components/q2c/toaster";
+import { useSettings } from "@/lib/q2c/settings";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -35,6 +37,7 @@ const NAV = [
   { href: "/quote-to-cash/assets", label: "Assets", icon: PackageCheck, ready: true },
   { href: "/quote-to-cash/amendments", label: "Amendments", icon: Wrench, ready: true },
   { href: "/quote-to-cash/bin", label: "Recycle bin", icon: Trash2, ready: true },
+  { href: "/quote-to-cash/settings", label: "Settings", icon: SettingsIcon, ready: true },
 ] as const;
 
 export function QtcShell({ children }: { children: React.ReactNode }) {
@@ -42,7 +45,9 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
-  const insets = usePanelInsets();
+  const settings = useSettings();
+  const panelInsets = usePanelInsets();
+  const insets = settings.apiPanel ? panelInsets : undefined;
 
   async function reset() {
     if (
@@ -116,7 +121,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
           ) : null}
           <CommandPalette />
           <AboutDrawer app="q2c" />
-          <ChatToggle />
+          {settings.assistant ? <ChatToggle /> : null}
           <Button variant="outline" size="sm" onClick={reset} disabled={resetting}>
             <RotateCcw aria-hidden className="size-4" />
             Reset demo
@@ -127,8 +132,8 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
-      <ApiPanel />
-      <ChatDrawer />
+      {settings.apiPanel ? <ApiPanel /> : null}
+      {settings.assistant ? <ChatDrawer /> : null}
       <Toaster />
     </div>
   );

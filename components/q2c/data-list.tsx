@@ -1,5 +1,6 @@
 "use client";
 
+import { getSettings } from "@/lib/q2c/settings";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDown,
@@ -72,7 +73,7 @@ export function DataList<T>({
     const base: View = {
       sort: defaultSort ?? null,
       filter: "",
-      density: "comfortable",
+      density: getSettings().density,
       hidden: columns.filter((c) => c.optional).map((c) => c.id),
     };
     try {
