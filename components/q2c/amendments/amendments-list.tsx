@@ -77,9 +77,19 @@ export function AmendmentsList() {
         </p>
       ) : null}
       {rows && rows.length === 0 ? (
-        <p className="mt-4 text-muted-foreground">
-          No amendments yet. Open an active contract and choose Amend.
-        </p>
+        <div className="mt-6 max-w-xl rounded-2xl border border-border bg-card p-6">
+          <h2 className="text-base font-semibold">No amendments yet</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            An amendment changes what a customer bought after signing: quantities, upgrades or
+            removals, prorated for the rest of the term. Start one from a signed contract.
+          </p>
+          <Link
+            href="/quote-to-cash/contracts"
+            className="mt-4 inline-flex h-8 items-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground"
+          >
+            Go to contracts
+          </Link>
+        </div>
       ) : null}
       {rows && rows.length > 0 ? (
         <DataList

@@ -305,7 +305,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
             Add at least one line to generate a contract.
           </p>
         ) : null}
-        <div className="mt-6">
+        <div className="mt-6 grid gap-4">
           <RelatedRecords type="order" id={order.id} refreshKey={generating ? 1 : 0} />
           <ActivityPanel kind="order" id={order.id} refreshKey={generating ? 1 : 0} />
         </div>

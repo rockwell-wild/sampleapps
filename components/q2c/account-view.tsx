@@ -460,7 +460,7 @@ export function AccountView() {
           ) : null}
         </div>
       </form>
-      <div className="mt-10 max-w-3xl">
+      <div className="mt-10 grid max-w-3xl gap-4">
         <RelatedRecords type="account" id={account.id} refreshKey={account.rev} />
         <ActivityPanel kind="account" id={account.id} refreshKey={account.rev} />
       </div>
