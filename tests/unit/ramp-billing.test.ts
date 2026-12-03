@@ -65,6 +65,13 @@ describe("ramp periods", () => {
     expect(r.steps.some((s) => s.id === "period-discounts")).toBe(true);
   });
 
+  it("a line discount stacked with a period discount can cross the approval limit", () => {
+    const below = ok(price({ discountBps: 1500, periodDiscountBps: [0, 500, 0] }));
+    expect(below.warnings.join(" ")).not.toContain("needs approval");
+    const r = ok(price({ discountBps: 1500, periodDiscountBps: [0, 1500, 0] }));
+    expect(r.warnings.join(" ")).toContain("27.75% discount needs approval");
+  });
+
   it("rejects ramp options on products without a ramp, and bad lengths or values", () => {
     expect(price({ rampPeriod: "monthly" }, "pinecrest-analytics", 100, 12).ok).toBe(false);
     expect(price({ periodDiscountBps: [100] }, "pinecrest-analytics", 100, 12).ok).toBe(false);

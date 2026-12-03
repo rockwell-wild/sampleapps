@@ -1,3 +1,4 @@
+import { effectiveDiscountBps } from "@/lib/pricing/discount";
 import { APPROVAL_DISCOUNT_BPS } from "@/lib/pricing/types";
 import type { Order, OrderLine } from "./types";
 
@@ -17,18 +18,8 @@ export type ApprovalState = "not_required" | "required" | "pending" | "approved"
 export const MAX_APPROVAL_ENTRIES = 40;
 export const APPROVAL_COMMENT_MAX = 300;
 
-/** Two discounts applied one after the other (the period discount comes off the already discounted price). */
-const stackBps = (a: number, b: number): number =>
-  Math.round(10_000 - ((10_000 - a) * (10_000 - b)) / 10_000);
-
-/**
- * The deepest effective discount on the line. A ramp's period discounts are taken after the line
- * discount, so a 15% line discount plus a 15% period discount is 27.75% in that period.
- */
-export const deepestDiscountBps = (l: OrderLine): number => {
-  const flat = l.adjust?.discountBps ?? 0;
-  return Math.max(flat, ...(l.adjust?.periodDiscountBps ?? []).map((p) => stackBps(flat, p)));
-};
+/** The deepest effective discount on the line (line discount stacked with any period discount). */
+export const deepestDiscountBps = (l: OrderLine): number => effectiveDiscountBps(l.adjust);
 
 /** Index of the ramp period with the deepest period discount, or -1 when no period discount applies. */
 export const deepestPeriodIndex = (l: OrderLine): number => {
