@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2, Undo2 } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { ConfigPanel } from "@/components/q2c/config-panel";
+import { ActivityPanel } from "@/components/q2c/activity-panel";
 import { RelatedRecords } from "@/components/q2c/related-records";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -732,6 +733,7 @@ export function AmendmentView({ amendmentId }: { amendmentId: string }) {
 
         <div className="grid content-start gap-6">
           <RelatedRecords type="amendment" id={amendment.id} />
+          <ActivityPanel kind="amendment" id={amendment.id} />
           <section
             aria-labelledby="hist-h"
             className="rounded-xl border border-border bg-card p-4"

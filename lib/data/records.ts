@@ -13,6 +13,7 @@ export const KINDS = [
   "asset",
   "amendment",
   "task",
+  "note",
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
