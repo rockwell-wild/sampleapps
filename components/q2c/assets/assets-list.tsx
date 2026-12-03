@@ -87,6 +87,7 @@ export function AssetsList() {
           caption="Assets in this demo session"
           testId="assets-table"
           exportName="assets"
+          bulk={[]}
           defaultSort={{ id: "number", dir: "asc" }}
           filter={{
             label: "Filter by status",

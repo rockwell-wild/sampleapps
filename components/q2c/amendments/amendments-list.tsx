@@ -4,7 +4,7 @@ import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
-import { DataList, type Column } from "@/components/q2c/data-list";
+import { DataList, type BulkAction, type Column } from "@/components/q2c/data-list";
 import { useAccountNames } from "@/components/q2c/use-account-names";
 import { apiFetch } from "@/lib/api/client";
 import type { Amendment } from "@/lib/amendments/types";
@@ -14,11 +14,35 @@ export function AmendmentsList() {
   const [rows, setRows] = useState<Amendment[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const names = useAccountNames();
-  useEffect(() => {
+  const load = () =>
     apiFetch<{ data: Amendment[] }>("/api/v1/amendments")
       .then((r) => setRows(r.data))
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load amendments"));
+  useEffect(() => {
+    void load();
   }, []);
+  const bulk: BulkAction<Amendment>[] = [
+    {
+      id: "documents",
+      label: "Create documents",
+      eligible: (a) => a.status === "draft" && !a.contractId && a.ops.length > 0,
+      confirm: (n) =>
+        `Create the amendment document for ${n} draft${n === 1 ? "" : "s"}? The changes are then locked into each document.`,
+      run: async (list) => {
+        let ok = 0;
+        for (const a of list) {
+          try {
+            await apiFetch(`/api/v1/amendments/${a.id}/contract`, { method: "POST" });
+            ok++;
+          } catch {
+            /* counted below */
+          }
+        }
+        await load();
+        return `${ok} document${ok === 1 ? "" : "s"} created${ok < list.length ? `, ${list.length - ok} could not be created` : ""}.`;
+      },
+    },
+  ];
   const columns: Column<Amendment>[] = [
     {
       id: "number",
@@ -99,6 +123,7 @@ export function AmendmentsList() {
           rowKey={(a) => a.id}
           caption="Amendments in this demo session"
           exportName="amendments"
+          bulk={bulk}
           defaultSort={{ id: "number", dir: "asc" }}
           filter={{
             label: "Filter by status",
