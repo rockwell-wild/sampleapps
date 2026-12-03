@@ -3,19 +3,70 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
+import { DataList, type Column } from "@/components/q2c/data-list";
+import { useAccountNames } from "@/components/q2c/use-account-names";
 import { Badge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/api/client";
 import type { Amendment } from "@/lib/amendments/types";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, toUsdMinor } from "@/lib/money";
 
 export function AmendmentsList() {
   const [rows, setRows] = useState<Amendment[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const names = useAccountNames();
   useEffect(() => {
     apiFetch<{ data: Amendment[] }>("/api/v1/amendments")
       .then((r) => setRows(r.data))
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load amendments"));
   }, []);
+  const columns: Column<Amendment>[] = [
+    {
+      id: "number",
+      header: "Amendment",
+      sort: (a) => a.number,
+      cell: (a) => (
+        <Link href={`/quote-to-cash/amendments/${a.id}`} className="text-link underline">
+          {a.number}
+        </Link>
+      ),
+    },
+    {
+      id: "type",
+      header: "Type",
+      sort: (a) => a.mode,
+      text: (a) => (a.mode === "terms" ? "Contract terms" : "Line items"),
+      cell: (a) => (a.mode === "terms" ? "Contract terms" : "Line items"),
+    },
+    {
+      id: "account",
+      header: "Account",
+      optional: true,
+      sort: (a) => names[a.accountId] ?? "",
+      cell: (a) => names[a.accountId] ?? "",
+    },
+    {
+      id: "effective",
+      header: "Effective",
+      sort: (a) => a.effectiveDate,
+      cell: (a) => a.effectiveDate,
+    },
+    {
+      id: "net",
+      header: "Net change",
+      align: "right",
+      sort: (a) => (a.delta ? toUsdMinor(a.delta.totalMinor, a.delta.currency) : 0),
+      text: (a) => (a.delta ? formatMoney(a.delta.totalMinor, a.delta.currency) : "n/a"),
+      cell: (a) => (a.delta ? formatMoney(a.delta.totalMinor, a.delta.currency) : "n/a"),
+    },
+    {
+      id: "status",
+      header: "Status",
+      sort: (a) => a.status,
+      text: (a) => (a.status === "active" ? "Applied" : "Draft"),
+      cell: (a) => <Badge>{a.status === "active" ? "Applied" : "Draft"}</Badge>,
+    },
+  ];
+
   return (
     <>
       <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Amendments" }]} />
@@ -31,54 +82,23 @@ export function AmendmentsList() {
         </p>
       ) : null}
       {rows && rows.length > 0 ? (
-        <div className="mt-6 overflow-x-auto">
-          <table className="w-full min-w-[34rem] border-collapse text-sm">
-            <caption className="sr-only">Amendments in this demo session</caption>
-            <thead>
-              <tr className="border-b border-border text-left">
-                <th scope="col" className="py-2 pr-3 font-semibold">
-                  Amendment
-                </th>
-                <th scope="col" className="py-2 pr-3 font-semibold">
-                  Type
-                </th>
-                <th scope="col" className="py-2 pr-3 font-semibold">
-                  Effective
-                </th>
-                <th scope="col" className="py-2 pr-3 text-right font-semibold">
-                  Net change
-                </th>
-                <th scope="col" className="py-2 font-semibold">
-                  Status
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((a) => (
-                <tr key={a.id} className="border-b border-border">
-                  <th scope="row" className="py-2 pr-3 text-left font-medium">
-                    <Link
-                      href={`/quote-to-cash/amendments/${a.id}`}
-                      className="text-link underline"
-                    >
-                      {a.number}
-                    </Link>
-                  </th>
-                  <td className="py-2 pr-3">
-                    {a.mode === "terms" ? "Contract terms" : "Line items"}
-                  </td>
-                  <td className="py-2 pr-3">{a.effectiveDate}</td>
-                  <td className="py-2 pr-3 text-right tabular-nums">
-                    {a.delta ? formatMoney(a.delta.totalMinor, a.delta.currency) : "n/a"}
-                  </td>
-                  <td className="py-2">
-                    <Badge>{a.status === "active" ? "Applied" : "Draft"}</Badge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataList
+          storageKey="amendments"
+          rows={rows}
+          columns={columns}
+          rowKey={(a) => a.id}
+          caption="Amendments in this demo session"
+          exportName="amendments"
+          defaultSort={{ id: "number", dir: "asc" }}
+          filter={{
+            label: "Filter by status",
+            get: (a) => a.status,
+            options: [
+              { value: "draft", label: "Draft" },
+              { value: "active", label: "Applied" },
+            ],
+          }}
+        />
       ) : null}
     </>
   );

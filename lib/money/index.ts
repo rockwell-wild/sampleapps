@@ -123,3 +123,10 @@ export function fromUsdMinor(usdMinor: number, currency: Currency): number {
   const num = DEMO_FX_BPS[currency] * 10 ** EXPONENT[currency];
   return mulDiv(usdMinor, num, BPS * 100);
 }
+
+/** Inverse of fromUsdMinor, so amounts in different currencies can be compared and sorted. */
+export function toUsdMinor(minor: number, currency: Currency): number {
+  if (currency === "USD") return minor;
+  const den = DEMO_FX_BPS[currency] * 10 ** EXPONENT[currency];
+  return mulDiv(minor, BPS * 100, den);
+}
