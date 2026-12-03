@@ -31,14 +31,16 @@ test("pricing sheet: hundreds of lines, in-place edits, bulk discount, filters, 
 
   // edit a quantity with the keyboard
   const grid = page.getByTestId("pricing-grid");
-  const qty0 = Number(await page.locator("#ps-0-3").innerText());
+  const qty0 = Number((await page.locator("#ps-0-3").innerText()).replace(/,/g, "")); // shown as 1,215
   await grid.focus(); // the active cell starts on Qty of row 1
   await page.keyboard.press("Enter");
   const input = page.getByRole("textbox", { name: /^Qty, line 1/ });
   await input.fill(String(qty0 + 1));
   const netBefore = await page.locator("#ps-0-7").innerText();
   await input.press("Enter");
-  await expect(page.locator("#ps-0-3")).toHaveText(String(qty0 + 1), { timeout: 15_000 });
+  await expect(page.locator("#ps-0-3")).toHaveText((qty0 + 1).toLocaleString("en-US"), {
+    timeout: 15_000,
+  });
   await expect(page.locator("#ps-0-7")).not.toHaveText(netBefore, { timeout: 15_000 });
 
   // discount on a selection
