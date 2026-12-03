@@ -412,3 +412,31 @@ p {
 :root[data-theme="dark"] {
   color-scheme: dark;
 }
+
+/* Printing always uses the light palette on white, whatever the screen theme. */
+@page {
+  margin: 16mm;
+}
+
+@media print {
+  :root,
+  :root[data-theme="dark"] {
+    color-scheme: light;
+    --background: #ffffff;
+    --foreground: #1d1d1f;
+    --muted: #f5f5f7;
+    --muted-foreground: #4a4a4f;
+    --card: #ffffff;
+    --border: #d2d2d7;
+    --link: #0066cc;
+    --danger: #b91c1c;
+    --success: #15803d;
+    --warning: #92400e;
+  }
+  body {
+    background: #ffffff;
+  }
+  thead {
+    display: table-header-group;
+  }
+}
