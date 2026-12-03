@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
 import {
   SESSION_COOKIE,
   SESSION_TTL_SECONDS,
@@ -35,6 +35,16 @@ export async function proxy(req: NextRequest) {
       requestHeaders.set("x-sid-new", id);
       setCookie = await signSessionId(id, secret);
     }
+  }
+
+  // A brand-new visitor opening a page: start loading their sample data now, so it is ready (or nearly)
+  // by the time the app makes its first API call.
+  const newSid = requestHeaders.get("x-sid-new");
+  if (newSid && !req.nextUrl.pathname.startsWith("/api/")) {
+    after(async () => {
+      const { warmSession } = await import("@/lib/seed/warm");
+      await warmSession(newSid);
+    });
   }
 
   const res = NextResponse.next({ request: { headers: requestHeaders } });
