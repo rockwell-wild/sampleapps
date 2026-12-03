@@ -75,6 +75,29 @@ describe("price plans", () => {
     expect(after.lines.every((l: any) => !l.adjust?.discountBps)).toBe(true);
   });
 
+  it("a plan that leaves a deep per-period ramp discount in place still flags approval", async () => {
+    const id = await draft();
+    const order = (await call(ep.getOrder, "GET", `/api/v1/orders/${id}`, undefined, { id })).body;
+    const ramp = order.lines.find((l: any) => l.productId === "tidewell-growth");
+    const set = await call(
+      ep.editOrderLinesBatch,
+      "PATCH",
+      `/api/v1/orders/${id}/lines`,
+      { edits: [{ lineId: ramp.id, adjust: { periodDiscountBps: [0, 1000, 2500] } }] },
+      { id },
+    );
+    expect(set.status).toBe(200);
+    const base = (await plan(id, { mode: "target", targetNetMinor: 1, marginFloorBps: 0 })).body;
+    const r = (
+      await plan(id, {
+        mode: "target",
+        targetNetMinor: Math.round(base.netNow * 0.97),
+        marginFloorBps: 0,
+      })
+    ).body;
+    expect(r.options[0].needsApproval).toBe(true);
+  });
+
   it("an unreachable target returns the best in-policy option and a relaxed alternative", async () => {
     const id = await draft();
     const base = (await plan(id, { mode: "target", targetNetMinor: 1, marginFloorBps: 7000 })).body;

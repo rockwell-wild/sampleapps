@@ -313,7 +313,7 @@ export function DataList<T>({
             <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-2 rounded-full border border-border bg-card px-3 text-sm hover:bg-muted">
               <Bookmark aria-hidden className="size-4" /> Views
             </summary>
-            <div className="absolute right-0 z-20 mt-2 w-64 rounded-xl border border-border bg-card p-3 shadow-lg">
+            <div className="absolute left-0 z-20 mt-2 w-64 max-w-[calc(100vw-3rem)] sm:left-auto sm:right-0 rounded-xl border border-border bg-card p-3 shadow-lg">
               {saved.length ? (
                 <ul aria-label="Saved views" className="mb-3 grid gap-1">
                   {saved.map((v) => (
@@ -378,7 +378,7 @@ export function DataList<T>({
             <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-2 rounded-full border border-border bg-card px-3 text-sm hover:bg-muted">
               <Columns3 aria-hidden className="size-4" /> Columns
             </summary>
-            <div className="absolute right-0 z-20 mt-2 w-48 rounded-xl border border-border bg-card p-3 shadow-lg">
+            <div className="absolute left-0 z-20 mt-2 w-48 max-w-[calc(100vw-3rem)] sm:left-auto sm:right-0 rounded-xl border border-border bg-card p-3 shadow-lg">
               <fieldset>
                 <legend className="sr-only">Visible columns</legend>
                 {columns.slice(1).map((c) => (
