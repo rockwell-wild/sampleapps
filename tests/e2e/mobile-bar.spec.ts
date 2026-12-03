@@ -6,7 +6,7 @@ test("phone: the Quote-to-Cash top bar is one row of icon buttons that keep thei
   page,
 }) => {
   await page.goto("/quote-to-cash/account");
-  const names = ["Search", "About this app", "Assistant", "Reset demo"];
+  const names = ["Search", "About this app", "Assistant", "Reset to blank"];
   const tops: number[] = [];
   for (const n of names) {
     const b = page.getByRole("button", { name: new RegExp(`^${n}`) }).first();

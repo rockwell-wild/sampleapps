@@ -118,8 +118,8 @@ export function OrdersView() {
       {orders && orders.length === 0 ? (
         <p className="mt-4 text-muted-foreground">
           No orders yet. Create one from the{" "}
-          <Link href="/quote-to-cash/account" className="text-link underline">
-            Account page
+          <Link href="/quote-to-cash/accounts" className="text-link underline">
+            Accounts page
           </Link>{" "}
           or add a product from the{" "}
           <Link href="/quote-to-cash/catalog" className="text-link underline">

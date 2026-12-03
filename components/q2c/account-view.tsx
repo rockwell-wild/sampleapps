@@ -1,6 +1,7 @@
 "use client";
 
-import { RecordHeader } from "@/components/q2c/record-layout";
+import { KeyFigures, RecordHeader, RecordLayout } from "@/components/q2c/record-layout";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dices, FilePlus2, Save } from "lucide-react";
@@ -22,7 +23,6 @@ import {
   type AccountFields,
 } from "@/lib/accounts/schema";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
-import { AccountSwitcher, AccountSwitcherPlaceholder } from "@/components/q2c/account-switcher";
 import { pickCurrent, setStoredAccountId } from "@/lib/q2c/current-account";
 import type { Order } from "@/lib/orders/types";
 
@@ -49,7 +49,8 @@ function validate(f: AccountFields): Errors {
   return errs;
 }
 
-export function AccountView() {
+/** One account's record: the editable details on the left, related records and history on the right. */
+export function AccountView({ accountId }: { accountId: string }) {
   const router = useRouter();
   const [account, setAccount] = useState<Account | null>(null);
   const [form, setForm] = useState<AccountFields | null>(null);
@@ -68,22 +69,18 @@ export function AccountView() {
     let cancelled = false;
     (async () => {
       try {
-        const { data } = await apiFetch<{ data: Account[] }>("/api/v1/accounts");
-        const a =
-          pickCurrent(data) ??
-          (await apiFetch<Account>("/api/v1/accounts", {
-            method: "POST",
-            body: { withSampleHistory: true },
-          }));
-        if (!cancelled) {
-          setStoredAccountId(a.id);
-          adopt(a);
-        }
+        const a = await apiFetch<Account>(`/api/v1/accounts/${accountId}`);
+        if (!cancelled) adopt(a);
       } catch (e) {
         if (!cancelled)
           setMessage({
             kind: "error",
-            text: e instanceof Error ? e.message : "Could not load account",
+            text:
+              e instanceof ApiClientError && e.status === 404
+                ? "This account was not found. It may have been deleted."
+                : e instanceof Error
+                  ? e.message
+                  : "Could not load account",
           });
       } finally {
         if (!cancelled) setBusy(null);
@@ -92,7 +89,7 @@ export function AccountView() {
     return () => {
       cancelled = true;
     };
-  }, [adopt]);
+  }, [adopt, accountId]);
 
   const errors = useMemo(() => (form ? validate(form) : {}), [form]);
   const dirty = useMemo(
@@ -185,17 +182,24 @@ export function AccountView() {
 
   if (!form || !account) {
     return (
-      // Taller than the viewport, so the footer starts below the fold and does not jump when the form appears.
       <div className="min-h-screen">
-        <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Account" }]} />
-        <AccountSwitcherPlaceholder />
+        <Breadcrumbs
+          items={[
+            { label: "Quote-to-Cash" },
+            { label: "Accounts", href: "/quote-to-cash/accounts" },
+            { label: "Account" },
+          ]}
+        />
         <h1 className="text-2xl font-bold">Account</h1>
         <p className="mt-4 text-muted-foreground" role="status">
           {busy === "load" ? "Loading account…" : null}
         </p>
         {message?.kind === "error" ? (
           <p role="alert" className="mt-4 text-danger">
-            {message.text}
+            {message.text}{" "}
+            <Link href="/quote-to-cash/accounts" className="text-link underline">
+              Back to accounts
+            </Link>
           </p>
         ) : null}
       </div>
@@ -206,12 +210,15 @@ export function AccountView() {
   return (
     <>
       <Breadcrumbs
-        items={[{ label: "Quote-to-Cash" }, { label: "Account" }, { label: account.name }]}
+        items={[
+          { label: "Quote-to-Cash" },
+          { label: "Accounts", href: "/quote-to-cash/accounts" },
+          { label: account.name },
+        ]}
       />
-      <AccountSwitcher currentId={account.id} refreshKey={account.rev} onSelect={adopt} />
-      <div className="mb-6">
+      <div>
         <RecordHeader
-          title="Account"
+          title={account.name}
           meta="A fictional customer. Edit anything, or regenerate a new one."
           actions={
             <>
@@ -228,245 +235,297 @@ export function AccountView() {
                 id={account.id}
                 label={account.name}
                 consequence="Its orders and draft contracts go with it."
-                after="/quote-to-cash/account"
+                after="/quote-to-cash/accounts"
               />
             </>
           }
         />
       </div>
 
-      <form
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save();
-        }}
-        className="grid max-w-3xl gap-4"
-      >
-        <fieldset className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2">
-          <legend className="sr-only">Company</legend>
-          <h2 aria-hidden className="text-base font-semibold sm:col-span-2">
-            Company
-          </h2>
-          <Field id="name" label="Company name" error={show("name")} className="sm:col-span-2">
-            {(p) => (
-              <Input
-                {...p}
-                value={form.name}
-                maxLength={80}
-                onChange={(e) => set("name", e.target.value)}
-                onBlur={() => touch("name")}
-              />
-            )}
-          </Field>
-          <Field id="industry" label="Industry" error={show("industry")}>
-            {(p) => (
-              <Select
-                {...p}
-                value={form.industry}
-                onChange={(e) => set("industry", e.target.value as AccountFields["industry"])}
-                onBlur={() => touch("industry")}
-              >
-                {INDUSTRIES.map((i) => (
-                  <option key={i}>{i}</option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field
-            id="customerType"
-            label="Customer type"
-            hint="Affects promotion eligibility."
-            error={show("customerType")}
+      <KeyFigures
+        items={[
+          { label: "Industry", value: account.industry },
+          { label: "Customer", value: account.customerType === "new" ? "New" : "Existing" },
+          { label: "Currency", value: account.currency },
+          { label: "Payment terms", value: account.paymentTerms },
+        ]}
+      />
+      <RecordLayout
+        main={
+          <form
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              void save();
+            }}
+            className="grid gap-4"
           >
-            {(p) => (
-              <Select
-                {...p}
-                value={form.customerType}
-                onChange={(e) =>
-                  set("customerType", e.target.value as AccountFields["customerType"])
-                }
+            <fieldset className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2">
+              <legend className="sr-only">Company</legend>
+              <h2 aria-hidden className="text-base font-semibold sm:col-span-2">
+                Company
+              </h2>
+              <Field id="name" label="Company name" error={show("name")} className="sm:col-span-2">
+                {(p) => (
+                  <Input
+                    {...p}
+                    value={form.name}
+                    maxLength={80}
+                    onChange={(e) => set("name", e.target.value)}
+                    onBlur={() => touch("name")}
+                  />
+                )}
+              </Field>
+              <Field id="industry" label="Industry" error={show("industry")}>
+                {(p) => (
+                  <Select
+                    {...p}
+                    value={form.industry}
+                    onChange={(e) => set("industry", e.target.value as AccountFields["industry"])}
+                    onBlur={() => touch("industry")}
+                  >
+                    {INDUSTRIES.map((i) => (
+                      <option key={i}>{i}</option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <Field
+                id="customerType"
+                label="Customer type"
+                hint="Affects promotion eligibility."
+                error={show("customerType")}
               >
-                {CUSTOMER_TYPES.map((i) => (
-                  <option key={i} value={i}>
-                    {i === "new" ? "New customer" : "Existing customer"}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field id="paymentTerms" label="Payment terms" error={show("paymentTerms")}>
-            {(p) => (
-              <Select
-                {...p}
-                value={form.paymentTerms}
-                onChange={(e) =>
-                  set("paymentTerms", e.target.value as AccountFields["paymentTerms"])
-                }
+                {(p) => (
+                  <Select
+                    {...p}
+                    value={form.customerType}
+                    onChange={(e) =>
+                      set("customerType", e.target.value as AccountFields["customerType"])
+                    }
+                  >
+                    {CUSTOMER_TYPES.map((i) => (
+                      <option key={i} value={i}>
+                        {i === "new" ? "New customer" : "Existing customer"}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <Field id="paymentTerms" label="Payment terms" error={show("paymentTerms")}>
+                {(p) => (
+                  <Select
+                    {...p}
+                    value={form.paymentTerms}
+                    onChange={(e) =>
+                      set("paymentTerms", e.target.value as AccountFields["paymentTerms"])
+                    }
+                  >
+                    {PAYMENT_TERMS.map((i) => (
+                      <option key={i}>{i}</option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <Field
+                id="currency"
+                label="Currency"
+                hint="New orders use this currency at fixed demo rates. Existing orders keep theirs."
+                error={show("currency")}
               >
-                {PAYMENT_TERMS.map((i) => (
-                  <option key={i}>{i}</option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field
-            id="currency"
-            label="Currency"
-            hint="New orders use this currency at fixed demo rates. Existing orders keep theirs."
-            error={show("currency")}
-          >
-            {(p) => (
-              <Select
-                {...p}
-                value={form.currency}
-                onChange={(e) => set("currency", e.target.value as AccountFields["currency"])}
-              >
-                {ACCOUNT_CURRENCIES.map((i) => (
-                  <option key={i}>{i}</option>
-                ))}
-              </Select>
-            )}
-          </Field>
-        </fieldset>
+                {(p) => (
+                  <Select
+                    {...p}
+                    value={form.currency}
+                    onChange={(e) => set("currency", e.target.value as AccountFields["currency"])}
+                  >
+                    {ACCOUNT_CURRENCIES.map((i) => (
+                      <option key={i}>{i}</option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            </fieldset>
 
-        <fieldset className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2">
-          <legend className="sr-only">Address</legend>
-          <h2 aria-hidden className="text-base font-semibold sm:col-span-2">
-            Address
-          </h2>
-          <Field
-            id="address-line1"
-            label="Street"
-            error={show("address.line1")}
-            className="sm:col-span-2"
-          >
-            {(p) => (
-              <Input
-                {...p}
-                value={form.address.line1}
-                maxLength={80}
-                onChange={(e) => setNested("address", "line1", e.target.value)}
-                onBlur={() => touch("address.line1")}
-              />
-            )}
-          </Field>
-          <Field id="address-city" label="City" error={show("address.city")}>
-            {(p) => (
-              <Input
-                {...p}
-                value={form.address.city}
-                maxLength={60}
-                onChange={(e) => setNested("address", "city", e.target.value)}
-                onBlur={() => touch("address.city")}
-              />
-            )}
-          </Field>
-          <Field id="address-region" label="State or region" error={show("address.region")}>
-            {(p) => (
-              <Input
-                {...p}
-                value={form.address.region}
-                maxLength={40}
-                onChange={(e) => setNested("address", "region", e.target.value)}
-                onBlur={() => touch("address.region")}
-              />
-            )}
-          </Field>
-          <Field id="address-postal" label="Postal code" error={show("address.postalCode")}>
-            {(p) => (
-              <Input
-                {...p}
-                value={form.address.postalCode}
-                maxLength={12}
-                onChange={(e) => setNested("address", "postalCode", e.target.value)}
-                onBlur={() => touch("address.postalCode")}
-              />
-            )}
-          </Field>
-          <Field id="address-country" label="Country" error={show("address.country")}>
-            {(p) => (
-              <Select
-                {...p}
-                value={form.address.country}
-                onChange={(e) => setNested("address", "country", e.target.value)}
+            <fieldset className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2">
+              <legend className="sr-only">Address</legend>
+              <h2 aria-hidden className="text-base font-semibold sm:col-span-2">
+                Address
+              </h2>
+              <Field
+                id="address-line1"
+                label="Street"
+                error={show("address.line1")}
+                className="sm:col-span-2"
               >
-                {COUNTRIES.map((i) => (
-                  <option key={i}>{i}</option>
-                ))}
-              </Select>
-            )}
-          </Field>
-        </fieldset>
+                {(p) => (
+                  <Input
+                    {...p}
+                    value={form.address.line1}
+                    maxLength={80}
+                    onChange={(e) => setNested("address", "line1", e.target.value)}
+                    onBlur={() => touch("address.line1")}
+                  />
+                )}
+              </Field>
+              <Field id="address-city" label="City" error={show("address.city")}>
+                {(p) => (
+                  <Input
+                    {...p}
+                    value={form.address.city}
+                    maxLength={60}
+                    onChange={(e) => setNested("address", "city", e.target.value)}
+                    onBlur={() => touch("address.city")}
+                  />
+                )}
+              </Field>
+              <Field id="address-region" label="State or region" error={show("address.region")}>
+                {(p) => (
+                  <Input
+                    {...p}
+                    value={form.address.region}
+                    maxLength={40}
+                    onChange={(e) => setNested("address", "region", e.target.value)}
+                    onBlur={() => touch("address.region")}
+                  />
+                )}
+              </Field>
+              <Field id="address-postal" label="Postal code" error={show("address.postalCode")}>
+                {(p) => (
+                  <Input
+                    {...p}
+                    value={form.address.postalCode}
+                    maxLength={12}
+                    onChange={(e) => setNested("address", "postalCode", e.target.value)}
+                    onBlur={() => touch("address.postalCode")}
+                  />
+                )}
+              </Field>
+              <Field id="address-country" label="Country" error={show("address.country")}>
+                {(p) => (
+                  <Select
+                    {...p}
+                    value={form.address.country}
+                    onChange={(e) => setNested("address", "country", e.target.value)}
+                  >
+                    {COUNTRIES.map((i) => (
+                      <option key={i}>{i}</option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            </fieldset>
 
-        <fieldset className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2">
-          <legend className="sr-only">Billing contact</legend>
-          <h2 aria-hidden className="text-base font-semibold sm:col-span-2">
-            Billing contact
-          </h2>
-          <Field id="contact-name" label="Name" error={show("billingContact.name")}>
-            {(p) => (
-              <Input
-                {...p}
-                value={form.billingContact.name}
-                maxLength={80}
-                onChange={(e) => setNested("billingContact", "name", e.target.value)}
-                onBlur={() => touch("billingContact.name")}
-              />
-            )}
-          </Field>
-          <Field id="contact-email" label="Email" error={show("billingContact.email")}>
-            {(p) => (
-              <Input
-                {...p}
-                type="email"
-                inputMode="email"
-                value={form.billingContact.email}
-                maxLength={120}
-                onChange={(e) => setNested("billingContact", "email", e.target.value)}
-                onBlur={() => touch("billingContact.email")}
-              />
-            )}
-          </Field>
-          <Field id="contact-phone" label="Phone" error={show("billingContact.phone")}>
-            {(p) => (
-              <Input
-                {...p}
-                type="tel"
-                value={form.billingContact.phone}
-                maxLength={20}
-                onChange={(e) => setNested("billingContact", "phone", e.target.value)}
-                onBlur={() => touch("billingContact.phone")}
-              />
-            )}
-          </Field>
-        </fieldset>
+            <fieldset className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2">
+              <legend className="sr-only">Billing contact</legend>
+              <h2 aria-hidden className="text-base font-semibold sm:col-span-2">
+                Billing contact
+              </h2>
+              <Field id="contact-name" label="Name" error={show("billingContact.name")}>
+                {(p) => (
+                  <Input
+                    {...p}
+                    value={form.billingContact.name}
+                    maxLength={80}
+                    onChange={(e) => setNested("billingContact", "name", e.target.value)}
+                    onBlur={() => touch("billingContact.name")}
+                  />
+                )}
+              </Field>
+              <Field id="contact-email" label="Email" error={show("billingContact.email")}>
+                {(p) => (
+                  <Input
+                    {...p}
+                    type="email"
+                    inputMode="email"
+                    value={form.billingContact.email}
+                    maxLength={120}
+                    onChange={(e) => setNested("billingContact", "email", e.target.value)}
+                    onBlur={() => touch("billingContact.email")}
+                  />
+                )}
+              </Field>
+              <Field id="contact-phone" label="Phone" error={show("billingContact.phone")}>
+                {(p) => (
+                  <Input
+                    {...p}
+                    type="tel"
+                    value={form.billingContact.phone}
+                    maxLength={20}
+                    onChange={(e) => setNested("billingContact", "phone", e.target.value)}
+                    onBlur={() => touch("billingContact.phone")}
+                  />
+                )}
+              </Field>
+            </fieldset>
 
-        <div className="flex flex-wrap items-center gap-4">
-          <Button type="submit" disabled={disabled || !dirty}>
-            <Save aria-hidden className="size-4" />
-            Save changes
-          </Button>
-          <span className="text-sm text-muted-foreground">
-            {dirty ? "Unsaved changes" : `Saved (revision ${account.rev})`}
-          </span>
-        </div>
-        <div aria-live="polite" className="min-h-6">
-          {message ? (
-            <p
-              role={message.kind === "error" ? "alert" : "status"}
-              className={message.kind === "error" ? "text-danger" : "text-success"}
-            >
-              {message.text}
-            </p>
-          ) : null}
-        </div>
-      </form>
-      <div className="mt-10 grid max-w-3xl gap-4">
-        <RelatedRecords type="account" id={account.id} refreshKey={account.rev} />
-        <HistoryPanel history={account.history} />
-        <ActivityPanel kind="account" id={account.id} refreshKey={account.rev} />
-      </div>
+            <div className="flex flex-wrap items-center gap-4">
+              <Button type="submit" disabled={disabled || !dirty}>
+                <Save aria-hidden className="size-4" />
+                Save changes
+              </Button>
+              <span className="text-sm text-muted-foreground">
+                {dirty ? "Unsaved changes" : `Saved (revision ${account.rev})`}
+              </span>
+            </div>
+            <div aria-live="polite" className="min-h-6">
+              {message ? (
+                <p
+                  role={message.kind === "error" ? "alert" : "status"}
+                  className={message.kind === "error" ? "text-danger" : "text-success"}
+                >
+                  {message.text}
+                </p>
+              ) : null}
+            </div>
+          </form>
+        }
+        rail={
+          <>
+            <RelatedRecords type="account" id={account.id} refreshKey={account.rev} />
+            <HistoryPanel history={account.history} />
+            <ActivityPanel kind="account" id={account.id} refreshKey={account.rev} />
+          </>
+        }
+      />
     </>
+  );
+}
+
+/** Old /account links: open the most recent account (making one if the session has none). */
+export function AccountRedirect() {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let off = false;
+    (async () => {
+      try {
+        const { data } = await apiFetch<{ data: Account[] }>("/api/v1/accounts");
+        const a =
+          pickCurrent(data) ??
+          (await apiFetch<Account>("/api/v1/accounts", {
+            method: "POST",
+            body: { withSampleHistory: true },
+          }));
+        if (!off) {
+          setStoredAccountId(a.id);
+          router.replace(`/quote-to-cash/accounts/${a.id}`);
+        }
+      } catch (e) {
+        if (!off) setError(e instanceof Error ? e.message : "Could not open the account");
+      }
+    })();
+    return () => {
+      off = true;
+    };
+  }, [router]);
+  return error ? (
+    <p role="alert" className="text-danger">
+      {error}
+    </p>
+  ) : (
+    <p role="status" className="text-muted-foreground">
+      Opening your account…
+    </p>
   );
 }

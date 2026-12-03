@@ -183,7 +183,7 @@ test.describe("configurable product rules", () => {
 });
 
 test.describe("order flow", () => {
-  test("add priced lines to an order, view the trace, remove, reset demo", async ({ page }) => {
+  test("add priced lines to an order, view the trace, remove, reset to blank", async ({ page }) => {
     await page.goto("/quote-to-cash/account");
     await expect(page.getByLabel("Company name")).not.toHaveValue("");
 
@@ -203,16 +203,13 @@ test.describe("order flow", () => {
     await page.getByRole("button", { name: "Remove Marlowe Care Plan" }).click();
     await expect(page.getByText(/No lines yet/)).toBeVisible();
 
-    // Reset demo wipes the session
+    // Reset to blank wipes the session and leaves it empty
     page.once("dialog", (d) => void d.accept());
-    await page.getByRole("button", { name: "Reset demo" }).click();
-    await page.waitForURL(/\/quote-to-cash\/account/);
-    // The fresh session loads, creates an account and re-seeds the sample history.
-    await expect(page.getByLabel("Company name")).not.toHaveValue("");
+    await page.getByRole("button", { name: "Reset to blank" }).click();
+    await page.waitForURL(/\/quote-to-cash\/accounts$/);
+    await expect(page.getByTestId("accounts-empty")).toBeVisible();
     await page.goto("/quote-to-cash/orders");
-    // Only the seeded sample order remains: the visitor's own order is gone.
-    await expect(page.getByTestId("orders-table").getByRole("row")).toHaveCount(2); // header + seeded
-    await expect(page.getByRole("link", { name: "ORD-0001" })).toBeVisible();
+    await expect(page.getByText(/No orders yet/)).toBeVisible();
     await expect(page.getByRole("link", { name: /^ORD-000[2-9]$/ })).toHaveCount(0);
   });
 

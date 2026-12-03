@@ -16,7 +16,7 @@ export const loadSample = defineEndpoint({
       throw new ApiError(
         409,
         "already_loaded",
-        "This example is already loaded in your session. Reset the demo to load it again.",
+        "This example is already loaded in your session. Reset to blank to load it again.",
       );
     return json(r, 201);
   },

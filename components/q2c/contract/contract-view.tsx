@@ -160,7 +160,7 @@ export function ContractView({
     );
 
   const crumbs = [
-    { label: account?.name ?? "Account", href: "/quote-to-cash/account" },
+    { label: account?.name ?? "Account", href: `/quote-to-cash/accounts/${contract.accountId}` },
     { label: order?.number ?? "Order", href: `/quote-to-cash/orders/${contract.orderId}` },
     { label: contract.number },
   ];

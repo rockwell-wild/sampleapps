@@ -7,7 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const STEPS = [
-  { label: "Account", base: "/quote-to-cash/account" },
+  { label: "Account", base: "/quote-to-cash/accounts" },
   { label: "Catalog", base: "/quote-to-cash/catalog" },
   { label: "Order", base: "/quote-to-cash/orders" },
   { label: "Contract and sign", base: "/quote-to-cash/contracts" },

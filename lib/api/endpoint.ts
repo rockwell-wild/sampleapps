@@ -4,6 +4,7 @@ import { consume, type LimitResult } from "@/lib/rate-limit";
 import { BODY_LIMITS, type PolicyName } from "@/lib/rate-limit/policies";
 import { getStore, NotConfiguredError, type Store } from "@/lib/store";
 import { resolveSession } from "@/lib/session/server";
+import { ensureBootstrapped } from "@/lib/seed/bootstrap";
 import { ApiError } from "./errors";
 import {
   HEADER_REQUEST_ID,
@@ -204,10 +205,16 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
         params[k] = Array.isArray(v) ? v.join("/") : v;
       }
 
-      const result = await def.run(
-        { requestId, sid: session.sid, ip, source, store: getStore(), params },
-        input as never,
-      );
+      const ctx: HandlerCtx = {
+        requestId,
+        sid: session.sid,
+        ip,
+        source,
+        store: getStore(),
+        params,
+      };
+      if (def.name !== "session.reset") await ensureBootstrapped(ctx);
+      const result = await def.run(ctx, input as never);
       return respond(result.status, result.body);
     } catch (err) {
       if (err instanceof ApiError) {

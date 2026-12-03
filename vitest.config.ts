@@ -10,6 +10,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    env: { DEMO_PRELOAD: "0" },
     include: ["tests/unit/**/*.test.{ts,tsx}", "lib/**/*.test.ts"],
     coverage: {
       provider: "v8",

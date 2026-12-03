@@ -82,7 +82,7 @@ export async function putRecord<T extends { id: string }>(
     throw new ApiError(
       409,
       "limit_reached",
-      "This demo session has reached its record limit. Use Reset demo to start over.",
+      "This demo session has reached its record limit. Use Reset to blank to start over.",
     );
   }
   if (!isNew && TRACKED.includes(kind)) {

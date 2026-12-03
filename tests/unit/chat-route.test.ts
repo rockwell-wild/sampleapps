@@ -203,7 +203,10 @@ describe("tools, streaming and server-held history", () => {
     expect(toolNames(chunks)).toEqual(["create_account"]);
     const out = toolOutputs(chunks)[0]!;
     expect(out).toMatchObject({ ok: true, status: 201 });
-    expect(out.card).toMatchObject({ kind: "account", href: "/quote-to-cash/account" });
+    expect(out.card).toMatchObject({
+      kind: "account",
+      href: expect.stringMatching(/^\/quote-to-cash\/accounts\/acc_/),
+    });
     const [log] = apiLogs(chunks);
     expect(log).toMatchObject({
       method: "POST",

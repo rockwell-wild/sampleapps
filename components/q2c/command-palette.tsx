@@ -13,9 +13,9 @@ const PAGES: SearchResult[] = [
   {
     kind: "account",
     id: "p-account",
-    label: "Account",
+    label: "Accounts",
     detail: "Page",
-    href: "/quote-to-cash/account",
+    href: "/quote-to-cash/accounts",
   },
   {
     kind: "account",

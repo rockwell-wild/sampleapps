@@ -289,7 +289,7 @@ export function AmendmentView({ amendmentId }: { amendmentId: string }) {
     <>
       <Breadcrumbs
         items={[
-          { label: account.name, href: "/quote-to-cash/account" },
+          { label: account.name, href: `/quote-to-cash/accounts/${amendment.accountId}` },
           { label: parent.number, href: `/quote-to-cash/contracts/${parent.id}` },
           { label: amendment.number },
         ]}
