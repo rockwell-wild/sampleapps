@@ -111,6 +111,7 @@ describe("what is sent to the provider", () => {
       "amend_contract",
       "amend_lines",
       "invite_reviewer",
+      "adjust_order_pricing",
       "list_contract_terms",
       "list_tasks",
       "create_task",

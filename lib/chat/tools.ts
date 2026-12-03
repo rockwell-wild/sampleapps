@@ -29,6 +29,8 @@ import {
   transitionContract,
 } from "@/lib/api/endpoints/contracts";
 import { createOrder, addOrderLine, listOrders } from "@/lib/api/endpoints/orders";
+import { describePlan, planDiscount } from "@/lib/orders/discount-plan";
+import { assertDraft } from "@/lib/orders/lines";
 import { createTask, listTasks } from "@/lib/api/endpoints/tasks";
 import type { TaskItem } from "@/lib/tasks/types";
 import { quoteLine } from "@/lib/api/endpoints/pricing";
@@ -490,6 +492,51 @@ export function buildTools(rc: RunCtx, counter: Counter) {
               ...(c.status === "draft" ? ["The contract moves to In Review."] : []),
             ],
             args: { contractId: c.id, name: i.name, email: i.email, message: i.message },
+          });
+        },
+      ),
+    }),
+
+    adjust_order_pricing: tool({
+      description:
+        "Request a negotiated discount (0 to 40 percent, 0 clears it) on the lines of a DRAFT order, optionally only lines whose product name or SKU contains `match`. Shows the effect on the net total first. Never executes by itself: the user must confirm.",
+      inputSchema: z.strictObject({
+        orderId: asId.order,
+        discountPercent: z.number().min(0).max(40),
+        match: z.string().trim().min(1).max(40).optional(),
+        reason: z.string().trim().max(120).optional(),
+      }),
+      execute: guarded(
+        async (i: {
+          orderId: string;
+          discountPercent: number;
+          match?: string;
+          reason?: string;
+        }) => {
+          const o = await getRecord<Order>(hc(), "order", i.orderId);
+          if (!o) return err(404, "not_found", "Order not found");
+          try {
+            await assertDraft(hc(), o);
+          } catch {
+            return err(409, "order_locked", "Pricing is locked once the order has a contract.");
+          }
+          const bps = Math.round(i.discountPercent * 100);
+          const plan = planDiscount(o, bps, i.match, i.reason);
+          if (!plan.matched.length) return err(404, "no_lines", "No lines on that order match.");
+          if (plan.invalid.length)
+            return err(422, "invalid_adjustment", "The discount does not apply to some lines.", {
+              errors: plan.invalid.slice(0, 5),
+            });
+          return pendingOutput({
+            kind: "adjust_pricing",
+            summary: `${i.discountPercent === 0 ? "Clear the discount" : `Apply a ${i.discountPercent}% discount`} on ${o.number}${i.match ? ` (${i.match})` : ""}`,
+            facts: describePlan(plan, o),
+            args: {
+              orderId: o.id,
+              discountBps: bps,
+              match: i.match,
+              reason: i.reason,
+            },
           });
         },
       ),

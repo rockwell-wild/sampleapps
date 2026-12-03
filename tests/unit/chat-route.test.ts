@@ -470,6 +470,22 @@ describe("confirmation is enforced by the server, never by the model", () => {
     expect(dup.pending).toBeUndefined();
   });
 
+  it("adjust_order_pricing shows a plan, changes nothing until Confirm, then reprices through the batch endpoint", async () => {
+    await turn("Create a new account");
+    await turn("Create an order");
+    await turn("Add 120 analytics seats");
+    const ask = toolOutputs(await turn("Apply a 15% discount"))[0]!;
+    expect(ask.pending).toMatchObject({ kind: "adjust_pricing" });
+    expect(ask.pending.facts.join(" ")).toContain("1 of 1 lines");
+    const list = async () =>
+      (await api(ep.listOrders, "GET", "/api/v1/orders")).body.data[0].lines[0].pricing
+        .netTotalMinor as number;
+    const before = await list();
+    const r = await decide(ask.pending.actionId, "confirm");
+    expect(r.body.action.status).toBe("confirmed");
+    expect(await list()).toBeLessThan(before);
+  });
+
   it("tasks: the assistant can add one and list what is open, through the real endpoints", async () => {
     const made = toolOutputs(await turn("Add a task: Call the customer due 2026-12-20"))[0]!;
     expect(made).toMatchObject({
