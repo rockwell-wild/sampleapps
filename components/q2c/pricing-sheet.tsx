@@ -10,16 +10,18 @@ import {
   Percent,
   Sparkles,
   Trash2,
+  TrendingUp,
   Wand2,
 } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
+import { RampPanel } from "@/components/q2c/ramp-panel";
 import { PricePlanner } from "@/components/q2c/price-planner";
 import { LinePricingDialog } from "@/components/q2c/line-pricing-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/field";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
-import { PRODUCTS } from "@/lib/catalog";
+import { PRODUCTS, getProduct } from "@/lib/catalog";
 import { toCsv } from "@/lib/csv";
 import { formatBps, formatMoney } from "@/lib/money";
 import type { Order, OrderLine } from "@/lib/orders/types";
@@ -210,6 +212,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
   const [hidden, setHidden] = useState<string[]>(loadHidden);
   const [viewOpen, setViewOpen] = useState(false);
   const [discOpen, setDiscOpen] = useState(false);
+  const [rampOpen, setRampOpen] = useState(true);
   const [planner, setPlanner] = useState<"smart" | "target" | null>(null);
   const [discScope, setDiscScope] = useState("all");
   const [discPctText, setDiscPctText] = useState("");
@@ -628,6 +631,9 @@ export function PricingSheet({ orderId }: { orderId: string }) {
       </p>
     );
 
+  const activeLine = rows[active.r]?.line;
+  const rampLine = activeLine && getProduct(activeLine.productId)?.ramp ? activeLine : null;
+  const hasRamp = order.lines.some((l) => getProduct(l.productId)?.ramp);
   const first = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN);
   const last = Math.min(rows.length, Math.ceil((scrollTop + 640) / ROW_H) + OVERSCAN);
   const activeId = `ps-${active.r}-${active.c}`;
@@ -731,6 +737,16 @@ export function PricingSheet({ orderId }: { orderId: string }) {
               </Button>
             </>
           ) : null}
+          {hasRamp ? (
+            <Button
+              size="sm"
+              variant="outline"
+              aria-pressed={rampOpen}
+              onClick={() => setRampOpen((v) => !v)}
+            >
+              <TrendingUp aria-hidden className="size-4" /> Ramp breakout
+            </Button>
+          ) : null}
           <Button size="sm" variant="outline" onClick={() => setViewOpen(true)}>
             <Columns3 aria-hidden className="size-4" /> Columns
           </Button>
@@ -789,236 +805,257 @@ export function PricingSheet({ orderId }: { orderId: string }) {
         {order.lines.length} lines shown, net {formatMoney(shownNet, cur)}.
       </p>
 
-      <div
-        ref={scroller}
-        onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
-        onKeyDown={onKeyDown}
-        role="grid"
-        aria-label="Order lines"
-        aria-rowcount={rows.length + 1}
-        aria-colcount={cols.length}
-        aria-activedescendant={rows.length ? activeId : undefined}
-        tabIndex={0}
-        data-testid="pricing-grid"
-        className="relative mt-2 h-[max(20rem,calc(100dvh-21rem))] overflow-auto rounded-2xl border border-border bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
-      >
-        <div style={{ width: totalW, minWidth: "100%" }}>
+      <div className="lg:flex lg:items-start lg:gap-3">
+        <div className="min-w-0 flex-1">
           <div
-            role="row"
-            aria-rowindex={1}
-            className="sticky top-0 z-10 flex border-b border-border bg-muted text-xs font-semibold"
-            style={{ height: ROW_H }}
+            ref={scroller}
+            onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+            onKeyDown={onKeyDown}
+            role="grid"
+            aria-label="Order lines"
+            aria-rowcount={rows.length + 1}
+            aria-colcount={cols.length}
+            aria-activedescendant={rows.length ? activeId : undefined}
+            tabIndex={0}
+            data-testid="pricing-grid"
+            className="relative mt-2 h-[max(20rem,calc(100dvh-21rem))] overflow-auto rounded-2xl border border-border bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
           >
-            {cols.map((c, ci) => (
+            <div style={{ width: totalW, minWidth: "100%" }}>
               <div
-                key={c.id}
-                role="columnheader"
-                aria-colindex={ci + 1}
-                aria-sort={
-                  c.sort && sort.key === c.sort
-                    ? sort.dir === "asc"
-                      ? "ascending"
-                      : "descending"
-                    : undefined
-                }
-                style={{ width: c.width }}
-                className={cn(
-                  "flex shrink-0 items-center px-3",
-                  c.align === "right" && "justify-end",
-                )}
+                role="row"
+                aria-rowindex={1}
+                className="sticky top-0 z-10 flex border-b border-border bg-muted text-xs font-semibold"
+                style={{ height: ROW_H }}
               >
-                {c.id === "sel" ? (
-                  <input
-                    type="checkbox"
-                    aria-label="Select all shown lines"
-                    checked={allShownSelected}
-                    disabled={locked}
-                    onChange={() =>
-                      setSelected(
-                        allShownSelected ? new Set() : new Set(rows.map((r) => r.line.id)),
-                      )
+                {cols.map((c, ci) => (
+                  <div
+                    key={c.id}
+                    role="columnheader"
+                    aria-colindex={ci + 1}
+                    aria-sort={
+                      c.sort && sort.key === c.sort
+                        ? sort.dir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : undefined
                     }
-                  />
-                ) : c.sort ? (
-                  <button
-                    type="button"
-                    className="font-semibold hover:underline"
-                    onClick={() =>
-                      setSort((s) => ({
-                        key: c.sort!,
-                        dir: s.key === c.sort && s.dir === "asc" ? "desc" : "asc",
-                      }))
-                    }
+                    style={{ width: c.width }}
+                    className={cn(
+                      "flex shrink-0 items-center px-3",
+                      c.align === "right" && "justify-end",
+                    )}
                   >
-                    {c.label}
-                    {sort.key === c.sort ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
-                  </button>
-                ) : (
-                  c.label
-                )}
-              </div>
-            ))}
-          </div>
-          <div style={{ height: rows.length * ROW_H, position: "relative" }}>
-            {rows.slice(first, last).map(({ line: l, n }, k) => {
-              const r = first + k;
-              const isSel = selected.has(l.id);
-              return (
-                <div
-                  key={l.id}
-                  role="row"
-                  aria-rowindex={r + 2}
-                  aria-selected={isSel}
-                  className={cn(
-                    "absolute left-0 flex border-b border-border text-sm",
-                    isSel && "bg-muted",
-                  )}
-                  style={{ top: r * ROW_H, height: ROW_H, width: "100%" }}
-                >
-                  {cols.map((c, ci) => {
-                    const isActive = active.r === r && active.c === ci;
-                    const isEditing = editing?.r === r && editing.c === ci;
-                    let content: React.ReactNode = null;
-                    if (c.id === "sel")
-                      content = (
-                        <input
-                          type="checkbox"
-                          tabIndex={-1}
-                          aria-label={`Select line ${n}`}
-                          checked={isSel}
-                          disabled={locked}
-                          onChange={() => toggle(l.id)}
-                        />
-                      );
-                    else if (c.id === "n") content = n;
-                    else if (c.id === "product")
-                      content = (
-                        <span className="truncate" title={`${l.productName} (${l.sku})`}>
-                          {l.productName} <span className="text-muted-foreground">{l.sku}</span>
-                        </span>
-                      );
-                    else if (c.id === "list") content = formatMoney(l.pricing.grossListMinor, cur);
-                    else if (c.id === "net")
-                      content = <strong>{formatMoney(l.pricing.netTotalMinor, cur)}</strong>;
-                    else if (c.id === "margin") content = formatBps(l.pricing.marginBps);
-                    else if (c.id === "flag")
-                      content = (
-                        <span className="flex gap-1">
-                          {belowCost(l) ? (
-                            <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-danger">
-                              Below cost
-                            </span>
-                          ) : null}
-                          {needsApproval(l) ? (
-                            <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-[var(--warning)]">
-                              Approval
-                            </span>
-                          ) : null}
-                        </span>
-                      );
-                    else if (c.id === "terms")
-                      content = locked ? null : (
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          className="text-link underline"
-                          onClick={() => setTermsLine(l.id)}
-                          aria-label={`Edit deal terms for line ${n}`}
-                        >
-                          Edit
-                        </button>
-                      );
-                    else if (c.id === "category") content = productOf(l)?.category ?? "";
-                    else if (c.id === "cost") content = formatMoney(l.pricing.costTotalMinor, cur);
-                    else if (c.id === "profit")
-                      content = formatMoney(
-                        l.pricing.netTotalMinor - l.pricing.costTotalMinor,
-                        cur,
-                      );
-                    else if (c.id === "uplift") {
-                      const u = upliftPct(l);
-                      content = u === null ? "n/a" : `${u}%`;
-                    } else if (c.id === "billing") {
-                      const b = billingOf(l);
-                      content = b ? (b === "annual" ? "Annual" : "Quarterly") : "Upfront";
-                    } else if (c.id === "ramp") {
-                      const per = l.pricing.periods;
-                      content = per?.length ? (
-                        locked ? (
-                          `${per.length} periods`
-                        ) : (
-                          <button
-                            type="button"
-                            tabIndex={-1}
-                            className="text-link underline"
-                            onClick={() => setTermsLine(l.id)}
-                            aria-label={`Edit ramp periods for line ${n}`}
-                          >
-                            {per.length} {l.adjust?.rampPeriod ?? "yearly"} periods
-                          </button>
-                        )
-                      ) : (
-                        "n/a"
-                      );
-                    } else if (c.edit === "qty") content = l.qty.toLocaleString();
-                    else if (c.edit === "term") content = l.termMonths ? l.termMonths : "One-time";
-                    else if (c.edit === "disc") content = discPct(l) ? `${discPct(l)}%` : "";
-                    return (
-                      <div
-                        key={c.id}
-                        id={`ps-${r}-${ci}`}
-                        role="gridcell"
-                        aria-colindex={ci + 1}
-                        aria-selected={isActive}
-                        onClick={() => setActive({ r, c: ci })}
-                        onDoubleClick={() =>
-                          editable(r, ci) && setEditing({ r, c: ci, value: cellValue(l, c) })
+                    {c.id === "sel" ? (
+                      <input
+                        type="checkbox"
+                        aria-label="Select all shown lines"
+                        checked={allShownSelected}
+                        disabled={locked}
+                        onChange={() =>
+                          setSelected(
+                            allShownSelected ? new Set() : new Set(rows.map((r) => r.line.id)),
+                          )
                         }
-                        style={{ width: c.width }}
-                        className={cn(
-                          "flex shrink-0 items-center overflow-hidden px-3 tabular-nums",
-                          c.align === "right" && "justify-end",
-                          isActive && "outline outline-2 -outline-offset-2 outline-[var(--ring)]",
-                        )}
+                      />
+                    ) : c.sort ? (
+                      <button
+                        type="button"
+                        className="font-semibold hover:underline"
+                        onClick={() =>
+                          setSort((s) => ({
+                            key: c.sort!,
+                            dir: s.key === c.sort && s.dir === "asc" ? "desc" : "asc",
+                          }))
+                        }
                       >
-                        {isEditing ? (
-                          <input
-                            autoFocus
-                            aria-label={`${c.label}, line ${n}`}
-                            inputMode={c.edit === "billing" ? "text" : "decimal"}
-                            value={editing.value}
-                            onChange={(e) => setEditing({ ...editing, value: e.target.value })}
-                            onBlur={() => editing && void commit(r, ci, editing.value)}
-                            onKeyDown={(e) => {
-                              e.stopPropagation();
-                              if (e.key === "Escape") {
-                                setEditing(null);
-                                scroller.current?.focus();
-                              } else if (e.key === "Enter") {
-                                e.preventDefault();
-                                void commit(r, ci, editing.value);
-                                scroller.current?.focus();
-                                move(r + 1, ci);
-                              } else if (e.key === "Tab") {
-                                e.preventDefault();
-                                void commit(r, ci, editing.value);
-                                scroller.current?.focus();
-                                move(r, ci + 1);
-                              }
-                            }}
-                            className="h-8 w-full rounded border border-[var(--ring)] bg-card px-2 text-right text-sm"
-                          />
-                        ) : (
-                          content
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })}
+                        {c.label}
+                        {sort.key === c.sort ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
+                      </button>
+                    ) : (
+                      c.label
+                    )}
+                  </div>
+                ))}
+              </div>
+              <div style={{ height: rows.length * ROW_H, position: "relative" }}>
+                {rows.slice(first, last).map(({ line: l, n }, k) => {
+                  const r = first + k;
+                  const isSel = selected.has(l.id);
+                  return (
+                    <div
+                      key={l.id}
+                      role="row"
+                      aria-rowindex={r + 2}
+                      aria-selected={isSel}
+                      className={cn(
+                        "absolute left-0 flex border-b border-border text-sm",
+                        isSel && "bg-muted",
+                      )}
+                      style={{ top: r * ROW_H, height: ROW_H, width: "100%" }}
+                    >
+                      {cols.map((c, ci) => {
+                        const isActive = active.r === r && active.c === ci;
+                        const isEditing = editing?.r === r && editing.c === ci;
+                        let content: React.ReactNode = null;
+                        if (c.id === "sel")
+                          content = (
+                            <input
+                              type="checkbox"
+                              tabIndex={-1}
+                              aria-label={`Select line ${n}`}
+                              checked={isSel}
+                              disabled={locked}
+                              onChange={() => toggle(l.id)}
+                            />
+                          );
+                        else if (c.id === "n") content = n;
+                        else if (c.id === "product")
+                          content = (
+                            <span className="truncate" title={`${l.productName} (${l.sku})`}>
+                              {l.productName} <span className="text-muted-foreground">{l.sku}</span>
+                            </span>
+                          );
+                        else if (c.id === "list")
+                          content = formatMoney(l.pricing.grossListMinor, cur);
+                        else if (c.id === "net")
+                          content = <strong>{formatMoney(l.pricing.netTotalMinor, cur)}</strong>;
+                        else if (c.id === "margin") content = formatBps(l.pricing.marginBps);
+                        else if (c.id === "flag")
+                          content = (
+                            <span className="flex gap-1">
+                              {belowCost(l) ? (
+                                <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-danger">
+                                  Below cost
+                                </span>
+                              ) : null}
+                              {needsApproval(l) ? (
+                                <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-[var(--warning)]">
+                                  Approval
+                                </span>
+                              ) : null}
+                            </span>
+                          );
+                        else if (c.id === "terms")
+                          content = locked ? null : (
+                            <button
+                              type="button"
+                              tabIndex={-1}
+                              className="text-link underline"
+                              onClick={() => setTermsLine(l.id)}
+                              aria-label={`Edit deal terms for line ${n}`}
+                            >
+                              Edit
+                            </button>
+                          );
+                        else if (c.id === "category") content = productOf(l)?.category ?? "";
+                        else if (c.id === "cost")
+                          content = formatMoney(l.pricing.costTotalMinor, cur);
+                        else if (c.id === "profit")
+                          content = formatMoney(
+                            l.pricing.netTotalMinor - l.pricing.costTotalMinor,
+                            cur,
+                          );
+                        else if (c.id === "uplift") {
+                          const u = upliftPct(l);
+                          content = u === null ? "n/a" : `${u}%`;
+                        } else if (c.id === "billing") {
+                          const b = billingOf(l);
+                          content = b ? (b === "annual" ? "Annual" : "Quarterly") : "Upfront";
+                        } else if (c.id === "ramp") {
+                          const per = l.pricing.periods;
+                          content = per?.length ? (
+                            locked ? (
+                              `${per.length} periods`
+                            ) : (
+                              <button
+                                type="button"
+                                tabIndex={-1}
+                                className="text-link underline"
+                                onClick={() => setTermsLine(l.id)}
+                                aria-label={`Edit ramp periods for line ${n}`}
+                              >
+                                {per.length} {l.adjust?.rampPeriod ?? "yearly"} periods
+                              </button>
+                            )
+                          ) : (
+                            "n/a"
+                          );
+                        } else if (c.edit === "qty") content = l.qty.toLocaleString();
+                        else if (c.edit === "term")
+                          content = l.termMonths ? l.termMonths : "One-time";
+                        else if (c.edit === "disc") content = discPct(l) ? `${discPct(l)}%` : "";
+                        return (
+                          <div
+                            key={c.id}
+                            id={`ps-${r}-${ci}`}
+                            role="gridcell"
+                            aria-colindex={ci + 1}
+                            aria-selected={isActive}
+                            onClick={() => setActive({ r, c: ci })}
+                            onDoubleClick={() =>
+                              editable(r, ci) && setEditing({ r, c: ci, value: cellValue(l, c) })
+                            }
+                            style={{ width: c.width }}
+                            className={cn(
+                              "flex shrink-0 items-center overflow-hidden px-3 tabular-nums",
+                              c.align === "right" && "justify-end",
+                              isActive &&
+                                "outline outline-2 -outline-offset-2 outline-[var(--ring)]",
+                            )}
+                          >
+                            {isEditing ? (
+                              <input
+                                autoFocus
+                                aria-label={`${c.label}, line ${n}`}
+                                inputMode={c.edit === "billing" ? "text" : "decimal"}
+                                value={editing.value}
+                                onChange={(e) => setEditing({ ...editing, value: e.target.value })}
+                                onBlur={() => editing && void commit(r, ci, editing.value)}
+                                onKeyDown={(e) => {
+                                  e.stopPropagation();
+                                  if (e.key === "Escape") {
+                                    setEditing(null);
+                                    scroller.current?.focus();
+                                  } else if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    void commit(r, ci, editing.value);
+                                    scroller.current?.focus();
+                                    move(r + 1, ci);
+                                  } else if (e.key === "Tab") {
+                                    e.preventDefault();
+                                    void commit(r, ci, editing.value);
+                                    scroller.current?.focus();
+                                    move(r, ci + 1);
+                                  }
+                                }}
+                                className="h-8 w-full rounded border border-[var(--ring)] bg-card px-2 text-right text-sm"
+                              />
+                            ) : (
+                              content
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
+
+        {rampLine && rampOpen ? (
+          <div className="mt-2 lg:w-96 lg:shrink-0">
+            <RampPanel
+              key={`${rampLine.id}:${order.rev}`}
+              order={order}
+              line={rampLine}
+              locked={locked}
+              busy={busy}
+              onApply={(adjust) => sendEdits([{ lineId: rampLine.id, adjust }])}
+            />
+          </div>
+        ) : null}
       </div>
       {rows.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground">
