@@ -230,10 +230,12 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         <h2 id="totals-h" className="mb-2 text-lg font-semibold">
           Totals
         </h2>
-        <dl className="grid gap-1.5 text-sm">
-          <div className="flex justify-between">
+        <dl className="grid gap-2 rounded-2xl bg-muted p-5 text-sm">
+          <div className="flex items-baseline justify-between">
             <dt>Net total</dt>
-            <dd className="font-semibold tabular-nums">{formatMoney(total, order.currency)}</dd>
+            <dd className="text-xl font-semibold tabular-nums">
+              {formatMoney(total, order.currency)}
+            </dd>
           </div>
           {rebate > 0 ? (
             <div className="flex justify-between">

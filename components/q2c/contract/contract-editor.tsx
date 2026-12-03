@@ -478,7 +478,7 @@ export default function ContractEditor({ contract, onSaved, onDirtyChange }: Pro
       <div
         role="toolbar"
         aria-label="Document tools"
-        className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-2"
+        className="glass sticky top-14 z-20 mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border p-2"
       >
         <Button
           variant="ghost"
@@ -593,7 +593,7 @@ export default function ContractEditor({ contract, onSaved, onDirtyChange }: Pro
           <div
             ref={hostRef}
             className={cn(
-              "contract-doc rounded-xl border border-border bg-card",
+              "contract-doc rounded-2xl border border-border bg-card",
               !editable && "contract-doc-readonly",
             )}
             data-testid="contract-editor"

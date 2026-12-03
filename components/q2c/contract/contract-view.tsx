@@ -38,7 +38,7 @@ function Stepper({ status }: { status: ContractStatus }) {
   return (
     <ol
       aria-label="Contract status"
-      className="flex flex-wrap gap-2 text-sm"
+      className="inline-flex flex-wrap gap-1 rounded-3xl bg-muted p-1 text-sm"
       data-testid="status-stepper"
     >
       {STEPS.map((s, i) => (
@@ -46,12 +46,12 @@ function Stepper({ status }: { status: ContractStatus }) {
           key={s}
           aria-current={i === idx ? "step" : undefined}
           className={cn(
-            "rounded-full border px-3 py-1",
+            "rounded-full px-4 py-1.5 transition-colors",
             i === idx
-              ? "border-primary bg-primary text-primary-foreground"
+              ? "bg-card font-semibold text-foreground shadow-sm"
               : i < idx
-                ? "border-border bg-muted"
-                : "border-border text-muted-foreground",
+                ? "text-foreground"
+                : "text-muted-foreground",
           )}
         >
           <span className="sr-only">
