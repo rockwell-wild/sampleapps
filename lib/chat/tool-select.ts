@@ -1,0 +1,63 @@
+/**
+ * Sends the model only the tools that fit the conversation. Every step of a turn re-sends the tool
+ * schemas, so the full set (about 3,000 tokens) is what makes a multi-step turn exceed Groq's free
+ * per-minute token cap. Selection is by keywords in the last visitor messages plus the tools used
+ * recently; with no signal, every tool is offered so nothing is ever unreachable.
+ */
+
+const GROUPS: Record<string, { words: RegExp; tools: string[] }> = {
+  account: {
+    words: /\b(accounts?|customers?|address|industry|currency|billing|payment|company|rename)\b/i,
+    tools: ["create_account", "get_account", "update_account"],
+  },
+  catalog: {
+    words: /\b(catalog|products?|pric\w*|quote|seats?|licen[cs]es?|discounts?|configure|tiers?)\b/i,
+    tools: ["search_catalog", "get_product", "configure_product", "price_line"],
+  },
+  order: {
+    words: /\b(orders?|lines?|quantit\w*|add|seats?|terms?|months?|years?)\b/i,
+    tools: ["create_order", "add_line_to_order", "price_line", "search_catalog"],
+  },
+  contract: {
+    words:
+      /\b(contracts?|clauses?|terms?|redlines?|edit|changes?|review\w*|invite|approve\w*|sign\w*|signature|msa|generate|renewal|liability|confidential\w*)\b/i,
+    tools: [
+      "generate_contract",
+      "list_contract_terms",
+      "read_contract",
+      "suggest_contract_edit",
+      "resolve_change",
+      "send_for_signature",
+      "sign_contract",
+      "invite_reviewer",
+    ],
+  },
+  amend: {
+    words: /\b(amend\w*|upgrade|remove|co-?term|renew\w*|assets?|active|reduce|increase)\b/i,
+    tools: ["amend_contract", "amend_lines", "list_related"],
+  },
+};
+
+/** Always available and small. */
+const CORE = ["list_records", "list_related"];
+
+const toolGroup = (name: string) =>
+  Object.entries(GROUPS)
+    .filter(([, g]) => g.tools.includes(name))
+    .map(([k]) => k);
+
+/**
+ * @param userTexts the last few visitor messages, newest last
+ * @param recentTools names of tools called in the replayed history
+ * @returns the tool names to offer, or undefined for all of them
+ */
+export function selectTools(userTexts: string[], recentTools: string[]): string[] | undefined {
+  const keys = new Set<string>();
+  for (const t of userTexts.slice(-2))
+    for (const [k, g] of Object.entries(GROUPS)) if (g.words.test(t)) keys.add(k);
+  for (const n of recentTools.slice(-4)) for (const k of toolGroup(n)) keys.add(k);
+  if (keys.size === 0) return undefined;
+  const out = new Set(CORE);
+  for (const k of keys) for (const t of GROUPS[k]!.tools) out.add(t);
+  return [...out];
+}

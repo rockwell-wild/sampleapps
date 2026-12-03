@@ -22,7 +22,7 @@ export const CHAT = {
   ipDailyTokens: 40_000,
   defaultDailyBudget: 150_000,
   requestTimeoutMs: 45_000,
-  maxToolOutputChars: 6_000,
+  maxToolOutputChars: 3_500,
   pendingTtlMs: 10 * 60 * 1000,
   maxPending: 10,
 } as const;

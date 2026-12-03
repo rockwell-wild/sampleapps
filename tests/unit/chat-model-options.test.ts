@@ -120,6 +120,15 @@ describe("what is sent to the provider", () => {
     expect(names.length).toBeLessThanOrEqual(22);
   });
 
+  it("sends only the tools that fit the message, to stay under the free per-minute token cap", async () => {
+    await (await send("Create a new account in Berlin", "198.51.100.200")).text();
+    const opts = calls.at(-1) as { tools: Array<{ name: string }> };
+    const names = opts.tools.map((t) => t.name);
+    expect(names).toContain("create_account");
+    expect(names).not.toContain("amend_lines");
+    expect(names.length).toBeLessThan(10);
+  });
+
   it("replays only the recent window of the stored conversation", async () => {
     for (let i = 0; i < 20; i++) await (await send(`message ${i}`, `198.51.100.${10 + i}`)).text();
     const last = calls.at(-1) as { prompt: Array<{ role: string }> };
