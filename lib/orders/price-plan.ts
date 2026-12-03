@@ -5,6 +5,7 @@ import {
   MAX_MANUAL_DISCOUNT_BPS,
   type PriceAdjust,
 } from "@/lib/pricing/types";
+import { deepestDiscountBps } from "./approval";
 import { repriceLine } from "./lines";
 import type { Order, OrderLine } from "./types";
 
@@ -129,7 +130,7 @@ function build(
       net += l.pricing.netTotalMinor;
       cost += l.pricing.costTotalMinor;
       list += l.pricing.grossListMinor;
-      maxBps = Math.max(maxBps, curBps(l));
+      maxBps = Math.max(maxBps, deepestDiscountBps(l));
       continue;
     }
     const p = priced(order, l, bps, reason);
@@ -138,7 +139,7 @@ function build(
     net += p.line.pricing.netTotalMinor;
     cost += p.line.pricing.costTotalMinor;
     list += p.line.pricing.grossListMinor;
-    maxBps = Math.max(maxBps, bps);
+    maxBps = Math.max(maxBps, deepestDiscountBps(p.line));
     const m = marginOf(p.line.pricing.netTotalMinor, p.line.pricing.costTotalMinor);
     if (m !== null && m < floorBps) below++;
     if (p.line.pricing.netTotalMinor < p.line.pricing.costTotalMinor) belowCost++;
