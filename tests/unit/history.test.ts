@@ -42,7 +42,7 @@ describe("field history", () => {
       ep.patchAccount,
       "PATCH",
       `/api/v1/accounts/${a.id}`,
-      { name: "Renamed Co", address: { city: "Thornby" }, paymentTerms: "Net 60" },
+      { name: "Renamed Co", address: { city: "Zzyzx Test City" }, paymentTerms: "Net 60" },
       { id: a.id },
     );
     const h = patched.body.history as any[];

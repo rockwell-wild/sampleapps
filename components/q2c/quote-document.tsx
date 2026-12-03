@@ -7,8 +7,8 @@ import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { Button } from "@/components/ui/button";
 import type { Account } from "@/lib/accounts/schema";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
-import { formatBps, formatMoney } from "@/lib/money";
-import { APPROVAL_LABEL, approvalState } from "@/lib/orders/approval";
+import { formatMoney } from "@/lib/money";
+import { APPROVAL_LABEL, approvalState, discountSummary } from "@/lib/orders/approval";
 import type { Order, OrderLine } from "@/lib/orders/types";
 
 const VALID_DAYS = 30;
@@ -200,9 +200,10 @@ export function QuoteDocument({ orderId }: { orderId: string }) {
                     {l.sku}
                     {describe(l) ? `, ${describe(l)}` : ""}
                   </span>
-                  {l.adjust?.discountBps ? (
+                  {discountSummary(l) ? (
                     <span className="block text-xs text-muted-foreground">
-                      Negotiated discount {formatBps(l.adjust.discountBps)}
+                      Negotiated discount {discountSummary(l)}
+                      {l.adjust?.periodDiscountBps?.some((b) => b > 0) ? " by period" : ""}
                     </span>
                   ) : null}
                 </td>

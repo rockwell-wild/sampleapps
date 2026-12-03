@@ -67,4 +67,8 @@ test("a per-period ramp discount over 20% shows its real percent and the price w
 
   await page.getByText("Price trace").first().click();
   await expect(page.getByRole("img", { name: /waterfall/i }).first()).toBeVisible();
+
+  // the pricing sheet and the quote show the per-period discounts, not a blank
+  await page.goto(`/quote-to-cash/orders/${order.id}/sheet`);
+  await expect(page.getByText("0 / 10 / 25%").first()).toBeVisible();
 });
