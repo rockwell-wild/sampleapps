@@ -112,12 +112,14 @@ describe("what is sent to the provider", () => {
       "amend_lines",
       "invite_reviewer",
       "list_contract_terms",
+      "list_tasks",
+      "create_task",
       "list_related",
       "list_records",
     ]) {
       expect(names).toContain(n);
     }
-    expect(names.length).toBeLessThanOrEqual(22);
+    expect(names.length).toBeLessThanOrEqual(24);
   });
 
   it("sends only the tools that fit the message, to stay under the free per-minute token cap", async () => {

@@ -134,6 +134,14 @@ export function decide(prompt: Msg[]): Decision {
     return ord
       ? { tool: "list_contract_terms", args: { orderId: ord } }
       : { text: "I need an order first." };
+  const newTask = /(?:add|create) a task[: ]+(.+?)(?: due (\d{4}-\d{2}-\d{2}))?$/i.exec(user);
+  if (newTask)
+    return {
+      tool: "create_task",
+      args: { title: newTask[1]!.trim(), ...(newTask[2] ? { dueDate: newTask[2] } : {}) },
+    };
+  if (/\b(my |open )?tasks\b/.test(u) && /(list|show|what)/.test(u))
+    return { tool: "list_tasks", args: {} };
   if (/amend (the )?terms/.test(u))
     return ctr
       ? { tool: "amend_contract", args: { contractId: ctr } }

@@ -71,7 +71,7 @@ The result lists violations and a per-option state. An unselected option is **di
 
 ## API (milestone 2)
 
-`/api/v1/accounts` (list, create, get, `PATCH` with optional `rev` check, regenerate), `/api/v1/catalog/products`, `/api/v1/pricing/quote`, `/api/v1/orders` (+ lines), `DELETE` on accounts, orders and contracts (soft delete into the recycle bin: `/api/v1/bin`, restore, delete forever, empty; signed records are protected). Records live per session in Redis with a sliding 24h TTL and a 200-record cap.
+`/api/v1/accounts` (list, create, get, `PATCH` with optional `rev` check, regenerate), `/api/v1/catalog/products`, `/api/v1/pricing/quote`, `/api/v1/orders` (+ lines), `/api/v1/tasks` (manual tasks plus tasks derived from record state), `DELETE` on accounts, orders and contracts (soft delete into the recycle bin: `/api/v1/bin`, restore, delete forever, empty; signed records are protected). Records live per session in Redis with a sliding 24h TTL and a 200-record cap.
 
 ## 3D configurator (`lib/desk`, `components/q2c/desk`)
 

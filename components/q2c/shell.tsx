@@ -6,6 +6,7 @@ import { useState } from "react";
 import {
   Boxes,
   FileSignature,
+  ListChecks,
   Home,
   Trash2,
   ListOrdered,
@@ -25,6 +26,7 @@ import { Toaster } from "@/components/q2c/toaster";
 import { cn } from "@/lib/utils";
 
 const NAV = [
+  { href: "/quote-to-cash/tasks", label: "Tasks", icon: ListChecks, ready: true },
   { href: "/quote-to-cash/account", label: "Account", icon: UserRound, ready: true },
   { href: "/quote-to-cash/catalog", label: "Catalog", icon: Boxes, ready: true },
   { href: "/quote-to-cash/orders", label: "Orders", icon: ListOrdered, ready: true },
