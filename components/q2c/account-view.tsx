@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dices, FilePlus2, Save } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { RelatedRecords } from "@/components/q2c/related-records";
+import { DeleteRecord } from "@/components/q2c/delete-record";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import {
@@ -222,6 +223,13 @@ export function AccountView() {
             <FilePlus2 aria-hidden className="size-4" />
             Create order
           </Button>
+          <DeleteRecord
+            kind="account"
+            id={account.id}
+            label={account.name}
+            consequence="Its orders and draft contracts go with it."
+            after="/quote-to-cash/account"
+          />
         </div>
       </div>
 

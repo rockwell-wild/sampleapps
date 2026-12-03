@@ -8,6 +8,7 @@ import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { orderTotal } from "@/components/q2c/orders-view";
 import { RelatedRecords } from "@/components/q2c/related-records";
 import { ScheduleTable, TraceTable } from "@/components/q2c/trace-table";
+import { DeleteRecord } from "@/components/q2c/delete-record";
 import { Badge } from "@/components/ui/badge";
 import { TermsPicker } from "@/components/q2c/contract/terms-picker";
 import { Button } from "@/components/ui/button";
@@ -132,9 +133,20 @@ export function OrderDetail({ orderId }: { orderId: string }) {
             ) : null}
           </p>
         </div>
-        <Link href="/quote-to-cash/catalog" className="text-link underline">
-          Add products
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link href="/quote-to-cash/catalog" className="text-link underline">
+            Add products
+          </Link>
+          {order.status === "draft" ? (
+            <DeleteRecord
+              kind="order"
+              id={order.id}
+              label={order.number}
+              consequence="Its draft contract, if any, goes with it."
+              after="/quote-to-cash/orders"
+            />
+          ) : null}
+        </div>
       </div>
       {error ? (
         <p role="alert" className="mt-3 text-danger">

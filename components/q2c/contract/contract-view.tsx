@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { FilePenLine, PenLine, Send, UserPlus } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { RelatedRecords } from "@/components/q2c/related-records";
+import { DeleteRecord } from "@/components/q2c/delete-record";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Account } from "@/lib/accounts/schema";
@@ -185,6 +186,15 @@ export function ContractView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {contract.kind === "master" &&
+          ["draft", "in_review", "approved"].includes(contract.status) ? (
+            <DeleteRecord
+              kind="contract"
+              id={contract.id}
+              label={contract.number}
+              after="/quote-to-cash/contracts"
+            />
+          ) : null}
           {contract.status === "draft" ? (
             <Button onClick={() => setShowReview(true)} disabled={busy || dirty} title={saveFirst}>
               <Send aria-hidden className="size-4" />
