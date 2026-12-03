@@ -238,7 +238,7 @@ export function SettingsView() {
         </Card>
         <Card
           title="Example data"
-          hint="Add ready-made records to explore. Each loads once per session; use Reset demo to start over. Everything is fictional."
+          hint="Add ready-made records to explore. Each loads once per session; use Reset to blank to start over. Everything is fictional."
         >
           <div className="flex flex-col gap-4">
             <div>

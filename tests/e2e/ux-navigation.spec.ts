@@ -38,24 +38,28 @@ test("adding to an order offers a large Go to order button", async ({ page }) =>
   await expect(page).toHaveURL(/\/orders\/ord_/);
 });
 
-test("earlier accounts can be listed, reopened, and new ones created", async ({ page }) => {
+test("accounts open as a list, then a record; new accounts open their record", async ({ page }) => {
+  // The legacy link lands on a record, and the nav goes to the list.
   await page.goto("/quote-to-cash/account");
   const name = page.getByLabel("Company name");
   await expect(name).not.toHaveValue("");
+  await expect(page).toHaveURL(/\/quote-to-cash\/accounts\/acc_/);
   const first = await name.inputValue();
-  const list = page.getByRole("list", { name: "Accounts in this session" });
-  await expect.poll(() => list.getByRole("listitem").count()).toBeGreaterThan(0);
-  const before = await list.getByRole("listitem").count();
+  await page
+    .getByRole("navigation", { name: "Quote-to-Cash" })
+    .getByRole("link", { name: "Accounts" })
+    .click();
+  await expect(page).toHaveURL(/\/quote-to-cash\/accounts$/);
+  const table = page.getByTestId("accounts-table");
+  await expect(table.getByRole("link", { name: first })).toBeVisible();
+  const before = await table.getByRole("row").count();
 
   await page.getByRole("button", { name: "New account" }).click();
-  await expect.poll(() => list.getByRole("listitem").count()).toBe(before + 1);
+  await expect(page).toHaveURL(/\/quote-to-cash\/accounts\/acc_/);
   await expect(name).not.toHaveValue(first);
 
-  await list
-    .getByRole("button", { name: new RegExp(first.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) })
-    .click();
-  await expect(name).toHaveValue(first);
-  // The choice sticks on other pages and after reload.
-  await page.reload();
+  await page.goBack();
+  await expect.poll(() => table.getByRole("row").count()).toBe(before + 1);
+  await table.getByRole("link", { name: first }).click();
   await expect(name).toHaveValue(first);
 });

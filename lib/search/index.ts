@@ -51,7 +51,7 @@ function documents(i: SearchInput): Doc[] {
       id: a.id,
       label: a.name,
       detail: `${a.industry}, ${a.currency}`,
-      href: "/quote-to-cash/account",
+      href: `/quote-to-cash/accounts/${a.id}`,
       at: a.updatedAt,
     });
   for (const o of i.orders)

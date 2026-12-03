@@ -138,7 +138,10 @@ export function OrderDetail({ orderId }: { orderId: string }) {
           account ? (
             <>
               for{" "}
-              <Link href="/quote-to-cash/account" className="text-link underline">
+              <Link
+                href={`/quote-to-cash/accounts/${order.accountId}`}
+                className="text-link underline"
+              >
                 {account.name}
               </Link>
             </>

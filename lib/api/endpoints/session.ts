@@ -1,5 +1,6 @@
 import "server-only";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
+import { markBlank } from "@/lib/seed/bootstrap";
 import { SESSION_TTL_SECONDS } from "@/lib/session/sign";
 
 /** GET /api/v1/session: confirms the anonymous session and reports its TTL. */
@@ -19,13 +20,14 @@ export const getSession = defineEndpoint({
   },
 });
 
-/** POST /api/v1/session/reset: deletes all of this session's records ("Reset demo"). */
+/** POST /api/v1/session/reset: deletes all of this session's records and leaves it blank ("Reset to blank"). */
 export const resetSession = defineEndpoint({
   name: "session.reset",
   method: "POST",
   path: "/api/v1/session/reset",
   async run(ctx) {
     await ctx.store.deleteByPrefix(`s:${ctx.sid}:`);
+    await markBlank(ctx);
     return json({ ok: true });
   },
 });

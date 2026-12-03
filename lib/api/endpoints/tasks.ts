@@ -43,7 +43,7 @@ const linkSchema = z.strictObject({
 });
 
 const HREF: Record<LinkKind, (id: string) => string> = {
-  account: () => "/quote-to-cash/account",
+  account: (id) => `/quote-to-cash/accounts/${id}`,
   order: (id) => `/quote-to-cash/orders/${id}`,
   contract: (id) => `/quote-to-cash/contracts/${id}`,
   asset: (id) => `/quote-to-cash/assets/${id}`,

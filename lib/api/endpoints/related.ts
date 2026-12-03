@@ -26,7 +26,7 @@ const accountItem = (a: Account, relation = "Account"): RelatedItem => ({
   id: a.id,
   label: a.name,
   relation,
-  href: "/quote-to-cash/account",
+  href: `/quote-to-cash/accounts/${a.id}`,
 });
 const orderItem = (o: Order, relation = "Order"): RelatedItem => ({
   type: "order",

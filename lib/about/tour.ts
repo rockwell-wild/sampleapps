@@ -20,18 +20,18 @@ export const TOURS: TourDef[] = [
     steps: [
       {
         id: "account",
-        title: "Meet the account",
-        body: "A fictional customer is created for your session. Notice there is no login: a signed anonymous cookie scopes your data for 24 hours. The form is validated as you type, and the currency decides how new orders are priced.",
-        href: "/quote-to-cash/account",
-        cta: "Open Account",
-        seconds: 15,
+        title: "Meet the accounts",
+        body: "Your session starts loaded with a fictional book of business: customers in the US, Japan, Germany and the UK, with closed-won deals, contracts and amendments. Notice there is no login: a signed anonymous cookie scopes your data for 24 hours. Open an account to see its record, orders and history, or create a new one.",
+        href: "/quote-to-cash/accounts",
+        cta: "Open Accounts",
+        seconds: 20,
       },
       {
         id: "samples",
-        title: "Load the example portfolio",
-        body: "In Settings, load the multi-currency portfolio: customers in Japan (yen, which has no minor units), Germany (euro) and the UK (pound), each with a signed contract, assets, a renewal coming up, a note and a task. Orders then shows totals per currency and in USD at fixed demo rates. Load the closed-won deals too, then open Overview: pipeline, closed-won and discount reports you can edit with a few clicks (Customize) and export to Excel. Also load the closed-won deals: six signed deals with their negotiated discounts, contracts waiting in review and approval, and signed and open amendments.",
-        href: "/quote-to-cash/settings",
-        cta: "Open Settings",
+        title: "Look at the example data, or start blank",
+        body: "Overview charts the pipeline, closed-won deals and discounting, and you can edit the reports and export them to Excel. Use Reset to blank in the top bar to wipe your own session and start empty (nobody else is affected); Settings can load the examples back, including a 240 line order.",
+        href: "/quote-to-cash",
+        cta: "Open Overview",
         seconds: 25,
       },
       {

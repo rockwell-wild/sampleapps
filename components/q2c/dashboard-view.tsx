@@ -411,7 +411,7 @@ export function DashboardView() {
             Load the sample portfolio or closed-won deals
           </Link>{" "}
           to see the reports fill in, or start with{" "}
-          <Link className="text-link underline" href="/quote-to-cash/account">
+          <Link className="text-link underline" href="/quote-to-cash/accounts">
             an account
           </Link>
           .

@@ -41,7 +41,7 @@ const ApiPanel = dynamic(
 const NAV = [
   { href: "/quote-to-cash", label: "Overview", icon: LayoutDashboard, ready: true },
   { href: "/quote-to-cash/tasks", label: "Tasks", icon: ListChecks, ready: true },
-  { href: "/quote-to-cash/account", label: "Account", icon: UserRound, ready: true },
+  { href: "/quote-to-cash/accounts", label: "Accounts", icon: UserRound, ready: true },
   { href: "/quote-to-cash/catalog", label: "Catalog", icon: Boxes, ready: true },
   { href: "/quote-to-cash/orders", label: "Orders", icon: ListOrdered, ready: true },
   { href: "/quote-to-cash/contracts", label: "Contracts", icon: FileSignature, ready: true },
@@ -62,7 +62,9 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
 
   async function reset() {
     if (
-      !window.confirm("Reset the demo? This deletes all records in your session and starts fresh.")
+      !window.confirm(
+        "Reset to blank? This deletes every record in your session, including the example data. Other visitors are not affected.",
+      )
     )
       return;
     setResetting(true);
@@ -70,8 +72,8 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
     try {
       await apiFetch("/api/v1/session/reset", { method: "POST" });
       // Full reload so every client-side cache and component state starts fresh.
-      if (pathname === "/quote-to-cash/account") window.location.reload();
-      else router.push("/quote-to-cash/account");
+      if (pathname === "/quote-to-cash/accounts") window.location.reload();
+      else router.push("/quote-to-cash/accounts");
     } catch (e) {
       setResetError(e instanceof Error ? e.message : "Reset failed");
       setResetting(false);
@@ -137,7 +139,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
           {settings.assistant ? <ChatToggle /> : null}
           <Button variant="outline" size="sm" onClick={reset} disabled={resetting}>
             <RotateCcw aria-hidden className="size-4" />
-            <span className="max-sm:sr-only">Reset demo</span>
+            <span className="max-sm:sr-only">Reset to blank</span>
           </Button>
         </div>
         <div className="print:hidden">

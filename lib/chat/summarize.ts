@@ -113,7 +113,7 @@ export const accountCard = (a: Account): ChatCard => ({
   subtitle: `${a.industry}, ${a.currency}`,
   status: a.customerType === "new" ? "New customer" : "Existing customer",
   facts: [`Payment terms: ${a.paymentTerms}`, `Billing contact: ${a.billingContact.name}`],
-  href: "/quote-to-cash/account",
+  href: `/quote-to-cash/accounts/${a.id}`,
 });
 
 export const orderCard = (o: Order): ChatCard => ({

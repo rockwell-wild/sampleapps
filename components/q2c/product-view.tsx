@@ -268,8 +268,8 @@ export function ProductView({ productId }: { productId: string }) {
           {!account ? (
             <p className="text-sm text-muted-foreground">
               Prices are in USD for a generic customer.{" "}
-              <Link href="/quote-to-cash/account" className="text-link underline">
-                Open the Account page
+              <Link href="/quote-to-cash/accounts" className="text-link underline">
+                Open an account
               </Link>{" "}
               to price in an account&apos;s currency and add lines to an order.
             </p>
