@@ -69,7 +69,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-[calc(100vh-4rem)] flex-1 flex-col md:flex-row" style={insets}>
-      <aside className="border-b border-border md:w-56 md:shrink-0 md:border-b-0 md:border-r">
+      <aside className="border-b border-border print:hidden md:w-56 md:shrink-0 md:border-b-0 md:border-r">
         <div className="flex items-center justify-between gap-2 px-4 py-3 md:block">
           <Link href="/" className="flex items-center gap-2 text-sm font-semibold">
             <Home aria-hidden className="size-4" />
@@ -113,7 +113,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="glass sticky top-0 z-30 flex flex-wrap items-center justify-end gap-3 border-b border-border px-4 py-2 sm:px-6">
+        <div className="glass sticky top-0 z-30 flex print:hidden flex-wrap items-center justify-end gap-3 border-b border-border px-4 py-2 sm:px-6">
           {resetError ? (
             <p role="alert" className="text-sm text-danger">
               {resetError}
@@ -127,14 +127,18 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
             <span className="max-sm:sr-only">Reset demo</span>
           </Button>
         </div>
-        <JourneyBar />
-        <main id="main" className="min-w-0 flex-1 px-6 py-8 pb-24">
+        <div className="print:hidden">
+          <JourneyBar />
+        </div>
+        <main id="main" className="min-w-0 flex-1 px-6 py-8 pb-24 print:p-0">
           {children}
         </main>
       </div>
-      {settings.apiPanel ? <ApiPanel /> : null}
-      {settings.assistant ? <ChatDrawer /> : null}
-      <Toaster />
+      <div className="print:hidden">
+        {settings.apiPanel ? <ApiPanel /> : null}
+        {settings.assistant ? <ChatDrawer /> : null}
+        <Toaster />
+      </div>
     </div>
   );
 }

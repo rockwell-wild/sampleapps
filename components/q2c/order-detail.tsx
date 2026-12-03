@@ -151,6 +151,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
             <Link href={`/quote-to-cash/orders/${order.id}/sheet`} className="text-link underline">
               Pricing sheet
             </Link>
+            <Link href={`/quote-to-cash/orders/${order.id}/quote`} className="text-link underline">
+              Quote
+            </Link>
             {order.status === "draft" ? (
               <DeleteRecord
                 kind="order"
