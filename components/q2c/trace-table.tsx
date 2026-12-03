@@ -12,7 +12,12 @@ export function TraceTable({
   showMargin: boolean;
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div
+      className="overflow-x-auto"
+      role="region"
+      aria-label="Price trace, scrollable"
+      tabIndex={0}
+    >
       <table className="w-full min-w-[40rem] border-collapse text-sm">
         <caption className="sr-only">Price trace: every adjustment with its reason</caption>
         <thead>
@@ -89,7 +94,12 @@ export function ScheduleTable({
   caption: string;
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div
+      className="overflow-x-auto"
+      role="region"
+      aria-label={`${caption}, scrollable`}
+      tabIndex={0}
+    >
       <table className="w-full min-w-[32rem] border-collapse text-sm">
         <caption className="mb-2 text-left text-sm font-semibold">{caption}</caption>
         <thead>

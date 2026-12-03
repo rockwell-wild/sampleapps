@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { SlidersHorizontal, Trash2 } from "lucide-react";
+import { KeyFigures, RecordHeader, RecordLayout } from "@/components/q2c/record-layout";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { orderTotal } from "@/components/q2c/orders-view";
 import { ActivityPanel } from "@/components/q2c/activity-panel";
@@ -22,6 +23,12 @@ import { FileSignature } from "lucide-react";
 import { formatBps, formatMoney } from "@/lib/money";
 import type { Order } from "@/lib/orders/types";
 import { useQtcUi } from "@/lib/q2c/store";
+
+const termsLabel = (o: Order) => {
+  const t = [...new Set(o.lines.map((l) => l.termMonths))];
+  if (t.length === 0) return "None";
+  return t.length === 1 ? (t[0] ? `${t[0]} months` : "One-time") : "Mixed";
+};
 
 export function OrderDetail({ orderId }: { orderId: string }) {
   const [order, setOrder] = useState<Order | null>(null);
@@ -121,216 +128,231 @@ export function OrderDetail({ orderId }: { orderId: string }) {
           { label: order.number },
         ]}
       />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">{order.number}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            <StatusChip className="mr-2" status={order.status === "draft" ? "Draft" : "Active"} />
-            {account ? (
-              <>
-                for{" "}
-                <Link href="/quote-to-cash/account" className="text-link underline">
-                  {account.name}
-                </Link>{" "}
-                · {order.currency}
-              </>
+      <RecordHeader
+        title={order.number}
+        status={<StatusChip status={order.status === "draft" ? "Draft" : "Active"} />}
+        meta={
+          account ? (
+            <>
+              for{" "}
+              <Link href="/quote-to-cash/account" className="text-link underline">
+                {account.name}
+              </Link>
+            </>
+          ) : null
+        }
+        actions={
+          <>
+            <Link href="/quote-to-cash/catalog" className="text-link underline">
+              Add products
+            </Link>
+            <Link href={`/quote-to-cash/orders/${order.id}/sheet`} className="text-link underline">
+              Pricing sheet
+            </Link>
+            {order.status === "draft" ? (
+              <DeleteRecord
+                kind="order"
+                id={order.id}
+                label={order.number}
+                consequence="Its draft contract, if any, goes with it."
+                after="/quote-to-cash/orders"
+              />
             ) : null}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <Link href="/quote-to-cash/catalog" className="text-link underline">
-            Add products
-          </Link>
-          <Link href={`/quote-to-cash/orders/${order.id}/sheet`} className="text-link underline">
-            Pricing sheet
-          </Link>
-          {order.status === "draft" ? (
-            <DeleteRecord
-              kind="order"
-              id={order.id}
-              label={order.number}
-              consequence="Its draft contract, if any, goes with it."
-              after="/quote-to-cash/orders"
-            />
-          ) : null}
-        </div>
-      </div>
+          </>
+        }
+      />
+      <KeyFigures
+        items={[
+          { label: "Net total", value: formatMoney(total, order.currency) },
+          { label: "Lines", value: order.lines.length },
+          { label: "Currency", value: order.currency },
+          { label: "Terms", value: termsLabel(order) },
+        ]}
+      />
       {error ? (
         <p role="alert" className="mt-3 text-danger">
           {error}
         </p>
       ) : null}
 
-      <section aria-labelledby="lines-h" className="mt-6">
-        <h2 id="lines-h" className="mb-3 text-lg font-semibold">
-          Lines
-        </h2>
-        {order.lines.length === 0 ? (
-          <p className="text-muted-foreground">
-            No lines yet. Pick a product in the catalog and choose &ldquo;Add to order&rdquo;.
-          </p>
-        ) : order.lines.length > 20 ? (
-          <div
-            className="rounded-2xl border border-border bg-card p-5"
-            data-testid="large-order-note"
-          >
-            <p className="font-medium">{order.lines.length} lines</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Large orders are easier to work in the spreadsheet view: sort, filter, edit quantity,
-              term and discount in place, and apply changes to many lines at once.
-            </p>
-            <Link
-              href={`/quote-to-cash/orders/${order.id}/sheet`}
-              className="mt-3 inline-flex h-8 items-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground"
-            >
-              Open the pricing sheet
-            </Link>
-          </div>
-        ) : (
-          <ul className="grid gap-4">
-            {order.lines.map((l) => (
-              <li key={l.id} className="rounded-xl border border-border bg-card p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h3 className="font-semibold">
-                      <Link
-                        href={`/quote-to-cash/catalog/${l.productId}`}
-                        className="underline-offset-4 hover:underline"
+      <RecordLayout
+        main={
+          <section aria-labelledby="lines-h">
+            <h2 id="lines-h" className="mb-3 text-lg font-semibold">
+              Lines
+            </h2>
+            {order.lines.length === 0 ? (
+              <p className="text-muted-foreground">
+                No lines yet. Pick a product in the catalog and choose &ldquo;Add to order&rdquo;.
+              </p>
+            ) : order.lines.length > 20 ? (
+              <div
+                className="rounded-2xl border border-border bg-card p-5"
+                data-testid="large-order-note"
+              >
+                <p className="font-medium">{order.lines.length} lines</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Large orders are easier to work in the spreadsheet view: sort, filter, edit
+                  quantity, term and discount in place, and apply changes to many lines at once.
+                </p>
+                <Link
+                  href={`/quote-to-cash/orders/${order.id}/sheet`}
+                  className="mt-3 inline-flex h-8 items-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground"
+                >
+                  Open the pricing sheet
+                </Link>
+              </div>
+            ) : (
+              <ul className="grid gap-4">
+                {order.lines.map((l) => (
+                  <li key={l.id} className="rounded-xl border border-border bg-card p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h3 className="font-semibold">
+                          <Link
+                            href={`/quote-to-cash/catalog/${l.productId}`}
+                            className="underline-offset-4 hover:underline"
+                          >
+                            {l.productName}
+                          </Link>
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
+                          {l.qty} × {l.termMonths ? `${l.termMonths} months` : "one-time"}
+                          {l.selection
+                            ? ` · ${Object.entries(l.selection)
+                                .filter(([, v]) => v.length)
+                                .map(([k, v]) => `${k}: ${v.join("+")}`)
+                                .join(", ")}`
+                            : ""}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-lg font-bold tabular-nums">
+                          {formatMoney(l.pricing.netTotalMinor, order.currency)}
+                        </p>
+                        {l.pricing.rebateMinor > 0 ? (
+                          <p className="text-xs text-muted-foreground">
+                            Effective after rebate{" "}
+                            {formatMoney(l.pricing.effectiveNetTotalMinor, order.currency)}
+                          </p>
+                        ) : null}
+                        {showMargin ? (
+                          <p className="text-xs text-muted-foreground">
+                            Margin {formatBps(l.pricing.marginBps)}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                    <details className="mt-3">
+                      <summary className="cursor-pointer text-sm text-link underline">
+                        Price trace
+                      </summary>
+                      <div className="mt-3 grid gap-4">
+                        <TraceTable
+                          steps={l.pricing.steps}
+                          currency={order.currency}
+                          showMargin={showMargin}
+                        />
+                        {l.pricing.schedule.length ? (
+                          <ScheduleTable
+                            schedule={l.pricing.schedule}
+                            currency={order.currency}
+                            caption="Schedule by contract year"
+                          />
+                        ) : null}
+                      </div>
+                    </details>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {order.status === "draft" && !order.contractId ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setPricingLine(l.id)}
+                          aria-label={`Edit pricing for ${l.productName}`}
+                        >
+                          <SlidersHorizontal aria-hidden className="size-4" /> Edit pricing
+                        </Button>
+                      ) : null}
+                      {l.adjust ? <Badge>Deal terms edited</Badge> : null}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeLine(l.id)}
+                        aria-label={`Remove ${l.productName}`}
                       >
-                        {l.productName}
-                      </Link>
-                    </h3>
-                    <p className="text-sm text-muted-foreground">
-                      {l.qty} × {l.termMonths ? `${l.termMonths} months` : "one-time"}
-                      {l.selection
-                        ? ` · ${Object.entries(l.selection)
-                            .filter(([, v]) => v.length)
-                            .map(([k, v]) => `${k}: ${v.join("+")}`)
-                            .join(", ")}`
-                        : ""}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-lg font-bold tabular-nums">
-                      {formatMoney(l.pricing.netTotalMinor, order.currency)}
-                    </p>
-                    {l.pricing.rebateMinor > 0 ? (
-                      <p className="text-xs text-muted-foreground">
-                        Effective after rebate{" "}
-                        {formatMoney(l.pricing.effectiveNetTotalMinor, order.currency)}
-                      </p>
-                    ) : null}
-                    {showMargin ? (
-                      <p className="text-xs text-muted-foreground">
-                        Margin {formatBps(l.pricing.marginBps)}
-                      </p>
-                    ) : null}
-                  </div>
+                        <Trash2 aria-hidden className="size-4" /> Remove
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {pricingLine && order.lines.some((l) => l.id === pricingLine) ? (
+              <LinePricingDialog
+                key={pricingLine}
+                order={order}
+                line={order.lines.find((l) => l.id === pricingLine)!}
+                open
+                onClose={() => setPricingLine(null)}
+                onSaved={setOrder}
+              />
+            ) : null}
+          </section>
+        }
+        rail={
+          <>
+            <section
+              aria-labelledby="totals-h"
+              className="rounded-2xl border border-border bg-card p-5"
+            >
+              <h2 id="totals-h" className="mb-2 text-lg font-semibold">
+                Totals
+              </h2>
+              <dl className="grid gap-2 rounded-xl bg-muted p-4 text-sm">
+                <div className="flex items-baseline justify-between">
+                  <dt>Net total</dt>
+                  <dd className="text-xl font-semibold tabular-nums">
+                    {formatMoney(total, order.currency)}
+                  </dd>
                 </div>
-                <details className="mt-3">
-                  <summary className="cursor-pointer text-sm text-link underline">
-                    Price trace
-                  </summary>
-                  <div className="mt-3 grid gap-4">
-                    <TraceTable
-                      steps={l.pricing.steps}
-                      currency={order.currency}
-                      showMargin={showMargin}
-                    />
-                    {l.pricing.schedule.length ? (
-                      <ScheduleTable
-                        schedule={l.pricing.schedule}
-                        currency={order.currency}
-                        caption="Schedule by contract year"
-                      />
-                    ) : null}
+                {rebate > 0 ? (
+                  <div className="flex justify-between">
+                    <dt>Effective after rebates</dt>
+                    <dd className="tabular-nums">{formatMoney(total - rebate, order.currency)}</dd>
                   </div>
-                </details>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {order.status === "draft" && !order.contractId ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPricingLine(l.id)}
-                      aria-label={`Edit pricing for ${l.productName}`}
-                    >
-                      <SlidersHorizontal aria-hidden className="size-4" /> Edit pricing
-                    </Button>
-                  ) : null}
-                  {l.adjust ? <Badge>Deal terms edited</Badge> : null}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => removeLine(l.id)}
-                    aria-label={`Remove ${l.productName}`}
-                  >
-                    <Trash2 aria-hidden className="size-4" /> Remove
-                  </Button>
+                ) : null}
+                {showMargin ? (
+                  <div className="flex justify-between">
+                    <dt>Cost</dt>
+                    <dd className="tabular-nums">{formatMoney(cost, order.currency)}</dd>
+                  </div>
+                ) : null}
+              </dl>
+              {order.lines.length ? (
+                <div className="mt-6">
+                  <TermsPicker order={order} value={terms} onChange={setTerms} />
                 </div>
-              </li>
-            ))}
-          </ul>
-        )}
-        {pricingLine && order.lines.some((l) => l.id === pricingLine) ? (
-          <LinePricingDialog
-            key={pricingLine}
-            order={order}
-            line={order.lines.find((l) => l.id === pricingLine)!}
-            open
-            onClose={() => setPricingLine(null)}
-            onSaved={setOrder}
-          />
-        ) : null}
-      </section>
-
-      <section aria-labelledby="totals-h" className="mt-8 max-w-sm">
-        <h2 id="totals-h" className="mb-2 text-lg font-semibold">
-          Totals
-        </h2>
-        <dl className="grid gap-2 rounded-2xl bg-muted p-5 text-sm">
-          <div className="flex items-baseline justify-between">
-            <dt>Net total</dt>
-            <dd className="text-xl font-semibold tabular-nums">
-              {formatMoney(total, order.currency)}
-            </dd>
-          </div>
-          {rebate > 0 ? (
-            <div className="flex justify-between">
-              <dt>Effective after rebates</dt>
-              <dd className="tabular-nums">{formatMoney(total - rebate, order.currency)}</dd>
-            </div>
-          ) : null}
-          {showMargin ? (
-            <div className="flex justify-between">
-              <dt>Cost</dt>
-              <dd className="tabular-nums">{formatMoney(cost, order.currency)}</dd>
-            </div>
-          ) : null}
-        </dl>
-        {order.lines.length ? (
-          <div className="mt-6">
-            <TermsPicker order={order} value={terms} onChange={setTerms} />
-          </div>
-        ) : null}
-        <Button
-          size="lg"
-          className="mt-4 w-full"
-          onClick={generateContract}
-          disabled={generating || order.lines.length === 0}
-        >
-          <FileSignature aria-hidden className="size-4" />
-          {generating ? "Generating…" : "Generate contract"}
-        </Button>
-        {order.lines.length === 0 ? (
-          <p className="mt-2 text-xs text-muted-foreground">
-            Add at least one line to generate a contract.
-          </p>
-        ) : null}
-        <div className="mt-6 grid gap-4">
-          <RelatedRecords type="order" id={order.id} refreshKey={generating ? 1 : 0} />
-          <ActivityPanel kind="order" id={order.id} refreshKey={generating ? 1 : 0} />
-        </div>
-      </section>
+              ) : null}
+              <Button
+                size="lg"
+                className="mt-4 w-full"
+                onClick={generateContract}
+                disabled={generating || order.lines.length === 0}
+              >
+                <FileSignature aria-hidden className="size-4" />
+                {generating ? "Generating…" : "Generate contract"}
+              </Button>
+              {order.lines.length === 0 ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Add at least one line to generate a contract.
+                </p>
+              ) : null}
+            </section>
+            <RelatedRecords type="order" id={order.id} refreshKey={generating ? 1 : 0} />
+            <ActivityPanel kind="order" id={order.id} refreshKey={generating ? 1 : 0} />
+          </>
+        }
+      />
     </>
   );
 }
