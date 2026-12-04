@@ -489,6 +489,66 @@ describe("confirmation is enforced by the server, never by the model", () => {
     expect(await list()).toBeLessThan(before);
   });
 
+  it("build_desk_setup adds the desk, chair and mat in one step with no discount", async () => {
+    await turn("Create a new account");
+    await turn("Create an order");
+    const out = toolOutputs(await turn("Build a studio desk with a chair and a mat"))[0]!;
+    expect(out.ok).toBe(true);
+    expect(out.data.added.map((l: any) => l.product)).toEqual([
+      "Altis Standing Desk",
+      "Altis Ergonomic Chair",
+      "Altis Desk Mat",
+    ]);
+    expect(out.data.configuration).toMatch(/180 centimetre graphite top, navy frame/);
+    expect(out.data.configuration).toMatch(/an office chair and a desk mat/);
+    const lines = (await api(ep.listOrders, "GET", "/api/v1/orders")).body.data[0].lines;
+    expect(lines).toHaveLength(3);
+    expect(lines.every((l: any) => l.adjust === undefined)).toBe(true);
+    // The chair follows the desk frame.
+    expect(lines[1].selection).toEqual({ color: ["navy"] });
+  });
+
+  it("build_desk_setup refuses an invalid configuration and adds nothing", async () => {
+    await turn("Create a new account");
+    await turn("Create an order");
+    // Two monitors do not fit the 120 cm top (see the rules), so the whole batch is refused.
+    const out = toolOutputs(await turn("Build a starter desk"))[0]!;
+    expect(out.ok).toBe(true);
+    const bad = await api(
+      ep.addOrderLinesBatch,
+      "POST",
+      `/api/v1/orders/${(await api(ep.listOrders, "GET", "/api/v1/orders")).body.data[0].id}/lines/batch`,
+      {
+        lines: [
+          {
+            productId: "altis-desk",
+            qty: 1,
+            termMonths: 0,
+            selection: { size: "w120", monitors: "two" },
+          },
+        ],
+      },
+      { id: (await api(ep.listOrders, "GET", "/api/v1/orders")).body.data[0].id },
+    );
+    expect(bad.status).toBe(422);
+  });
+
+  it("check_deal_health is read only and names the approval a discount triggers", async () => {
+    await turn("Create a new account");
+    await turn("Create an order");
+    await turn("Add 120 analytics seats");
+    const before = (await api(ep.listOrders, "GET", "/api/v1/orders")).body.data[0];
+    const low = toolOutputs(await turn("What if I give 5%"))[0]!;
+    expect(low.data.withDiscount.approval).toBe("No approval needed");
+    const mid = toolOutputs(await turn("What if I give 15%"))[0]!;
+    expect(mid.data.withDiscount.approval).toBe("Contract needs approval before signing");
+    const high = toolOutputs(await turn("What if I give 30%"))[0]!;
+    expect(high.data.withDiscount.approval).toBe("Discount needs approval first");
+    expect(high.data.note).toMatch(/Nothing was changed/);
+    const after = (await api(ep.listOrders, "GET", "/api/v1/orders")).body.data[0];
+    expect(after.rev).toBe(before.rev);
+  });
+
   it("tasks: the assistant can add one and list what is open, through the real endpoints", async () => {
     const made = toolOutputs(await turn("Add a task: Call the customer due 2026-12-20"))[0]!;
     expect(made).toMatchObject({

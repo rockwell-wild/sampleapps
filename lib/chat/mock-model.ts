@@ -115,6 +115,28 @@ export function decide(prompt: Msg[]): Decision {
       tool: "price_line",
       args: { productId: "pinecrest-analytics", qty: Number(price[1]), termMonths: 12 },
     };
+  const desk = /build (?:me )?(?:an? )?(starter|home office|studio|executive)? ?desk/.exec(u);
+  if (desk) {
+    const ref = viewedOrder ?? ord;
+    if (!ref) return { text: "I need a draft order first." };
+    return {
+      tool: "build_desk_setup",
+      args: {
+        orderId: ref,
+        ...(desk[1] ? { preset: desk[1].replace(" ", "_") } : {}),
+        ...(/chair/.test(u) ? { chair: "match" } : {}),
+        ...(/\bmat\b/.test(u) ? { mat: true } : {}),
+        qty: Number(/(\d+) desks?/.exec(u)?.[1] ?? 1),
+      },
+    };
+  }
+  const health = /what if.* (\d+(?:\.\d+)?)\s*%/.exec(u);
+  if (health) {
+    const ref = viewedOrder ?? ord;
+    return ref
+      ? { tool: "check_deal_health", args: { orderId: ref, discountPercent: Number(health[1]) } }
+      : { text: "I need an order first." };
+  }
   if (/create (an? )?order/.test(u))
     return acc
       ? { tool: "create_order", args: { accountId: acc } }

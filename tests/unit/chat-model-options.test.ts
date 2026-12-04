@@ -112,6 +112,8 @@ describe("what is sent to the provider", () => {
       "amend_lines",
       "invite_reviewer",
       "adjust_order_pricing",
+      "build_desk_setup",
+      "check_deal_health",
       "list_contract_terms",
       "list_tasks",
       "create_task",
@@ -121,7 +123,7 @@ describe("what is sent to the provider", () => {
     ]) {
       expect(names).toContain(n);
     }
-    expect(names.length).toBeLessThanOrEqual(28);
+    expect(names.length).toBeLessThanOrEqual(30);
   });
 
   it("sends only the tools that fit the message, to stay under the free per-minute token cap", async () => {
