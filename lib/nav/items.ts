@@ -2,6 +2,7 @@
 
 export type NavIcon =
   | "overview"
+  | "reports"
   | "accounts"
   | "orders"
   | "catalog"
@@ -23,6 +24,7 @@ export interface StandardNavItem {
 
 export const STANDARD_NAV: StandardNavItem[] = [
   { key: "overview", href: "/quote-to-cash", label: "Overview", icon: "overview" },
+  { key: "reports", href: "/quote-to-cash/reports", label: "Reports", icon: "reports" },
   { key: "accounts", href: "/quote-to-cash/accounts", label: "Accounts", icon: "accounts" },
   { key: "orders", href: "/quote-to-cash/orders", label: "Orders", icon: "orders" },
   { key: "catalog", href: "/quote-to-cash/catalog", label: "Catalog", icon: "catalog" },

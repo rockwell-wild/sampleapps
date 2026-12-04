@@ -125,8 +125,8 @@ test("Navigation editor: drag to reorder, hide, rename, save, and reset", async 
   await axe(page, "navigation editor");
 
   // Drag Catalog above Accounts, with the keyboard buttons for another move.
-  await rows.nth(3).getByTestId("drag-handle").dragTo(rows.nth(1));
-  await expect(rows.nth(1).getByRole("textbox")).toHaveValue("Catalog");
+  await rows.nth(4).getByTestId("drag-handle").dragTo(rows.nth(2));
+  await expect(rows.nth(2).getByRole("textbox")).toHaveValue("Catalog");
   await page.getByRole("button", { name: "Move Tasks up" }).click();
   await page.getByRole("button", { name: "Move Tasks up" }).click();
 
@@ -139,7 +139,7 @@ test("Navigation editor: drag to reorder, hide, rename, save, and reset", async 
 
   await expect.poll(() => navLabels(page)).toContain("Deals");
   const labels = await navLabels(page);
-  expect(labels.slice(0, 3)).toEqual(["Overview", "Catalog", "Accounts"]);
+  expect(labels.slice(0, 4)).toEqual(["Overview", "Reports", "Catalog", "Accounts"]);
   expect(labels).toContain("Deals");
   expect(labels).not.toContain("Orders");
   expect(labels).not.toContain("Recycle bin");
@@ -158,6 +158,6 @@ test("Navigation editor: drag to reorder, hide, rename, save, and reset", async 
 
   await page.getByRole("button", { name: "Reset to default" }).click();
   await expect
-    .poll(async () => (await navLabels(page)).slice(0, 4))
-    .toEqual(["Overview", "Accounts", "Orders", "Catalog"]);
+    .poll(async () => (await navLabels(page)).slice(0, 5))
+    .toEqual(["Overview", "Reports", "Accounts", "Orders", "Catalog"]);
 });

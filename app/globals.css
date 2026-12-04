@@ -20,6 +20,9 @@
   --chart-down: #b91c1c;
   --chart-alt: #7c3aed;
   --chart-grid: #d2d2d7;
+  --chart-4: #b45309;
+  --chart-5: #be185d;
+  --chart-6: #0e7490;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -42,6 +45,9 @@
     --chart-down: #f87171;
     --chart-alt: #c4b5fd;
     --chart-grid: #38383a;
+    --chart-4: #fbbf24;
+    --chart-5: #f472b6;
+    --chart-6: #22d3ee;
   }
 }
 :root[data-theme="dark"] {
@@ -63,6 +69,9 @@
   --chart-down: #f87171;
   --chart-alt: #c4b5fd;
   --chart-grid: #38383a;
+  --chart-4: #fbbf24;
+  --chart-5: #f472b6;
+  --chart-6: #22d3ee;
 }
 
 @theme inline {

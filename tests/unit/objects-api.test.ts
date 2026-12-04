@@ -188,7 +188,7 @@ describe("navigation", () => {
     const def = (await create()).body;
     const r = await call(ep.getNavigation, "GET", "/api/v1/admin/navigation");
     const keys = r.body.items.map((i: any) => i.key);
-    expect(keys.slice(0, 4)).toEqual(["overview", "accounts", "orders", "catalog"]);
+    expect(keys.slice(0, 4)).toEqual(["overview", "reports", "accounts", "orders"]);
     expect(keys.at(-1)).toBe(`obj:${def.id}`);
     expect(r.body.customized).toBe(false);
   });

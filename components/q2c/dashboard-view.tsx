@@ -1,302 +1,102 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  BarChart3,
+  Copy,
   Download,
   Pencil,
   Plus,
-  RotateCcw,
+  RefreshCw,
   Settings2,
   Trash2,
 } from "lucide-react";
 import { ObligationsGlance } from "@/components/q2c/obligations-glance";
-import { Button } from "@/components/ui/button";
+import { DashCard } from "@/components/q2c/reports/dashboard-card";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
 import { apiFetch } from "@/lib/api/client";
+import type { ComponentRun } from "@/lib/api/endpoints/dashboards";
+import { resultSheet, toCell } from "@/lib/reports/export";
 import {
-  CAPS,
-  DEFAULT_WIDGETS,
-  GROUPS,
-  MEASURES,
-  OPEN,
-  SOURCES,
-  STATUSES,
-  VIEWS,
-  buildFacts,
-  compute,
-  sanitizeWidgets,
-  workbookSheets,
-  type Dataset,
-  type Group,
-  type Measure,
-  type Source,
-  type View,
-  type Widget,
-  type WidgetResult,
-} from "@/lib/q2c/dashboard";
-import { formatMoneyCompact } from "@/lib/money";
-import { SelectBox } from "@/components/ui/select-box";
-import { SelectionBar } from "@/components/q2c/selection-bar";
-import { downloadCsv } from "@/lib/download";
-import { buildXlsx, XLSX_MIME } from "@/lib/xlsx";
-import { cn } from "@/lib/utils";
+  COMPONENT_TYPES,
+  RANGES,
+  type ComponentType,
+  type DashComponent,
+  type DashboardDef,
+  type Range,
+} from "@/lib/reports/types";
+import { buildXlsx, XLSX_MIME, type Sheet } from "@/lib/xlsx";
 
-const KEY = "q2c:dashboard:v1";
-
-function loadWidgets(): Widget[] {
-  if (typeof window === "undefined") return DEFAULT_WIDGETS;
-  try {
-    const raw = window.localStorage.getItem(KEY);
-    const v = raw ? sanitizeWidgets(JSON.parse(raw)) : null;
-    if (v) return v;
-  } catch {
-    /* fall back to the default dashboard */
-  }
-  return DEFAULT_WIDGETS;
+interface DashItem {
+  id: string;
+  standard: boolean;
+  name: string;
+  description: string;
+  components: number;
+}
+interface RunResponse {
+  dashboard: DashboardDef & { id: string; standard: boolean };
+  components: ComponentRun[];
+  options: Record<string, string[]>;
+  asOf: string;
+}
+interface ReportItem {
+  id: string;
+  standard: boolean;
+  name: string;
+  sourceLabel: string;
+  measures: string[];
+  grouped: boolean;
+  chart: string;
 }
 
-const newId = () => `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+const FILTER_LABEL: Record<string, string> = {
+  account: "Account",
+  industry: "Industry",
+  status: "Stage or status",
+  category: "Product category",
+};
+const CHART_TYPES: ComponentType[] = ["bar", "column", "line", "donut", "funnel"];
+const newId = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
-interface Picking {
-  any: boolean;
-  has: (label: string) => boolean;
-  toggle: (label: string) => void;
-  name: (label: string) => string;
-}
+type Draft = Omit<DashComponent, "id"> & { id: string | null };
 
-function PickBox({ label, pick }: { label: string; pick: Picking }) {
-  return (
-    <SelectBox
-      always={pick.any}
-      checked={pick.has(label)}
-      onChange={() => pick.toggle(label)}
-      aria-label={pick.name(label)}
-    />
-  );
-}
-
-/** Headline money in tiles and charts is compact ($364.5K); the exact value is in the tooltip and tables. */
-const shortText = (w: Widget, r: { value: number | null; text: string }) =>
-  w.measure === "net" && r.value !== null ? formatMoneyCompact(r.value, "USD") : r.text;
-
-/** "2025-10" reads better as "Oct 2025". Only the display changes; exports keep the sortable form. */
-function labelFor(w: Widget, label: string): string {
-  if (w.group !== "month" || !/^\d{4}-\d{2}$/.test(label)) return label;
-  const d = new Date(`${label}-01T12:00:00Z`);
-  return d.toLocaleString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
-}
-
-function Bars({
-  w,
-  result,
-  vertical,
-  pick,
+function ComponentForm({
+  draft,
+  reports,
+  onChange,
 }: {
-  w: Widget;
-  result: WidgetResult;
-  vertical: boolean;
-  pick: Picking;
+  draft: Draft;
+  reports: ReportItem[];
+  onChange: (d: Draft) => void;
 }) {
-  const max = Math.max(1, ...result.rows.map((r) => Math.abs(r.value ?? 0)));
-  if (vertical)
-    return (
-      <ul className="flex h-32 items-end gap-2" aria-label="Values">
-        {result.rows.map((r) => (
-          <li
-            key={r.label}
-            className="group/row flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
-            title={`${labelFor(w, r.label)}: ${r.text}`}
-          >
-            <PickBox label={r.label} pick={pick} />
-            <span className="text-[11px] tabular-nums">{shortText(w, r)}</span>
-            <span
-              aria-hidden
-              className="w-full rounded-t bg-[var(--chart-total)]"
-              style={{ height: `${Math.max(2, (Math.abs(r.value ?? 0) / max) * 70)}%` }}
-            />
-            <span className="w-full truncate text-center text-[11px] text-muted-foreground">
-              {labelFor(w, r.label)}
-            </span>
-          </li>
-        ))}
-      </ul>
-    );
-  return (
-    <ul className="grid gap-3" aria-label="Values">
-      {result.rows.map((r) => (
-        <li
-          key={r.label}
-          className="group/row grid grid-cols-[1rem_minmax(0,9rem)_1fr_auto] items-center gap-3 text-sm"
-        >
-          <PickBox label={r.label} pick={pick} />
-          <span className="truncate" title={labelFor(w, r.label)}>
-            {labelFor(w, r.label)}
-          </span>
-          <span aria-hidden className="h-4 rounded bg-muted">
-            <span
-              className="block h-4 rounded bg-[var(--chart-total)]"
-              style={{ width: `${Math.max(1, (Math.abs(r.value ?? 0) / max) * 100)}%` }}
-            />
-          </span>
-          <span className="tabular-nums" title={r.text}>
-            {shortText(w, r)}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function WidgetBody({ w, result }: { w: Widget; result: WidgetResult }) {
-  if (w.view === "kpi" || w.group === "none")
-    return (
-      <p
-        className="text-xl font-semibold tabular-nums sm:text-2xl"
-        data-testid="kpi-value"
-        title={result.total.text}
-      >
-        {w.measure === "net" && result.total.value !== null
-          ? formatMoneyCompact(result.total.value, "USD")
-          : result.total.text}
-      </p>
-    );
-  if (result.empty) return <p className="text-sm text-muted-foreground">No data yet.</p>;
-  return <RowsWidget w={w} result={result} />;
-}
-
-/** A widget with rows (table, bars or columns). Rows can be selected, exported or turned into tasks. */
-function RowsWidget({ w, result }: { w: Widget; result: WidgetResult }) {
-  const [picked, setPicked] = useState<Set<string>>(new Set());
-  const chosen = result.rows.filter((r) => picked.has(r.label));
-  const pick: Picking = {
-    any: picked.size > 0,
-    has: (l) => picked.has(l),
-    toggle: (l) =>
-      setPicked((p) => {
-        const n = new Set(p);
-        if (n.has(l)) n.delete(l);
-        else n.add(l);
-        return n;
-      }),
-    name: (l) => `Select ${l} in ${w.title}`,
-  };
-  return (
-    <>
-      {w.view !== "table" ? (
-        <Bars w={w} result={result} vertical={w.view === "column"} pick={pick} />
-      ) : (
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs text-muted-foreground">
-            <tr>
-              <th scope="col" className="w-6 py-1">
-                <span className="sr-only">Select</span>
-              </th>
-              <th scope="col" className="py-1">
-                {GROUPS[w.group]}
-              </th>
-              <th scope="col" className="py-1 text-right">
-                {MEASURES[w.measure]}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {result.rows.map((r) => (
-              <tr key={r.label} className="group/row border-t border-border">
-                <td className="py-1">
-                  <PickBox label={r.label} pick={pick} />
-                </td>
-                <th scope="row" className="py-1 text-left font-normal">
-                  {labelFor(w, r.label)}
-                </th>
-                <td className="py-1 text-right tabular-nums">{r.text}</td>
-              </tr>
-            ))}
-            <tr className="border-t border-border font-semibold">
-              <td />
-              <th scope="row" className="py-1 text-left">
-                Total
-              </th>
-              <td className="py-1 text-right tabular-nums">{result.total.text}</td>
-            </tr>
-          </tbody>
-        </table>
-      )}
-      <SelectionBar
-        testId={`widget-bulk-${w.id}`}
-        count={chosen.length}
-        onClear={() => setPicked(new Set())}
-        actions={[
-          {
-            id: "export",
-            label: "Export CSV",
-            run: () => {
-              downloadCsv(
-                w.title,
-                [GROUPS[w.group], MEASURES[w.measure]],
-                chosen.map((r) => [r.label, r.text]),
-              );
-              return `${chosen.length} row${chosen.length === 1 ? "" : "s"} exported.`;
-            },
-          },
-          {
-            id: "tasks",
-            label: "Create follow-up tasks",
-            run: async () => {
-              let ok = 0;
-              for (const r of chosen) {
-                try {
-                  await apiFetch("/api/v1/tasks", {
-                    method: "POST",
-                    body: {
-                      title: `Follow up: ${r.label} (${w.title})`,
-                      note: `${MEASURES[w.measure]}: ${r.text}`,
-                    },
-                  });
-                  ok++;
-                } catch {
-                  /* counted below */
-                }
-              }
-              setPicked(new Set());
-              return `${ok} task${ok === 1 ? "" : "s"} created${ok < chosen.length ? `, ${chosen.length - ok} could not be created` : ""}. See Tasks.`;
-            },
-          },
-        ]}
-      />
-    </>
-  );
-}
-
-type Draft = Omit<Widget, "id"> & { id: string | null };
-
-function WidgetForm({ draft, onChange }: { draft: Draft; onChange: (d: Draft) => void }) {
-  const caps = CAPS[draft.source];
+  const rep = reports.find((r) => r.id === draft.reportId);
   const set = (patch: Partial<Draft>) => onChange({ ...draft, ...patch });
-  const setSource = (source: Source) => {
-    const c = CAPS[source];
-    onChange({
-      ...draft,
-      source,
-      measure: c.measures.includes(draft.measure) ? draft.measure : "count",
-      group: c.groups.includes(draft.group) ? draft.group : "status",
-      status:
-        draft.status === OPEN
-          ? source === "orders" || source === "lines"
-            ? OPEN
-            : ""
-          : STATUSES[source].includes(draft.status)
-            ? draft.status
-            : "",
+  const types: ComponentType[] = rep?.grouped
+    ? ["metric", "gauge", ...CHART_TYPES, "table"]
+    : ["metric", "gauge", "table"];
+  const pickReport = (id: string) => {
+    const r = reports.find((x) => x.id === id)!;
+    set({
+      reportId: id,
+      measure: 0,
+      type: r.grouped
+        ? (CHART_TYPES as string[]).includes(r.chart)
+          ? (r.chart as ComponentType)
+          : "bar"
+        : "metric",
+      title: draft.title && draft.title !== "New component" ? draft.title : r.name,
     });
   };
-  const openable = draft.source === "orders" || draft.source === "lines";
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <Field id="wf-title" label="Title" className="sm:col-span-2">
+      <Field id="dc-title" label="Title" className="sm:col-span-2">
         {(p) => (
           <Input
             {...p}
@@ -306,162 +106,241 @@ function WidgetForm({ draft, onChange }: { draft: Draft; onChange: (d: Draft) =>
           />
         )}
       </Field>
-      <Field id="wf-source" label="Data">
+      <Field
+        id="dc-report"
+        label="Report"
+        className="sm:col-span-2"
+        hint="The component shows this report's result. Build more under Reports."
+      >
         {(p) => (
-          <Select {...p} value={draft.source} onChange={(e) => setSource(e.target.value as Source)}>
-            {Object.entries(SOURCES).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
+          <Select {...p} value={draft.reportId} onChange={(e) => pickReport(e.target.value)}>
+            {["My reports", "Standard reports"].map((g) => (
+              <optgroup key={g} label={g}>
+                {reports
+                  .filter((r) => r.standard === (g === "Standard reports"))
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} ({r.sourceLabel})
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
+          </Select>
+        )}
+      </Field>
+      <Field id="dc-type" label="Show as">
+        {(p) => (
+          <Select
+            {...p}
+            value={draft.type}
+            onChange={(e) => set({ type: e.target.value as ComponentType })}
+          >
+            {types.map((t) => (
+              <option key={t} value={t}>
+                {COMPONENT_TYPES[t]}
               </option>
             ))}
           </Select>
         )}
       </Field>
-      <Field id="wf-measure" label="Measure">
+      <Field id="dc-measure" label="Measure">
         {(p) => (
           <Select
             {...p}
             value={draft.measure}
-            onChange={(e) => set({ measure: e.target.value as Measure })}
+            onChange={(e) => set({ measure: Number(e.target.value) })}
           >
-            {caps.measures.map((m) => (
-              <option key={m} value={m}>
-                {MEASURES[m]}
+            {(rep?.measures ?? ["Record count"]).map((m, i) => (
+              <option key={i} value={i}>
+                {m}
               </option>
             ))}
           </Select>
         )}
       </Field>
-      <Field id="wf-group" label="Group by">
+      <Field id="dc-width" label="Width">
         {(p) => (
           <Select
             {...p}
-            value={draft.group}
-            onChange={(e) => {
-              const group = e.target.value as Group;
-              set({
-                group,
-                view: group === "none" ? "kpi" : draft.view === "kpi" ? "bar" : draft.view,
-              });
-            }}
+            value={draft.width}
+            onChange={(e) => set({ width: Number(e.target.value) as DashComponent["width"] })}
           >
-            {caps.groups.map((g) => (
-              <option key={g} value={g}>
-                {GROUPS[g]}
-              </option>
-            ))}
+            <option value={1}>Tile (1 of 4)</option>
+            <option value={2}>Half</option>
+            <option value={3}>Three quarters</option>
+            <option value={4}>Full width</option>
           </Select>
         )}
       </Field>
-      <Field id="wf-status" label="Only">
-        {(p) => (
-          <Select {...p} value={draft.status} onChange={(e) => set({ status: e.target.value })}>
-            <option value="">Any status</option>
-            {openable ? <option value={OPEN}>{OPEN}</option> : null}
-            {STATUSES[draft.source].map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
-      <Field id="wf-view" label="Show as">
-        {(p) => (
-          <Select
-            {...p}
-            value={draft.group === "none" ? "kpi" : draft.view}
-            disabled={draft.group === "none"}
-            onChange={(e) => set({ view: e.target.value as View })}
-          >
-            {(draft.group === "none"
-              ? (["kpi"] as View[])
-              : (["bar", "column", "table"] as View[])
-            ).map((v) => (
-              <option key={v} value={v}>
-                {VIEWS[v]}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
-      <Field id="wf-size" label="Width">
-        {(p) => (
-          <Select
-            {...p}
-            value={draft.size}
-            onChange={(e) => set({ size: e.target.value as Widget["size"] })}
-          >
-            <option value="half">Half</option>
-            <option value="full">Full</option>
-          </Select>
-        )}
-      </Field>
+      {draft.type === "gauge" ? (
+        <Field
+          id="dc-goal"
+          label="Full scale"
+          hint="Dollars, percent or a count, to match the measure."
+        >
+          {(p) => (
+            <Input
+              {...p}
+              type="number"
+              min={1}
+              value={draft.goal ?? ""}
+              onChange={(e) => set({ goal: e.target.value === "" ? null : Number(e.target.value) })}
+            />
+          )}
+        </Field>
+      ) : null}
     </div>
   );
 }
 
-export function DashboardView() {
-  const [widgets, setWidgets] = useState<Widget[]>(loadWidgets);
-  const [data, setData] = useState<Dataset | null>(null);
+export function DashboardView({
+  initialId,
+  startEditing,
+}: {
+  initialId: string;
+  startEditing: boolean;
+}) {
+  const router = useRouter();
+  const id = initialId;
+  const [list, setList] = useState<DashItem[]>([]);
+  const [reports, setReports] = useState<ReportItem[]>([]);
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [range, setRange] = useState<Range>("all");
+  const [tick, setTick] = useState(0);
+  const [res, setRes] = useState<{ key: string; data: RunResponse } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [editMode, setEditMode] = useState(false);
+  const [editMode, setEditMode] = useState(startEditing);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [busy, setBusy] = useState(false);
 
+  const key = JSON.stringify([id, filters, range, tick]);
   useEffect(() => {
     let off = false;
-    (async () => {
-      try {
-        const [orders, contracts, amendments, assets, accounts] = await Promise.all(
-          ["orders", "contracts", "amendments", "assets", "accounts"].map((k) =>
-            apiFetch<{ data: unknown[] }>(`/api/v1/${k}`).then((r) => r.data),
-          ),
-        );
-        if (!off) setData({ orders, contracts, amendments, assets, accounts } as Dataset);
-      } catch (e) {
-        if (!off) setError(e instanceof Error ? e.message : "Could not load the dashboard");
-      }
-    })();
+    apiFetch<{ data: DashItem[] }>("/api/v1/dashboards")
+      .then((r) => !off && setList(r.data))
+      .catch(() => undefined);
+    apiFetch<{ data: ReportItem[] }>("/api/v1/reports")
+      .then((r) => !off && setReports(r.data))
+      .catch(() => undefined);
     return () => {
       off = true;
     };
-  }, []);
+  }, [tick]);
+  useEffect(() => {
+    let off = false;
+    apiFetch<RunResponse>(`/api/v1/dashboards/${id}/run`, {
+      method: "POST",
+      body: { filters, range },
+    })
+      .then((r) => !off && (setRes({ key, data: r }), setError(null)))
+      .catch(
+        (e: unknown) =>
+          !off && setError(e instanceof Error ? e.message : "Could not load the dashboard"),
+      );
+    return () => {
+      off = true;
+    };
+    // `key` already encodes every input of the run.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 
-  const facts = useMemo(() => (data ? buildFacts(data) : []), [data]);
-  const results = useMemo(
-    () => new Map(widgets.map((w) => [w.id, compute(w, facts)])),
-    [widgets, facts],
-  );
+  const data = res?.data ?? null;
+  const loading = !res || res.key !== key;
+  const dash = data?.dashboard ?? null;
+  const runs = useMemo(() => new Map((data?.components ?? []).map((c) => [c.id, c])), [data]);
+  const refresh = () => setTick((t) => t + 1);
 
-  const save = (next: Widget[]) => {
-    setWidgets(next);
+  async function save(patch: Partial<DashboardDef>) {
+    setBusy(true);
     try {
-      window.localStorage.setItem(KEY, JSON.stringify(next));
-    } catch {
-      /* the dashboard still works for this visit */
+      await apiFetch(`/api/v1/dashboards/${id}`, { method: "PATCH", body: patch });
+      refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save");
+    } finally {
+      setBusy(false);
     }
-  };
+  }
+  async function create(
+    base: Pick<DashboardDef, "name" | "description" | "filters" | "components">,
+  ) {
+    setBusy(true);
+    try {
+      const made = await apiFetch<{ id: string }>("/api/v1/dashboards", {
+        method: "POST",
+        body: base,
+      });
+      router.push(`/quote-to-cash?d=${made.id}&edit=1`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not create the dashboard");
+      setBusy(false);
+    }
+  }
+  async function remove() {
+    if (!window.confirm(`Delete the dashboard "${dash?.name}"? Its reports are kept.`)) return;
+    setBusy(true);
+    try {
+      await apiFetch(`/api/v1/dashboards/${id}`, { method: "DELETE" });
+      router.push("/quote-to-cash");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not delete");
+      setBusy(false);
+    }
+  }
+
+  const comps = dash?.components ?? [];
   const move = (i: number, d: -1 | 1) => {
     const j = i + d;
-    if (j < 0 || j >= widgets.length) return;
-    const next = [...widgets];
+    if (j < 0 || j >= comps.length) return;
+    const next = [...comps];
     [next[i], next[j]] = [next[j]!, next[i]!];
-    save(next);
+    void save({ components: next });
   };
   const commit = () => {
     if (!draft) return;
-    const w: Widget = {
+    const c: DashComponent = {
       ...draft,
       id: draft.id ?? newId(),
       title: draft.title.trim() || "Untitled",
     };
-    save(draft.id ? widgets.map((x) => (x.id === w.id ? w : x)) : [...widgets, w]);
+    void save({ components: draft.id ? comps.map((x) => (x.id === c.id ? c : x)) : [...comps, c] });
     setDraft(null);
   };
 
   function exportXlsx() {
     if (!data) return;
-    const bytes = buildXlsx(workbookSheets(widgets, results, data));
+    const sheets: Sheet[] = [
+      {
+        name: "Summary",
+        header: true,
+        widths: [36, 28, 22],
+        rows: [
+          ["Component", "Report", "Value"],
+          ...data.components.flatMap((c, i) => {
+            const comp = data.dashboard.components[i]!;
+            if (!c.result || (comp.type !== "metric" && comp.type !== "gauge")) return [];
+            const m = c.result.measures[Math.min(comp.measure, c.result.measures.length - 1)]!;
+            return [
+              [
+                comp.title,
+                c.report?.name ?? "",
+                toCell(
+                  m.kind,
+                  c.result.total.values[Math.min(comp.measure, c.result.measures.length - 1)],
+                ),
+              ],
+            ];
+          }),
+        ],
+      },
+      ...data.components.flatMap((c, i) => {
+        const comp = data.dashboard.components[i]!;
+        return c.result && comp.type !== "metric" && comp.type !== "gauge"
+          ? [resultSheet(comp.title, c.result)]
+          : [];
+      }),
+    ];
+    const bytes = buildXlsx(sheets);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: XLSX_MIME }));
     a.download = "quote-to-cash-dashboard.xlsx";
@@ -469,56 +348,262 @@ export function DashboardView() {
     URL.revokeObjectURL(a.href);
   }
 
-  const noData = data && data.orders.length === 0;
+  const noData =
+    data &&
+    comps.length > 0 &&
+    data.components.every((c) => !c.result || c.result.total.count === 0);
+  const mine = dash ? !dash.standard : false;
+  const editing = editMode && mine;
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
-          <p className="text-sm text-muted-foreground">
-            Pipeline, closed-won deals, discounting and contract status. Fictional data.
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <label htmlFor="dash-pick" className="sr-only">
+              Dashboard
+            </label>
+            <select
+              id="dash-pick"
+              value={id}
+              onChange={(e) => router.push(`/quote-to-cash?d=${e.target.value}`)}
+              className="h-9 max-w-[16rem] rounded-lg border border-border bg-card px-3 text-sm font-medium"
+            >
+              {list.some((d) => !d.standard) ? (
+                <optgroup label="My dashboards">
+                  {list
+                    .filter((d) => !d.standard)
+                    .map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                </optgroup>
+              ) : null}
+              <optgroup label="Standard dashboards">
+                {list
+                  .filter((d) => d.standard)
+                  .map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+              </optgroup>
+            </select>
+            <p className="text-sm text-muted-foreground">{dash?.description}</p>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {editMode ? (
-            <>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  setDraft({
-                    title: "New report",
-                    source: "orders",
-                    measure: "count",
-                    group: "status",
-                    status: "",
-                    view: "bar",
-                    size: "half",
-                    id: null,
-                  })
-                }
-              >
-                <Plus aria-hidden className="size-4" /> Add widget
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => save(DEFAULT_WIDGETS)}>
-                <RotateCcw aria-hidden className="size-4" /> Reset
-              </Button>
-            </>
-          ) : null}
+          <Link
+            href="/quote-to-cash/reports"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            <BarChart3 aria-hidden className="size-4" /> Reports
+          </Link>
           <Button
             size="sm"
-            variant={editMode ? "default" : "outline"}
-            aria-pressed={editMode}
-            onClick={() => setEditMode((v) => !v)}
+            variant="outline"
+            onClick={() =>
+              void create({
+                name: "New dashboard",
+                description: "",
+                filters: ["industry"],
+                components: [],
+              })
+            }
+            disabled={busy}
           >
-            <Settings2 aria-hidden className="size-4" /> {editMode ? "Done" : "Customize"}
+            <Plus aria-hidden className="size-4" /> New dashboard
           </Button>
+          {dash?.standard ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() =>
+                void create({
+                  name: `${dash.name} (copy)`.slice(0, 60),
+                  description: dash.description,
+                  filters: dash.filters,
+                  components: dash.components,
+                })
+              }
+            >
+              <Copy aria-hidden className="size-4" /> Customize
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant={editing ? "default" : "outline"}
+              aria-pressed={editing}
+              onClick={() => setEditMode((v) => !v)}
+            >
+              <Settings2 aria-hidden className="size-4" /> {editing ? "Done" : "Customize"}
+            </Button>
+          )}
           <Button size="sm" variant="outline" onClick={exportXlsx} disabled={!data}>
             <Download aria-hidden className="size-4" /> Export to Excel
           </Button>
         </div>
       </div>
+
+      {editing && dash ? (
+        <div
+          className="mt-4 grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-2"
+          data-testid="dashboard-editor"
+        >
+          <Field id="dd-name" label="Dashboard name">
+            {(p) => (
+              <Input
+                {...p}
+                key={dash.name}
+                defaultValue={dash.name}
+                maxLength={60}
+                onBlur={(e) => {
+                  const v = e.target.value.trim();
+                  if (v && v !== dash.name) void save({ name: v });
+                }}
+              />
+            )}
+          </Field>
+          <Field id="dd-desc" label="Description">
+            {(p) => (
+              <Input
+                {...p}
+                key={dash.description}
+                defaultValue={dash.description}
+                maxLength={200}
+                onBlur={(e) =>
+                  e.target.value.trim() !== dash.description &&
+                  void save({ description: e.target.value.trim() })
+                }
+              />
+            )}
+          </Field>
+          <fieldset className="sm:col-span-2">
+            <legend className="text-sm font-medium">Dashboard filters</legend>
+            <p className="text-xs text-muted-foreground">
+              Visitors can narrow every component that has the field.
+            </p>
+            <div className="mt-1 flex flex-wrap gap-4">
+              {Object.entries(FILTER_LABEL).map(([f, label]) => (
+                <label key={f} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={dash.filters.includes(f)}
+                    onChange={(e) =>
+                      void save({
+                        filters: e.target.checked
+                          ? [...dash.filters, f].slice(0, 3)
+                          : dash.filters.filter((x) => x !== f),
+                      })
+                    }
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="flex flex-wrap gap-2 sm:col-span-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const r = reports[0];
+                if (r)
+                  setDraft({
+                    id: null,
+                    title: "New component",
+                    reportId: r.id,
+                    type: r.grouped ? "bar" : "metric",
+                    measure: 0,
+                    width: 2,
+                    goal: null,
+                  });
+              }}
+            >
+              <Plus aria-hidden className="size-4" /> Add component
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => void remove()}>
+              <Trash2 aria-hidden className="size-4" /> Delete dashboard
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {dash && !editing ? (
+        <div
+          className="mt-4 flex flex-wrap items-end gap-3"
+          role="group"
+          aria-label="Dashboard filters"
+        >
+          {dash.filters
+            .filter((f) => (data?.options[f]?.length ?? 0) > 0)
+            .map((f) => (
+              <div key={f} className="flex flex-col gap-1">
+                <label htmlFor={`df-${f}`} className="text-xs font-medium text-muted-foreground">
+                  {FILTER_LABEL[f] ?? f}
+                </label>
+                <select
+                  id={`df-${f}`}
+                  value={filters[f] ?? ""}
+                  onChange={(e) => setFilters((cur) => ({ ...cur, [f]: e.target.value }))}
+                  className="h-9 max-w-[14rem] rounded-lg border border-border bg-card px-2 text-sm"
+                >
+                  <option value="">All</option>
+                  {data!.options[f]!.map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          <div className="flex flex-col gap-1">
+            <label htmlFor="df-range" className="text-xs font-medium text-muted-foreground">
+              Date range
+            </label>
+            <select
+              id="df-range"
+              value={range}
+              onChange={(e) => setRange(e.target.value as Range)}
+              className="h-9 rounded-lg border border-border bg-card px-2 text-sm"
+            >
+              <option value="all">As each report is set</option>
+              {Object.entries(RANGES)
+                .filter(([k]) => k !== "all")
+                .map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+            </select>
+          </div>
+          {Object.values(filters).some(Boolean) || range !== "all" ? (
+            <Button size="sm" variant="ghost" onClick={() => (setFilters({}), setRange("all"))}>
+              Clear filters
+            </Button>
+          ) : null}
+          <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+            <span data-testid="as-of" aria-live="polite">
+              {loading
+                ? "Refreshing…"
+                : `As of ${new Date(data!.asOf).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`}
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={refresh}
+              aria-label="Refresh the dashboard"
+            >
+              <RefreshCw aria-hidden className={loading ? "size-4 animate-spin" : "size-4"} />{" "}
+              Refresh
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       <ObligationsGlance />
 
       {error ? (
@@ -546,102 +631,83 @@ export function DashboardView() {
       ) : null}
 
       {data ? (
-        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="dashboard-grid">
-          {widgets.map((w, i) => {
-            const r = results.get(w.id)!;
-            const kpi = w.group === "none";
-            return (
-              <section
-                key={w.id}
-                aria-labelledby={`wt-${w.id}`}
-                data-testid="dashboard-widget"
-                className={cn(
-                  "min-w-0 rounded-2xl border border-border bg-card p-4",
-                  kpi
-                    ? "col-span-1"
-                    : w.size === "full"
-                      ? "col-span-2 lg:col-span-4"
-                      : "col-span-2",
-                )}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <h2 id={`wt-${w.id}`} className="text-sm font-medium text-muted-foreground">
-                    {w.title}
-                  </h2>
-                  {editMode ? (
-                    <span className="flex shrink-0 gap-0.5">
-                      <Button
-                        size="sm"
-                        className="px-2"
-                        variant="ghost"
-                        aria-label={`Move ${w.title} earlier`}
-                        disabled={i === 0}
-                        onClick={() => move(i, -1)}
-                      >
-                        <ArrowLeft aria-hidden className="size-4" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        className="px-2"
-                        variant="ghost"
-                        aria-label={`Move ${w.title} later`}
-                        disabled={i === widgets.length - 1}
-                        onClick={() => move(i, 1)}
-                      >
-                        <ArrowRight aria-hidden className="size-4" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        className="px-2"
-                        variant="ghost"
-                        aria-label={`Edit ${w.title}`}
-                        onClick={() => setDraft({ ...w })}
-                      >
-                        <Pencil aria-hidden className="size-4" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        className="px-2"
-                        variant="ghost"
-                        aria-label={`Remove ${w.title}`}
-                        onClick={() => save(widgets.filter((x) => x.id !== w.id))}
-                      >
-                        <Trash2 aria-hidden className="size-4" />
-                      </Button>
-                    </span>
-                  ) : null}
-                </div>
-                <div className="mt-2">
-                  <WidgetBody w={w} result={r} />
-                </div>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {SOURCES[w.source]}
-                  {w.status ? `, ${w.status.toLowerCase()}` : ""}
-                </p>
-              </section>
-            );
-          })}
+        <div
+          className={`mt-4 grid grid-cols-2 gap-3 transition-opacity lg:grid-cols-4 ${loading ? "opacity-60" : ""}`}
+          data-testid="dashboard-grid"
+        >
+          {comps.map((c, i) => (
+            <DashCard
+              key={c.id}
+              comp={c}
+              run={runs.get(c.id)}
+              chrome={
+                editing ? (
+                  <span className="flex shrink-0 gap-0.5">
+                    <Button
+                      size="sm"
+                      className="px-2"
+                      variant="ghost"
+                      aria-label={`Move ${c.title} earlier`}
+                      disabled={i === 0 || busy}
+                      onClick={() => move(i, -1)}
+                    >
+                      <ArrowLeft aria-hidden className="size-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="px-2"
+                      variant="ghost"
+                      aria-label={`Move ${c.title} later`}
+                      disabled={i === comps.length - 1 || busy}
+                      onClick={() => move(i, 1)}
+                    >
+                      <ArrowRight aria-hidden className="size-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="px-2"
+                      variant="ghost"
+                      aria-label={`Edit ${c.title}`}
+                      onClick={() => setDraft({ ...c })}
+                    >
+                      <Pencil aria-hidden className="size-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="px-2"
+                      variant="ghost"
+                      aria-label={`Remove ${c.title}`}
+                      disabled={busy}
+                      onClick={() => void save({ components: comps.filter((x) => x.id !== c.id) })}
+                    >
+                      <Trash2 aria-hidden className="size-4" />
+                    </Button>
+                  </span>
+                ) : null
+              }
+            />
+          ))}
         </div>
       ) : null}
-      {data && widgets.length === 0 ? (
+      {data && comps.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground">
-          This dashboard is empty. Choose Customize, then Add widget, or Reset.
+          This dashboard is empty. Choose Customize, then Add component.
         </p>
       ) : null}
 
       <Dialog
         open={Boolean(draft)}
         onClose={() => setDraft(null)}
-        title={draft?.id ? "Edit widget" : "Add widget"}
+        title={draft?.id ? "Edit component" : "Add component"}
       >
         {draft ? (
           <>
-            <WidgetForm draft={draft} onChange={setDraft} />
+            <ComponentForm draft={draft} reports={reports} onChange={setDraft} />
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setDraft(null)}>
                 Cancel
               </Button>
-              <Button onClick={commit}>{draft.id ? "Save widget" : "Add widget"}</Button>
+              <Button onClick={commit}>{draft.id ? "Save component" : "Add component"}</Button>
             </div>
           </>
         ) : null}
