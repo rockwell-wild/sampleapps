@@ -21,6 +21,7 @@ import {
   Play,
   ShieldCheck,
   Shapes,
+  BarChart3,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api/client";
@@ -47,6 +48,7 @@ const ApiPanel = dynamic(
 
 const ICONS: Record<NavIcon, typeof Home> = {
   overview: LayoutDashboard,
+  reports: BarChart3,
   accounts: UserRound,
   orders: ListOrdered,
   catalog: Boxes,
