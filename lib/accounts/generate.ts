@@ -137,18 +137,30 @@ const PHONE_PREFIX = { US: "+1", GB: "+44", DE: "+49", JP: "+81" } as const;
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
 
+/**
+ * The fictional email domain of an account: its first two name words under the reserved `.example` TLD,
+ * so "Harborline Foods Co." is `harborlinefoods.example`. Every contact of an account uses it.
+ */
+export const accountDomain = (accountName: string): string =>
+  `${slug(accountName.split(" ").slice(0, 2).join(""))}.example`;
+
+/**
+ * @param opts.name a fixed account name. The rest is still drawn from the seed (so other fields do not
+ *   change), but the contact's email domain follows this name, not the one the seed would have generated.
+ */
 export function generateAccountFields(
   seed: string,
-  opts: { country?: AccountFields["address"]["country"] } = {},
+  opts: { country?: AccountFields["address"]["country"]; name?: string } = {},
 ): AccountFields {
   const rng = createRng(`account:${seed}`);
   const picked = rng.pick(["US", "US", "US", "GB", "DE"] as const);
   const country = opts.country ?? picked;
-  const name = `${rng.pick(PREFIX)} ${rng.pick(MIDDLE)} ${rng.pick(SUFFIX[country])}`;
+  const generatedName = `${rng.pick(PREFIX)} ${rng.pick(MIDDLE)} ${rng.pick(SUFFIX[country])}`;
+  const name = opts.name ?? generatedName;
   const place = rng.pick(PLACES[country]);
   const first = rng.pick(FIRST);
   const last = rng.pick(LAST);
-  const domain = `${slug(name.split(" ").slice(0, 2).join(""))}.example`;
+  const domain = accountDomain(name);
   const postal =
     country === "US"
       ? String(rng.int(10000, 99999))

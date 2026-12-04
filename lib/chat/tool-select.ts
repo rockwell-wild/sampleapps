@@ -18,6 +18,7 @@ const GROUPS: Record<string, { words: RegExp; tools: string[] }> = {
     words:
       /\b(orders?|lines?|quantit\w*|add|seats?|terms?|months?|years?|discount\w*|negotiat\w*)\b/i,
     tools: [
+      "get_order",
       "create_order",
       "add_line_to_order",
       "price_line",
@@ -38,6 +39,12 @@ const GROUPS: Record<string, { words: RegExp; tools: string[] }> = {
       "sign_contract",
       "invite_reviewer",
     ],
+  },
+  /** Questions about an existing price: the order and its stored trace, never a fresh quote. */
+  explain: {
+    words:
+      /\b(why|explain\w*|price[- ]trace|trace|priced at|how (?:was|is|did)\b[^.?!]{0,40}\b(?:priced|calculated|computed)|breakdown|where does)\b/i,
+    tools: ["get_order", "get_product"],
   },
   tasks: {
     words: /\b(tasks?|to-?do|remind\w*|due|follow-?ups?|deadlines?)\b/i,

@@ -1,5 +1,6 @@
 "use client";
 
+import "@/lib/zod-config";
 import { z } from "zod";
 import { MAX_BODY_BYTES, clipBody } from "./log-format";
 import { onLocalClear, onLocalEvent, useApiLog } from "./log-store";

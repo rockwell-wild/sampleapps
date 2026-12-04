@@ -2,23 +2,29 @@ import {
   convertToModelMessages,
   createUIMessageStream,
   createUIMessageStreamResponse,
+  type InferUIMessageChunk,
   isStepCount,
   streamText,
   toUIMessageStream,
 } from "ai";
 import { selectTools } from "@/lib/chat/tool-select";
-import { countMessage } from "@/lib/api/endpoints/chat";
-import { CHAT } from "@/lib/chat/config";
+import { countMessage, messagesLeft } from "@/lib/api/endpoints/chat";
+import { CHAT, chatProviderOptions, modelId } from "@/lib/chat/config";
+import { contextLine } from "@/lib/chat/context";
 import { admit, Refusal } from "@/lib/chat/guard";
 import { loadHistory, saveHistory, trimHistory } from "@/lib/chat/history";
 import { getChatModel } from "@/lib/chat/model";
 import { SYSTEM_PROMPT } from "@/lib/chat/system-prompt";
 import { buildTools } from "@/lib/chat/tools";
+import { ensureAnswerText } from "@/lib/chat/turn-end";
 import type { ChatUIMessage } from "@/lib/chat/types";
 
 export const maxDuration = 60;
 
 const HEADERS = { "cache-control": "no-store" } as const;
+
+/** The server-side count of messages a session has left today, sent as soon as a turn is accepted. */
+export const MESSAGES_LEFT_HEADER = "x-chat-messages-left";
 
 const refusalResponse = (r: Refusal, requestId: string) =>
   Response.json(
@@ -59,10 +65,10 @@ export async function POST(req: Request): Promise<Response> {
       { status: 500, headers: { ...HEADERS, "x-request-id": requestId } },
     );
   }
-  const { ip, sid, store, message, reservation } = admitted;
+  const { ip, sid, store, message, context, reservation } = admitted;
 
   try {
-    await countMessage(store, sid);
+    const sent = await countMessage(store, sid);
     const history = await loadHistory(store, sid);
     const userMessage: ChatUIMessage = {
       id: crypto.randomUUID(),
@@ -85,6 +91,7 @@ export async function POST(req: Request): Promise<Response> {
     const model = await getChatModel();
     let used = 0;
     let toolCalls = 0;
+    let steps = 0;
     const settle = () => reservation.settle(Math.max(used, 1));
     // A client that disconnects mid-stream must not keep its reservation counted against the budget.
     req.signal.addEventListener("abort", () => void settle().catch(() => undefined), {
@@ -98,7 +105,7 @@ export async function POST(req: Request): Promise<Response> {
         await saveHistory(store, sid, messages as ChatUIMessage[]);
         await settle();
         // Metadata only: never the prompt, the messages or any record text.
-        console.info("[chat] turn", { requestId, tokens: used, toolCalls });
+        console.info("[chat] turn", { requestId, tokens: used, toolCalls, steps });
       },
       execute: async ({ writer }) => {
         const counter = { n: 0 };
@@ -114,7 +121,8 @@ export async function POST(req: Request): Promise<Response> {
         );
         const result = streamText({
           model,
-          instructions: SYSTEM_PROMPT,
+          // The page line is built only from validated, closed-format values (see lib/chat/context.ts).
+          instructions: [SYSTEM_PROMPT, contextLine(context)].filter(Boolean).join("\n\n"),
           messages: await convertToModelMessages(windowed, { tools }),
           tools,
           activeTools: activeTools as never,
@@ -125,11 +133,30 @@ export async function POST(req: Request): Promise<Response> {
               steps.reduce((a, s) => a + stepTokens(s as never), 0) >= CHAT.turnTokenCap,
           ],
           maxOutputTokens: CHAT.maxOutputTokens,
+          providerOptions: chatProviderOptions(modelId()),
           temperature: 0.2,
           abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(CHAT.requestTimeoutMs)]),
           onStepEnd: (step) => {
             used += stepTokens(step as never);
             toolCalls = counter.n;
+            steps += 1;
+            // Metadata only, never prompts or output: why each step stopped and what its tokens went to.
+            const u = step.usage as
+              | {
+                  inputTokens?: number;
+                  outputTokens?: number;
+                  outputTokenDetails?: { reasoningTokens?: number };
+                }
+              | undefined;
+            console.info("[chat] step", {
+              requestId,
+              step: steps,
+              finishReason: step.finishReason,
+              inputTokens: u?.inputTokens ?? null,
+              outputTokens: u?.outputTokens ?? null,
+              reasoningTokens: u?.outputTokenDetails?.reasoningTokens ?? null,
+              hadText: Boolean((step as { text?: string }).text?.trim()),
+            });
             // Tell the visitor when this message was cut short by a per-turn cap.
             const kind =
               used >= CHAT.turnTokenCap
@@ -154,13 +181,27 @@ export async function POST(req: Request): Promise<Response> {
             await settle();
           },
         });
-        writer.merge(toUIMessageStream({ stream: result.stream, onError: friendly }));
+        const ui: ReadableStream<InferUIMessageChunk<ChatUIMessage>> = toUIMessageStream({
+          stream: result.stream,
+          onError: friendly,
+        });
+        writer.merge(
+          ui.pipeThrough(
+            ensureAnswerText<InferUIMessageChunk<ChatUIMessage>>(({ finishReason }) =>
+              console.warn("[chat] turn ended without text", { requestId, finishReason, steps }),
+            ),
+          ),
+        );
       },
     });
 
     return createUIMessageStreamResponse({
       stream,
-      headers: { ...HEADERS, "x-request-id": requestId },
+      headers: {
+        ...HEADERS,
+        "x-request-id": requestId,
+        [MESSAGES_LEFT_HEADER]: String(messagesLeft(sent)),
+      },
     });
   } catch (e) {
     await reservation.settle(0).catch(() => undefined);
