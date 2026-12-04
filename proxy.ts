@@ -78,5 +78,11 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/api/:path*", "/quote-to-cash/:path*", "/quote-to-cash", "/api-panel"],
+  // Share-card images are fetched by link-preview bots: no session and no sample data for them.
+  matcher: [
+    "/api/:path*",
+    "/quote-to-cash/((?!opengraph-image).*)",
+    "/quote-to-cash",
+    "/api-panel",
+  ],
 };

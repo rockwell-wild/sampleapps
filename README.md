@@ -199,6 +199,10 @@ The token budgets are enforced by atomic reservation: 8,000 tokens are reserved 
 
 **Testing without a real model.** `lib/chat/mock-model.ts` is a deterministic, rule-based stand-in (test servers only) with adversarial modes: it can obey injected instructions, loop on tool calls forever, and write long answers. The suite runs the real route, tools and handlers against it, plus a controllable model that checks exactly what is sent to the provider (`maxOutputTokens`, system prompt, tools, windowed history) and how provider failures are reported.
 
+## Share metadata (`lib/site.ts`, `lib/og.tsx`, `app/opengraph-image.tsx`)
+
+`metadataBase` comes from `VERCEL_PROJECT_PRODUCTION_URL` (the production host, without a scheme) and falls back to `http://localhost:3000`, so moving from `sampleapps.vercel.app` to a custom domain only needs the Vercel project domain changed. Open Graph and Twitter tags are on the landing page, the tour and both apps. Each of those has its own `opengraph-image` (1200 x 630 PNG drawn from the site's design tokens with the bundled default font, no external fonts or requests); a page that sets its own `openGraph` does not inherit the parent's image, so the tour has one too. `app/robots.ts` allows crawling except `/api/` and the pop-out `/api-panel`, and `app/sitemap.ts` lists the four public entry pages (records inside Quote-to-Cash belong to a visitor's own session). `tests/e2e/share.spec.ts` checks the images return `image/png`, the tags exist and robots and sitemap return 200.
+
 ## Content-Security-Policy (`lib/csp.ts`, `proxy.ts`, `next.config.ts`)
 
 Enforced (not report-only) on every route. Three policies, all own-origin only (`default-src 'self'`, `connect-src 'self'`, no plugins, no framing, no foreign form posts):
