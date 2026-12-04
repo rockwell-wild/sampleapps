@@ -5,8 +5,43 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { OrbitControls } from "@react-three/drei";
 import { LIGHT_COLOR, type DeskModel } from "@/lib/desk/model";
+import { grainStreaks } from "@/lib/desk/grain";
 import { levelOf, lightAt, step } from "@/lib/desk/light-curve";
 import { BACK_WALL, LEFT_WALL_X, ROOMS, TONE, WALL_Z, type SceneId } from "@/lib/desk/scenes";
+
+/** One small grain texture per wood, painted once. Greys near white, so the material colour tints it. */
+const grainCache = new Map<string, THREE.CanvasTexture>();
+const SEEDS: Record<string, number> = { oak: 11, walnut: 23, birch: 37 };
+function grainTexture(kind: string): THREE.CanvasTexture | null {
+  const hit = grainCache.get(kind);
+  if (hit) return hit;
+  if (typeof document === "undefined") return null;
+  const W = 512;
+  const H = 256;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d");
+  if (!g) return null;
+  g.fillStyle = "#ffffff";
+  g.fillRect(0, 0, W, H);
+  // Streaks run along the width (x), with a slight wander so they are not ruled lines.
+  for (const s of grainStreaks(SEEDS[kind] ?? 1)) {
+    const v = Math.round(205 + s.tone * 50);
+    g.strokeStyle = `rgb(${v},${v},${v})`;
+    g.lineWidth = Math.max(1, s.width * H);
+    const y = s.at * H;
+    g.beginPath();
+    g.moveTo(0, y);
+    g.bezierCurveTo(W * 0.3, y + (s.tone - 0.5) * 6, W * 0.7, y - (s.tone - 0.5) * 6, W, y);
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  grainCache.set(kind, t);
+  return t;
+}
 
 export type CameraPreset = "perspective" | "front" | "side" | "top";
 
@@ -64,7 +99,12 @@ function Parts({ model }: { model: DeskModel }) {
           {p.unlit ? (
             <meshBasicMaterial color={p.color} />
           ) : (
-            <meshStandardMaterial color={p.color} metalness={p.metalness} roughness={p.roughness} />
+            <meshStandardMaterial
+              color={p.color}
+              map={p.grain ? grainTexture(p.grain) : null}
+              metalness={p.metalness}
+              roughness={p.roughness}
+            />
           )}
         </mesh>
       ))}
