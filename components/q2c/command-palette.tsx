@@ -9,6 +9,13 @@ import type { SearchKind, SearchResult } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 const PAGES: SearchResult[] = [
+  {
+    kind: "account",
+    id: "p-obligations",
+    label: "Obligations",
+    detail: "Page",
+    href: "/quote-to-cash/obligations",
+  },
   { kind: "account", id: "p-tasks", label: "Tasks", detail: "Page", href: "/quote-to-cash/tasks" },
   {
     kind: "account",
@@ -75,6 +82,7 @@ const KIND: Record<SearchKind, string> = {
   asset: "Asset",
   amendment: "Amendment",
   task: "Task",
+  obligation: "Obligation",
   product: "Product",
 };
 

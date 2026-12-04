@@ -8,12 +8,12 @@ test("tour: stepper moves through steps, focuses the heading, and links to the a
   await page.getByRole("link", { name: /guided tour/i }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Guided tour" })).toBeVisible();
   const step = page.getByTestId("tour-step");
-  await expect(step).toContainText("Step 1 of 16");
+  await expect(step).toContainText("Step 1 of 17");
   await expect(page.getByRole("button", { name: "Previous" })).toBeDisabled();
   await page.getByRole("button", { name: "Next" }).click();
-  await expect(step).toContainText("Step 2 of 16");
+  await expect(step).toContainText("Step 2 of 17");
   await expect(step.getByRole("heading", { level: 2 })).toBeFocused();
-  await page.getByRole("button", { name: /Step 16/ }).click();
+  await page.getByRole("button", { name: /Step 17/ }).click();
   await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
   await page.getByRole("button", { name: /Family Tree, about 2 minutes/ }).click();
   await expect(step).toContainText("Step 1 of 6");

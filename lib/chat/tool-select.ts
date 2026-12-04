@@ -43,6 +43,11 @@ const GROUPS: Record<string, { words: RegExp; tools: string[] }> = {
     words: /\b(tasks?|to-?do|remind\w*|due|follow-?ups?|deadlines?)\b/i,
     tools: ["list_tasks", "create_task"],
   },
+  obligations: {
+    words:
+      /\b(obligations?|commitments?|deliverables?|flows?|routing|escalat\w*|post-?signature)\b/i,
+    tools: ["list_obligations", "create_obligation", "update_obligation"],
+  },
   amend: {
     words: /\b(amend\w*|upgrade|remove|co-?term|renew\w*|assets?|active|reduce|increase)\b/i,
     tools: ["amend_contract", "amend_lines", "list_related"],
