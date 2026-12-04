@@ -94,7 +94,7 @@ export function AmendmentsList() {
   return (
     <>
       <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Amendments" }]} />
-      <h1 className="text-2xl font-bold">Amendments</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Amendments</h1>
       {error ? (
         <p role="alert" className="mt-4 text-danger">
           {error}

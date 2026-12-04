@@ -1,5 +1,6 @@
 "use client";
 
+import { SelectBox } from "@/components/ui/select-box";
 import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -57,11 +58,13 @@ export function RelatedRecords({
       {items?.length ? (
         <ul className="mt-2 grid gap-1.5 text-sm">
           {items.map((r) => (
-            <li key={`${r.type}-${r.id}`} className="flex flex-wrap items-center gap-2">
+            <li
+              key={`${r.type}-${r.id}`}
+              className={`group/row grid items-center gap-2 ${items.length > 1 ? "grid-cols-[1rem_4.5rem_minmax(0,1fr)_auto]" : "grid-cols-[4.5rem_minmax(0,1fr)_auto]"}`}
+            >
               {items.length > 1 ? (
-                <input
-                  type="checkbox"
-                  className="size-4"
+                <SelectBox
+                  always={picked.size > 0}
                   checked={picked.has(keyOf(r))}
                   onChange={() =>
                     setPicked((p) => {
@@ -74,8 +77,11 @@ export function RelatedRecords({
                   aria-label={`Select ${r.relation} ${r.label}`}
                 />
               ) : null}
-              <span className="w-16 text-xs text-muted-foreground">{r.relation}</span>
-              <Link href={r.href} className="text-link underline underline-offset-2">
+              <span className="text-xs text-muted-foreground">{r.relation}</span>
+              <Link
+                href={r.href}
+                className="min-w-0 break-words text-link underline underline-offset-2"
+              >
                 {r.label}
               </Link>
               {r.status ? (

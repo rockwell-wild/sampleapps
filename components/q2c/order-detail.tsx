@@ -4,7 +4,7 @@ import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { FileText, Plus, SlidersHorizontal, Table2, Trash2 } from "lucide-react";
+import { ChevronRight, FileText, Plus, SlidersHorizontal, Table2, Trash2 } from "lucide-react";
 import { KeyFigures, RecordHeader, RecordLayout } from "@/components/q2c/record-layout";
 import { HistoryPanel } from "@/components/q2c/history-panel";
 import { ApprovalCard } from "@/components/q2c/approval-card";
@@ -16,6 +16,7 @@ import dynamic from "next/dynamic";
 import { ScheduleTable, TraceTable } from "@/components/q2c/trace-table";
 import { LinePricingDialog } from "@/components/q2c/line-pricing-dialog";
 import { DeleteRecord } from "@/components/q2c/delete-record";
+import { SelectBox } from "@/components/ui/select-box";
 import { Badge } from "@/components/ui/badge";
 import { TermsPicker } from "@/components/q2c/contract/terms-picker";
 import { Button } from "@/components/ui/button";
@@ -288,7 +289,10 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               </div>
             ) : (
               <>
-                {order.status === "draft" && !order.contractId && order.lines.length > 1 ? (
+                {order.status === "draft" &&
+                !order.contractId &&
+                order.lines.length > 2 &&
+                picked.size > 0 ? (
                   <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
                     <label className="flex items-center gap-2">
                       <input
@@ -351,12 +355,15 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                 ) : null}
                 <ul className="grid gap-4">
                   {order.lines.map((l) => (
-                    <li key={l.id} className="rounded-xl border border-border bg-card p-4">
+                    <li
+                      key={l.id}
+                      className="group/row rounded-xl border border-border bg-card p-4"
+                    >
                       <div className="flex flex-wrap items-start justify-between gap-3">
-                        {order.status === "draft" && !order.contractId && order.lines.length > 1 ? (
-                          <input
-                            type="checkbox"
-                            className="mt-1 size-4"
+                        {order.status === "draft" && !order.contractId && order.lines.length > 2 ? (
+                          <SelectBox
+                            always={picked.size > 0}
+                            className="mt-1"
                             checked={picked.has(l.id)}
                             onChange={() => togglePick(l.id)}
                             aria-label={`Select ${l.productName}`}
@@ -370,6 +377,11 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                             >
                               {l.productName}
                             </Link>
+                            {l.adjust ? (
+                              <Badge className="ml-2 align-middle font-normal">
+                                Deal terms edited
+                              </Badge>
+                            ) : null}
                           </h3>
                           <p className="text-sm text-muted-foreground">
                             {l.qty} × {l.termMonths ? `${l.termMonths} months` : "one-time"}
@@ -398,8 +410,12 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                           ) : null}
                         </div>
                       </div>
-                      <details className="mt-3">
-                        <summary className="cursor-pointer text-sm text-link underline">
+                      <details className="group mt-3">
+                        <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
+                          <ChevronRight
+                            aria-hidden
+                            className="size-4 transition-transform group-open:rotate-90"
+                          />
                           Price trace
                         </summary>
                         <div className="mt-3 grid gap-4">
@@ -429,8 +445,8 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                             <SlidersHorizontal aria-hidden className="size-4" /> Edit pricing
                           </Button>
                         ) : null}
-                        {l.adjust ? <Badge>Deal terms edited</Badge> : null}
                         <Button
+                          className="ml-auto"
                           variant="ghost"
                           size="sm"
                           onClick={() => removeLine(l.id)}

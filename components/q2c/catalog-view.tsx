@@ -6,6 +6,7 @@ import { ArrowRight, Search } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { ProductArt } from "@/components/q2c/product-art";
 import { Badge } from "@/components/ui/badge";
+import { SelectBox } from "@/components/ui/select-box";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { useAccountNames } from "@/components/q2c/use-account-names";
@@ -134,7 +135,7 @@ export function CatalogView({ products }: { products: CatalogSummary[] }) {
   return (
     <>
       <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Catalog" }]} />
-      <h1 className="text-2xl font-bold">Catalog</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Catalog</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         {items.length} product{items.length === 1 ? "" : "s"}. Select a product to configure and
         price it. List prices shown in USD per unit.
@@ -238,12 +239,11 @@ export function CatalogView({ products }: { products: CatalogSummary[] }) {
         {items.map((p) => (
           <li
             key={p.id}
-            className="lift group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card focus-within:ring-2 focus-within:ring-[var(--ring)]"
+            className="lift group group/row relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card focus-within:ring-2 focus-within:ring-[var(--ring)]"
           >
             <label className="absolute left-3 top-3 z-10 flex size-7 cursor-pointer items-center justify-center rounded-full bg-card/90 shadow">
-              <input
-                type="checkbox"
-                className="size-4"
+              <SelectBox
+                always={picked.size > 0}
                 checked={picked.has(p.id)}
                 onChange={() => toggle(p.id)}
                 aria-label={`Select ${p.name}`}

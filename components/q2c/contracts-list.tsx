@@ -93,7 +93,7 @@ export function ContractsList() {
   return (
     <>
       <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Contracts" }]} />
-      <h1 className="text-2xl font-semibold">Contracts</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Contracts</h1>
       {error ? (
         <p role="alert" className="mt-4 text-danger">
           {error}

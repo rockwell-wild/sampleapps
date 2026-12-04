@@ -162,7 +162,7 @@ export function AccountsList() {
       <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Accounts" }]} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Accounts</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Accounts</h1>
           <p className="text-sm text-muted-foreground">
             Fictional customers. Open one to see its record, orders and history.
           </p>
