@@ -287,6 +287,24 @@ function LightRig({
   );
 }
 
+/**
+ * Hands the page a function that returns the current view as a PNG data URL. The scene only renders
+ * on demand, so it draws one frame first and reads it back in the same tick (the drawing buffer is
+ * not kept between frames).
+ */
+function CaptureBridge({ onCapture }: { onCapture: (fn: () => string) => void }) {
+  const gl = useThree((st) => st.gl);
+  const scene = useThree((st) => st.scene);
+  const camera = useThree((st) => st.camera);
+  useEffect(() => {
+    onCapture(() => {
+      gl.render(scene, camera);
+      return gl.domElement.toDataURL("image/png");
+    });
+  }, [onCapture, gl, scene, camera]);
+  return null;
+}
+
 /** A room built from a few boxes: floor, back wall, left wall and props. Lit like everything else. */
 function Room({ id }: { id: "office" | "bedroom" }) {
   const r = ROOMS[id];
@@ -341,6 +359,7 @@ export default function DeskCanvas({
   lightOn,
   reduced,
   scene = "light",
+  onCapture,
 }: {
   /** Built with the light off: the canvas animates the light itself, so the bar never pops. */
   model: DeskModel;
@@ -348,6 +367,7 @@ export default function DeskCanvas({
   lightOn: boolean;
   reduced: boolean;
   scene?: SceneId;
+  onCapture?: (fn: () => string) => void;
 }) {
   const room = scene === "office" || scene === "bedroom" ? scene : null;
   return (
@@ -390,6 +410,7 @@ export default function DeskCanvas({
         maxPolarAngle={Math.PI / 2 - 0.02}
       />
       <CameraRig preset={preset} />
+      {onCapture ? <CaptureBridge onCapture={onCapture} /> : null}
     </Canvas>
   );
 }

@@ -1,7 +1,16 @@
 "use client";
 
-import { Component, lazy, Suspense, useMemo, useState, type ReactNode } from "react";
-import { Box, Lightbulb } from "lucide-react";
+import {
+  Component,
+  lazy,
+  Suspense,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { Box, Download, Lightbulb } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { buildDesk, type DeskExtras } from "@/lib/desk/model";
 import { SCENES, type SceneId } from "@/lib/desk/scenes";
@@ -63,6 +72,28 @@ export function DeskViewer({
   const reduced = usePrefersReducedMotion();
   const [optIn, setOptIn] = useState(false);
   const [preset, setPreset] = useState<CameraPreset>("perspective");
+  const capture = useRef<(() => string) | null>(null);
+  const onCapture = useCallback((fn: () => string) => {
+    capture.current = fn;
+  }, []);
+  const [saveError, setSaveError] = useState(false);
+
+  /** Saves what is on screen right now: the current angle, background and light. */
+  function download() {
+    try {
+      const url = capture.current?.();
+      if (!url) throw new Error("not ready");
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `altis-desk-${scene}-${preset}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setSaveError(false);
+    } catch {
+      setSaveError(true);
+    }
+  }
 
   const show3d = webgl && (!reduced || optIn);
   const staticView = <DeskStatic model={model} />;
@@ -90,6 +121,7 @@ export function DeskViewer({
                   lightOn={model.light?.on === true}
                   reduced={reduced}
                   scene={scene}
+                  onCapture={onCapture}
                 />
               </div>
             </Suspense>
@@ -164,6 +196,15 @@ export function DeskViewer({
                 {p.label}
               </Button>
             ))}
+            <Button variant="outline" size="sm" onClick={download} data-testid="download-image">
+              <Download aria-hidden className="size-4" />
+              Download image
+            </Button>
+            {saveError ? (
+              <span role="alert" className="text-xs text-danger">
+                Could not save the image. Try again in a moment.
+              </span>
+            ) : null}
             <span className="text-xs text-muted-foreground">Drag to orbit, scroll to zoom.</span>
             {reduced ? (
               <Button variant="ghost" size="sm" onClick={() => setOptIn(false)}>
