@@ -18,11 +18,14 @@ import {
   UserRound,
   Wrench,
   ClipboardCheck,
+  Play,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/api/client";
 import { usePanelInsets } from "@/components/q2c/api-panel/panel-insets";
+import { DemoPlayer } from "@/components/q2c/demo-player";
+import { useDemo } from "@/lib/q2c/demo";
 import { JourneyBar } from "@/components/q2c/journey-bar";
 import { AboutDrawer } from "@/components/about/about-drawer";
 import { ChatDrawer, ChatToggle } from "@/components/q2c/chat/chat-drawer";
@@ -137,6 +140,15 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
             </p>
           ) : null}
           <CommandPalette />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => useDemo.getState().start()}
+            data-testid="run-demo"
+          >
+            <Play aria-hidden className="size-4" />
+            <span className="max-sm:sr-only">Run the golden path</span>
+          </Button>
           <AboutDrawer app="q2c" iconOnlyOnPhone />
           {settings.assistant ? <ChatToggle /> : null}
           <Button variant="outline" size="sm" onClick={reset} disabled={resetting}>
@@ -155,6 +167,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
         {settings.apiPanel ? <ApiPanel /> : null}
         {settings.assistant ? <ChatDrawer /> : null}
         <Toaster />
+        <DemoPlayer />
       </div>
     </div>
   );
