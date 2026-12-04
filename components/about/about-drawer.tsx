@@ -36,6 +36,12 @@ export function AboutDrawer({
         className="m-0 ml-auto h-dvh max-h-none w-[min(96vw,40rem)] rounded-none border-y-0 border-r-0"
         panelClassName="max-h-dvh h-dvh"
       >
+        <section aria-labelledby={`about-${app}-why`} className="flex flex-col gap-2">
+          <h3 id={`about-${app}-why`} className="text-base font-semibold">
+            Why this exists
+          </h3>
+          <p className="text-sm">{c.purpose}</p>
+        </section>
         <p className="text-sm">{c.summary}</p>
         <section aria-labelledby={`about-${app}-arch`} className="flex flex-col gap-2">
           <h3 id={`about-${app}-arch`} className="text-base font-semibold">

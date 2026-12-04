@@ -6,6 +6,8 @@ test("landing page renders cards, disclaimer, and passes axe", async ({ page }) 
   await expect(page.getByRole("heading", { level: 1, name: "Sample apps" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Open Quote-to-Cash/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Open Family Tree Builder/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Why I built this" })).toBeVisible();
+  await expect(page.getByText(/not a copy of any product/i)).toBeVisible();
   await expect(
     page.getByText("Sample app with fictional data. Not affiliated with any employer or vendor."),
   ).toBeVisible();
@@ -73,4 +75,16 @@ test("baseline security headers are sent on pages and API routes", async ({ requ
   }
   // The Family Tree keeps its stricter policy.
   expect((await request.get("/family-tree")).headers()["referrer-policy"]).toBe("no-referrer");
+});
+
+test("each app's About drawer opens with why it exists", async ({ page }) => {
+  await page.goto("/quote-to-cash");
+  await page.getByRole("button", { name: "About this app" }).click();
+  const dlg = page.getByRole("dialog", { name: "About Quote-to-Cash" });
+  await expect(dlg.getByRole("heading", { name: "Why this exists" })).toBeVisible();
+  await expect(dlg).toContainText("ten years");
+  await page.goto("/family-tree");
+  await page.getByRole("button", { name: "About this app" }).click();
+  const fam = page.getByRole("dialog", { name: "About Family Tree Builder" });
+  await expect(fam).toContainText("personal side project");
 });

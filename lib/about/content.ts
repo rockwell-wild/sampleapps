@@ -27,6 +27,8 @@ export interface Diagram {
 export interface AboutContent {
   id: AppId;
   title: string;
+  /** Why the app exists, in the author's voice. Shown first in the About drawer. */
+  purpose: string;
   summary: string;
   diagram: Diagram;
   stack: Array<{ name: string; why: string }>;
@@ -37,6 +39,8 @@ export const ABOUT: Record<AppId, AboutContent> = {
   q2c: {
     id: "q2c",
     title: "Quote-to-Cash",
+    purpose:
+      "Quote-to-cash has been my professional world for ten years. This is not a copy of any product. It is a way to tell the story of what I solve for, and to show how I would explain it to a prospect or buyer: every screen is backed by an API, so you can see which data we can read and which actions we can take. Open the API calls panel while you click around.",
     summary:
       "An account, catalog, pricing, contract, signature, asset and amendment flow. Every UI action goes through the same REST handlers that the assistant calls, so the API panel shows real traffic.",
     diagram: {
@@ -171,6 +175,8 @@ export const ABOUT: Record<AppId, AboutContent> = {
   family: {
     id: "family",
     title: "Family Tree Builder",
+    purpose:
+      "A personal side project, built out of a passion for family history rather than for work. I included it so you can see how I build when nobody has given me a spec. It runs entirely in your browser.",
     summary:
       "A tree editor that never talks to a server about your data. It is a static page plus local code: layout, timeline, GEDCOM, search, source audit and export all run in the browser. Facts can carry a confidence tier and a source, and people marked living are withheld on screen and in exports.",
     diagram: {
