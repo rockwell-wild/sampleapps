@@ -1,9 +1,14 @@
 import Link from "next/link";
+import { shareMeta } from "@/lib/site";
 import { TourStepper } from "@/components/tour/tour-stepper";
 
 export const metadata = {
   title: "Guided tour",
-  description: "A short walk through the main path of each sample app.",
+  ...shareMeta({
+    title: "Guided tour",
+    description: "A short walk through the main path of each sample app.",
+    path: "/tour",
+  }),
 };
 
 export default function TourPage() {
