@@ -385,3 +385,19 @@ test.describe("scenes, extras and swatches", () => {
     await expect(desc).toContainText("180 centimetre");
   });
 });
+
+test("download image saves the current view as a PNG", async ({ page }) => {
+  await page.goto(`${DESK_URL}?build=studio`);
+  await expect(page.getByTestId("desk-canvas").locator("canvas")).toBeVisible();
+  await page.getByTestId("scene-picker").getByRole("button", { name: "Home office" }).click();
+  await page.getByRole("button", { name: "Side" }).click();
+  const [dl] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByTestId("download-image").click(),
+  ]);
+  expect(dl.suggestedFilename()).toBe("altis-desk-office-side.png");
+  const path = await dl.path();
+  const bytes = (await import("node:fs")).readFileSync(path);
+  expect([...bytes.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  expect(bytes.length).toBeGreaterThan(5000);
+});
