@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { ChevronRight, Eye, FileText, Plus, SlidersHorizontal, Table2, Trash2 } from "lucide-react";
 import { KeyFigures, RecordHeader, RecordLayout } from "@/components/q2c/record-layout";
 import { HistoryPanel } from "@/components/q2c/history-panel";
+import { SyncPanel } from "@/components/q2c/sync-panel";
 import { DealHealth } from "@/components/q2c/deal-health";
 import { ApprovalCard } from "@/components/q2c/approval-card";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
@@ -574,6 +575,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
             </section>
             <DealHealth order={order} showMargin={showMargin} onApplied={setOrder} />
             <ApprovalCard order={order} onChange={setOrder} />
+            {order.lines.length ? <SyncPanel orderId={order.id} refreshKey={order.rev} /> : null}
             <RelatedRecords type="order" id={order.id} refreshKey={generating ? 1 : 0} />
             <ObligationsPanel kind="order" id={order.id} />
             <HistoryPanel history={order.history} />

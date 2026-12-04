@@ -339,7 +339,8 @@ export function FlowsView() {
         </p>
         {hooks.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground" data-testid="webhooks-empty">
-            Nothing sent yet. Add a webhook action to a flow.
+            Nothing sent yet. Add a webhook action to a flow, or send an order to the CRM and ERP
+            from its page.
           </p>
         ) : (
           <ol className="mt-3 grid gap-2" data-testid="webhook-list">
