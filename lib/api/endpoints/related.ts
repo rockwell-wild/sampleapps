@@ -95,6 +95,10 @@ export const listRelated = defineEndpoint({
       if (!o) throw notFound("Order");
       const a = await account(o.accountId);
       if (a) out.push(accountItem(a));
+      const renewed = o.renewsContractId
+        ? contracts.find((c) => c.id === o.renewsContractId)
+        : undefined;
+      if (renewed) out.push(contractItem(renewed, "Renews"));
       contracts.filter((c) => c.orderId === o.id).forEach((c) => out.push(contractItem(c)));
       assets.filter((x) => x.orderId === o.id).forEach((x) => out.push(assetItem(x)));
       amendments.filter((x) => x.orderId === o.id).forEach((x) => out.push(amendmentItem(x)));
@@ -103,6 +107,9 @@ export const listRelated = defineEndpoint({
       if (!c) throw notFound("Contract");
       const o = orders.find((x) => x.id === c.orderId);
       if (o) out.push(orderItem(o));
+      orders
+        .filter((x) => x.renewsContractId === c.id)
+        .forEach((x) => out.push(orderItem(x, "Renewal quote")));
       const a = await account(c.accountId);
       if (a) out.push(accountItem(a));
       if (c.parentContractId) {
