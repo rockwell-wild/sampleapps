@@ -40,6 +40,8 @@ class Boundary extends Component<
 export function DeskViewer({ selection }: { selection: Selection }) {
   const [lightOn, setLightOn] = useState(true);
   const model = useMemo(() => buildDesk(selection, { lightOn }), [selection, lightOn]);
+  // The canvas animates the light itself, so it gets the unlit model and the target state.
+  const sceneModel = useMemo(() => buildDesk(selection, { lightOn: false }), [selection]);
   const webgl = useWebGl();
   const reduced = usePrefersReducedMotion();
   const [optIn, setOptIn] = useState(false);
@@ -65,7 +67,12 @@ export function DeskViewer({ selection }: { selection: Selection }) {
           <Boundary fallback={staticView}>
             <Suspense fallback={staticView}>
               <div className="h-full w-full" aria-hidden="true" data-testid="desk-canvas">
-                <DeskCanvas model={model} preset={preset} />
+                <DeskCanvas
+                  model={sceneModel}
+                  preset={preset}
+                  lightOn={model.light?.on === true}
+                  reduced={reduced}
+                />
               </div>
             </Suspense>
           </Boundary>

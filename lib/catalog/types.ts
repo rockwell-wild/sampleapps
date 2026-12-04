@@ -75,6 +75,8 @@ export interface Product {
   uplift?: Uplift;
   config?: ConfigModel;
   defaultSelection?: Selection;
+  /** Pre-built configurations a visitor can start from and then change. */
+  presets?: Array<{ id: string; label: string; description: string; selection: Selection }>;
   /** The product the demo leads with. Listed first and badged in the catalog. */
   flagship?: boolean;
   /** Name of the procedural 3D viewer. */
