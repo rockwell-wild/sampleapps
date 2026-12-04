@@ -33,6 +33,7 @@ export function WorkspaceBundle({
   mainValid,
   orderId,
   onPicks,
+  onAdded,
 }: {
   product: Product;
   selection: Selection;
@@ -45,6 +46,8 @@ export function WorkspaceBundle({
   orderId?: string;
   /** Tells the preview which extras are ticked, and the chair's colour. */
   onPicks?: (p: { chair: string | null; mat: boolean }) => void;
+  /** Called after the lines were added, so the page can refresh its order summary. */
+  onAdded?: () => void;
 }) {
   const bps = product.bundleDiscountBps ?? 0;
   const customerType = account?.customerType ?? "existing";
@@ -140,6 +143,7 @@ export function WorkspaceBundle({
             })),
           },
         });
+      onAdded?.();
       setMessage({
         kind: "ok",
         text: `Added the desk${chosen.length ? ` and ${chosen.length} more item${chosen.length === 1 ? "" : "s"}` : ""} to ${order.number}.`,

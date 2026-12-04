@@ -16,12 +16,15 @@ test("order first: account, proposal order, configure, back to price, then a con
   // Configure for that order, not for whichever draft happens to be latest.
   await page.getByTestId("proposal-empty").getByRole("link", { name: "Choose products" }).click();
   await expect(page).toHaveURL(/\/catalog\?order=ord_/);
-  await expect(page.getByTestId("catalog-for-order")).toBeVisible();
+  await expect(page.getByTestId("order-rail")).toContainText("Proposal");
+  await expect(page.getByTestId("order-rail").getByTestId("rail-lines")).toHaveText("0 lines");
   await page.getByRole("link", { name: "Marlowe Care Plan" }).click();
   await expect(page).toHaveURL(/\/catalog\/marlowe-care\?order=ord_/);
   await page.getByRole("button", { name: "Add to order" }).click();
   const back = page.getByTestId("added-banner").getByRole("link", { name: /for pricing/ });
   await expect(back).toBeVisible();
+  await expect(page.getByTestId("rail-lines")).toHaveText("1 line");
+  await expect(page.getByTestId("order-rail")).toContainText("Pricing");
   await back.click();
   await expect(page).toHaveURL(orderUrl);
 
@@ -73,4 +76,24 @@ test("a discounted deal must go for approval before it can be signed", async ({ 
   await expect(page.getByTestId("approval-note")).toContainText("Approval is required");
   await expect(page.getByRole("button", { name: "Send for approval" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Send for signature" })).toHaveCount(0);
+});
+
+test("the order rail follows the desk bundle: the total and line count update after adding", async ({
+  page,
+}) => {
+  await page.goto("/quote-to-cash/account");
+  await expect(page.getByLabel("Company name")).not.toHaveValue("");
+  const accountId = /acc_[a-z0-9]{8}/.exec(page.url())![0];
+  const order = await (await page.request.post("/api/v1/orders", { data: { accountId } })).json();
+  await page.goto(`/quote-to-cash/catalog/altis-desk?order=${order.id}&build=studio`);
+  const rail = page.getByTestId("order-rail");
+  await expect(rail.getByTestId("rail-lines")).toHaveText("0 lines");
+  const bundle = page.getByTestId("workspace-bundle");
+  await bundle.getByRole("checkbox", { name: /Altis Desk Mat/ }).check();
+  await bundle.getByRole("button", { name: /Add desk and 1 item to order/ }).click();
+  await expect(rail.getByTestId("rail-lines")).toHaveText("2 lines");
+  await expect(bundle.getByRole("link", { name: "Back to the order for pricing" })).toBeVisible();
+  // Scrolled far down, the rail is still on screen.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(rail).toBeInViewport();
 });

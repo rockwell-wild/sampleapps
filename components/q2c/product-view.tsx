@@ -22,6 +22,7 @@ import { priceLine } from "@/lib/pricing";
 import { useCurrentAccount } from "@/lib/q2c/use-account";
 import { useQtcUi } from "@/lib/q2c/store";
 import { cn } from "@/lib/utils";
+import { OrderRail } from "@/components/q2c/order-rail";
 import { useGuideProps } from "@/components/q2c/guide-cue";
 import { evaluate, type Selection } from "@/lib/rules";
 
@@ -80,6 +81,7 @@ export function ProductView({
     number?: string;
   } | null>(null);
   const guideProps = useGuideProps(true);
+  const [adds, setAdds] = useState(0);
   const [deskExtras, setDeskExtras] = useState<{ chair: string | null; mat: boolean }>({
     chair: null,
     mat: false,
@@ -165,6 +167,7 @@ export function ProductView({
           selection: product!.config ? selection : undefined,
         },
       });
+      setAdds((n) => n + 1);
       setMessage({
         kind: "ok",
         text: `Added to ${updated.number} (${updated.lines.length} line${updated.lines.length === 1 ? "" : "s"}).`,
@@ -190,6 +193,7 @@ export function ProductView({
 
   return (
     <>
+      {orderId ? <OrderRail orderId={orderId} refreshKey={adds} /> : null}
       <Breadcrumbs
         items={[
           { label: "Quote-to-Cash" },
@@ -372,6 +376,7 @@ export function ProductView({
               mainValid={!!ok}
               orderId={orderId}
               onPicks={setDeskExtras}
+              onAdded={() => setAdds((n) => n + 1)}
             />
           ) : null}
 
