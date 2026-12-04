@@ -1,4 +1,5 @@
 import type { Selection } from "@/lib/rules";
+import { WOOD_TOPS } from "./grain";
 
 /**
  * Procedural desk model. Pure data: the 3D scene and the static SVG fallback both render
@@ -22,6 +23,8 @@ export interface DeskPart {
   glow?: string;
   /** Anti-glare screens: drawn flat, never lit by the backboard light or anything else. */
   unlit?: boolean;
+  /** Wood tops only: the 3D view paints a grain texture. The SVG ignores it. */
+  grain?: string;
 }
 
 /** Things from the "Complete the setup" bundle that sit with the desk in the preview. */
@@ -149,7 +152,10 @@ export function buildDesk(
   ): DeskPart => ({ id, kind, position, size, color, metalness, roughness });
 
   const parts: DeskPart[] = [
-    part("top", [0, topY, 0], [w, topT, d], TOP_COLORS[topId], 0, 0.65),
+    {
+      ...part("top", [0, topY, 0], [w, topT, d], TOP_COLORS[topId], 0, 0.65),
+      ...(WOOD_TOPS.includes(topId) ? { grain: topId } : {}),
+    },
     // Two columns with floor feet, joined by a cross rail under the top.
     part("column-l", [-legX, (h - topT) / 2, 0], [0.07, h - topT, 0.07], frame, 0.4, 0.45),
     part("column-r", [legX, (h - topT) / 2, 0], [0.07, h - topT, 0.07], frame, 0.4, 0.45),
