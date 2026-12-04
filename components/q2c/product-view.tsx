@@ -7,6 +7,7 @@ import { AlertTriangle, ArrowRight, ShoppingCart } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { ConfigPanel } from "@/components/q2c/config-panel";
 import { DeskViewer } from "@/components/q2c/desk/desk-viewer";
+import { WorkspaceBundle } from "@/components/q2c/desk/workspace-bundle";
 import { ScheduleTable, TraceTable } from "@/components/q2c/trace-table";
 import { ProductArt } from "@/components/q2c/product-art";
 import { Badge } from "@/components/ui/badge";
@@ -262,6 +263,17 @@ export function ProductView({ productId }: { productId: string }) {
                 setSelection((s) => ({ ...s, [attr]: value }));
                 setMessage(null);
               }}
+            />
+          ) : null}
+
+          {product.pairsWith?.length ? (
+            <WorkspaceBundle
+              product={product}
+              selection={selection}
+              qty={qtyValid ? qty : 0}
+              currency={currency}
+              account={account}
+              mainValid={!!ok}
             />
           ) : null}
 

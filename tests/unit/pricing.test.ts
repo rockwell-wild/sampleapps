@@ -337,7 +337,7 @@ describe("3D desk pricing", () => {
       price("altis-desk", {
         qty: 12,
         termMonths: 0,
-        selection: { size: "w180", top: "walnut", frame: "black", accessory: "monitor_arm" },
+        selection: { size: "w180", top: "walnut", frame: "black", monitors: "one" },
       }),
     );
     // list 48000 + 12000 + 8000 + 0 + 9500 = 77500 per desk
@@ -349,7 +349,7 @@ describe("3D desk pricing", () => {
     const r = price("altis-desk", {
       qty: 1,
       termMonths: 0,
-      selection: { size: "w120", top: "oak", frame: "black", accessory: "cable_tray" },
+      selection: { size: "w120", top: "oak", frame: "black", features: ["cable_tray"] },
     });
     expect(r.ok).toBe(false);
   });

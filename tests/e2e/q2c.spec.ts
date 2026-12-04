@@ -58,7 +58,7 @@ test.describe("catalog", () => {
   test("lists products, searches and filters, passes axe", async ({ page }) => {
     await page.goto("/quote-to-cash/catalog");
     await expect(page.getByRole("list", { name: "Products" }).getByRole("listitem")).toHaveCount(
-      15,
+      17,
     );
     await axe(page);
     await page.getByLabel("Search products").fill("rebate");
@@ -66,7 +66,7 @@ test.describe("catalog", () => {
     await expect(page.getByRole("link", { name: "Marlowe Care Plan" })).toBeVisible();
     await page.getByLabel("Search products").fill("");
     await page.getByRole("button", { name: "Hardware" }).click();
-    await expect(page.getByRole("list", { name: "Products" }).getByRole("listitem")).toHaveCount(3);
+    await expect(page.getByRole("list", { name: "Products" }).getByRole("listitem")).toHaveCount(5);
     await page.getByLabel("Search products").fill("zzzz");
     await expect(page.getByText("No products match your search.")).toBeVisible();
   });

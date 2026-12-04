@@ -1,7 +1,7 @@
 "use client";
 
 import { Component, lazy, Suspense, useMemo, useState, type ReactNode } from "react";
-import { Box } from "lucide-react";
+import { Box, Lightbulb } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { buildDesk } from "@/lib/desk/model";
 import type { Selection } from "@/lib/rules";
@@ -38,7 +38,8 @@ class Boundary extends Component<
  * loads, if the 3D scene fails, and by default under prefers-reduced-motion (user can opt in).
  */
 export function DeskViewer({ selection }: { selection: Selection }) {
-  const model = useMemo(() => buildDesk(selection), [selection]);
+  const [lightOn, setLightOn] = useState(true);
+  const model = useMemo(() => buildDesk(selection, { lightOn }), [selection, lightOn]);
   const webgl = useWebGl();
   const reduced = usePrefersReducedMotion();
   const [optIn, setOptIn] = useState(false);
@@ -77,6 +78,31 @@ export function DeskViewer({ selection }: { selection: Selection }) {
         <p aria-live="polite" data-testid="desk-description">
           {model.description}
         </p>
+        {model.light ? (
+          <div
+            role="group"
+            aria-label="Backboard light preview"
+            className="flex flex-wrap items-center gap-2"
+            data-testid="light-toggle"
+          >
+            <Lightbulb aria-hidden className="size-4 text-muted-foreground" />
+            {([true, false] as const).map((on) => (
+              <Button
+                key={String(on)}
+                variant="outline"
+                size="sm"
+                aria-pressed={model.light?.on === on}
+                onClick={() => setLightOn(on)}
+                className={cn(model.light?.on === on && "border-primary")}
+              >
+                Light {on ? "on" : "off"}
+              </Button>
+            ))}
+            <span className="text-xs text-muted-foreground">
+              On previews the desk in a dim room.
+            </span>
+          </div>
+        ) : null}
         {show3d ? (
           <div role="group" aria-label="Camera angle" className="flex flex-wrap items-center gap-2">
             {PRESETS.map((p) => (

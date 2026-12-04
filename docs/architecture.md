@@ -45,12 +45,16 @@ The result lists violations and a per-option state. An unselected option is **di
 
 ## 3D configurator (`lib/desk`, `components/q2c/desk`)
 
-The Altis desk uses the same rules engine and pricing engine as every other product. `buildDesk(selection)` is a pure function that turns the selection into a parts list (boxes and cylinders, in metres). Two renderers consume it:
+The Altis desk is the flagship product: it is listed first in the catalog and the tour opens on it. It uses the same rules engine and pricing engine as every other product. Its options are size, top and frame colors (five each), one or two monitors on arms, a multi-select of desk features (cable tray, built-in power, under-desk drawer), a backboard in three colors, and an LED light bar that mounts on the backboard. Rules express the dependencies: the tray and drawer need a 150 or 180 cm top, two monitors need 150 cm or more, built-in power is wired through the tray, and the light needs a backboard. `buildDesk(selection, { lightOn })` is a pure function that turns the selection into a parts list (boxes and cylinders, in metres). Two renderers consume it:
 
 - `desk-canvas.tsx`: React Three Fiber and drei, procedural geometry only (no model, texture or HDR files, no external requests). `frameloop="demand"`, so it renders only when an option, camera preset or orbit gesture changes. There is no auto-rotation.
 - `desk-static.tsx`: an SVG front elevation drawn from the same parts, so the two views cannot disagree.
 
 `desk-viewer.tsx` picks the renderer. The three.js bundle is lazy-loaded (`React.lazy`) and only fetched on the desk page, and only when the 3D view is shown. The static view is used while the bundle loads, when WebGL is unavailable or the scene fails, and by default under `prefers-reduced-motion` (with an "Show interactive 3D view" opt-in). The canvas is `aria-hidden`; assistive tech gets a live text description, and camera angles are keyboard-operable buttons.
+
+**Light preview.** With the light selected, the viewer shows Light on and Light off buttons. On renders the scene at dusk (dim ambient light, an emissive bar and two point lights, so the glow is visible) and off shows it in daylight. It is a preview of the product, not a price change, and the static view draws a glow gradient for the same state.
+
+**Bundle.** A product can list `pairsWith` products and a `bundleDiscountBps`. The desk recommends the Altis chair (preselected in the desk's frame color) and desk mat at the desk's quantity. "Add desk and N items to order" adds the lines in one batch call, then applies the bundle discount (5%) to the paired lines as a recorded manual line discount through `PATCH /api/v1/orders/:id/lines`, so it shows in each line's price trace and stays under the 20% approval limit. The price shown beforehand comes from the same pricing function the server uses.
 
 Price and model update in the same React render because both derive from one `selection` state.
 

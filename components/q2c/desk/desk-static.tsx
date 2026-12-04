@@ -10,6 +10,7 @@ const FLOOR = 1.55; // top of the viewBox in metres
 export function DeskStatic({ model }: { model: DeskModel }) {
   const W = 2.4;
   const parts = [...model.parts].sort((a, b) => a.position[2] - b.position[2]); // back to front
+  const bar = model.parts.find((p) => p.id === "light-bar");
   return (
     <svg
       viewBox={`${(-W / 2) * PX} 0 ${W * PX} ${FLOOR * PX + 12}`}
@@ -38,6 +39,24 @@ export function DeskStatic({ model }: { model: DeskModel }) {
           />
         );
       })}
+      {bar && model.light?.on ? (
+        <>
+          <defs>
+            <linearGradient id="desk-glow" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={model.light.color} stopOpacity="0.75" />
+              <stop offset="1" stopColor={model.light.color} stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <rect
+            data-testid="desk-glow"
+            x={(bar.position[0] - bar.size[0] / 2) * PX}
+            y={(FLOOR - bar.position[1]) * PX}
+            width={bar.size[0] * PX}
+            height={(bar.position[1] - model.heightM) * PX}
+            fill="url(#desk-glow)"
+          />
+        </>
+      ) : null}
     </svg>
   );
 }

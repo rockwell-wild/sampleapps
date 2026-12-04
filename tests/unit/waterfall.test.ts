@@ -54,8 +54,7 @@ describe("waterfall rows", () => {
 
   it("adders float upward from the running total", () => {
     const rows = buildWaterfall(
-      price("altis-desk", 1, 0, { size: "w150", top: "walnut", frame: "black", accessory: "none" })
-        .steps,
+      price("altis-desk", 1, 0, { size: "w150", top: "walnut", frame: "black" }).steps,
     );
     expect(rows[1]).toMatchObject({ label: "Size: 150 cm", base: 48_000, up: 6_000 });
     expect(rows[2]).toMatchObject({ label: "Top finish: Walnut", base: 54_000, up: 8_000 });

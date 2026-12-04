@@ -25,6 +25,7 @@ export const listProducts = defineEndpoint({
       unit: p.unit,
       billing: p.billing,
       listUnitMinor: p.listUnitMinor,
+      flagship: p.flagship === true,
       currency: "USD" as const,
     }));
     return json({ data });
