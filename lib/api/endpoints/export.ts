@@ -12,6 +12,7 @@ const FILE_KEY: Record<Kind, string> = {
   task: "tasks",
   note: "notes",
   obligation: "obligations",
+  flow: "flows",
 };
 
 /** GET /api/v1/export: everything in this demo session as one JSON document. Live records only. */

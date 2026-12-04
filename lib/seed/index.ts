@@ -8,7 +8,7 @@ import type { Note } from "@/lib/notes/types";
 import { buildLine } from "@/lib/orders/lines";
 import { sampleLines } from "@/lib/orders/sample-lines";
 import type { Order } from "@/lib/orders/types";
-import { createObligation } from "@/lib/api/endpoints/obligations";
+import { createObligation } from "@/lib/obligations/service";
 import type { ManualTask } from "@/lib/tasks/types";
 
 import {
