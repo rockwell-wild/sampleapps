@@ -107,9 +107,17 @@ export const TOURS: TourDef[] = [
         seconds: 20,
       },
       {
+        id: "obligations",
+        title: "Track what was promised after signature",
+        body: "Obligations hold post-signature commitments and anything ad hoc, linked to any record. Flows route the work with if-this-then-that rules: sign a contract and the kickoff, first invoice and renewal notice appear on their own, and overdue high priority items escalate. The run log shows every rule that fired.",
+        href: "/quote-to-cash/obligations",
+        cta: "Open Obligations",
+        seconds: 30,
+      },
+      {
         id: "search",
         title: "Find anything with Ctrl or Cmd+K",
-        body: "Search accounts, orders, contracts, assets, amendments, tasks and products from any page. With nothing typed you get your recent records. Arrow keys and Enter are all you need.",
+        body: "Search accounts, orders, contracts, assets, amendments, tasks, obligations and products from any page. With nothing typed you get your recent records. Arrow keys and Enter are all you need.",
         href: "/quote-to-cash/orders",
         cta: "Open Orders",
         seconds: 15,

@@ -12,6 +12,7 @@ import {
   Settings2,
   Trash2,
 } from "lucide-react";
+import { ObligationsGlance } from "@/components/q2c/obligations-glance";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -518,6 +519,7 @@ export function DashboardView() {
           </Button>
         </div>
       </div>
+      <ObligationsGlance />
 
       {error ? (
         <p role="alert" className="mt-3 text-danger">

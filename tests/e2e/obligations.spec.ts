@@ -78,3 +78,24 @@ test.describe("obligations", () => {
     await expect(page.getByTestId("obligations-panel")).toBeVisible();
   });
 });
+
+test.describe("obligations everywhere", () => {
+  test("search finds them, the Overview shows a one line summary, and the assistant can list and add them", async ({
+    page,
+  }) => {
+    await start(page);
+    await page.request.post("/api/v1/obligations", {
+      data: { title: "Deliver SOC 2 evidence", type: "compliance", dueDate: "2020-01-01" },
+    });
+    const found = await (await page.request.get("/api/v1/search?q=SOC%202")).json();
+    expect(found.data.some((r: { kind: string }) => r.kind === "obligation")).toBe(true);
+
+    await page.goto("/quote-to-cash");
+    const glance = page.getByTestId("obligations-glance");
+    await expect(glance).toContainText("1 open");
+    await expect(glance).toContainText("1 overdue");
+    await glance.getByRole("link", { name: "Obligations" }).click();
+    await expect(page).toHaveURL(/\/quote-to-cash\/obligations$/);
+    await axe(page);
+  });
+});

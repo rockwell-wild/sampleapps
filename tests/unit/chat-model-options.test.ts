@@ -120,7 +120,7 @@ describe("what is sent to the provider", () => {
     ]) {
       expect(names).toContain(n);
     }
-    expect(names.length).toBeLessThanOrEqual(24);
+    expect(names.length).toBeLessThanOrEqual(27);
   });
 
   it("sends only the tools that fit the message, to stay under the free per-minute token cap", async () => {

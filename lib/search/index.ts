@@ -5,10 +5,11 @@ import type { Product } from "@/lib/catalog/types";
 import { STATUS_LABEL } from "@/lib/contracts/state";
 import type { Contract } from "@/lib/contracts/types";
 import type { Order } from "@/lib/orders/types";
+import { STATUS_LABEL as OBLIGATION_STATUS_LABEL, type Obligation } from "@/lib/obligations/types";
 import type { ManualTask } from "@/lib/tasks/types";
 
 export type SearchKind =
-  "account" | "order" | "contract" | "asset" | "amendment" | "task" | "product";
+  "account" | "order" | "contract" | "asset" | "amendment" | "task" | "obligation" | "product";
 
 export interface SearchResult {
   kind: SearchKind;
@@ -25,6 +26,7 @@ export interface SearchInput {
   assets: Asset[];
   amendments: Amendment[];
   tasks: ManualTask[];
+  obligations?: Obligation[];
   products: Pick<Product, "id" | "name" | "sku" | "category">[];
 }
 
@@ -100,6 +102,15 @@ function documents(i: SearchInput): Doc[] {
       detail: t.status === "done" ? "Task, done" : "Task",
       href: "/quote-to-cash/tasks",
       at: t.updatedAt,
+    });
+  for (const o of i.obligations ?? [])
+    add({
+      kind: "obligation",
+      id: o.id,
+      label: `${o.number} ${o.title}`,
+      detail: `Obligation, ${OBLIGATION_STATUS_LABEL[o.status]}, ${o.owner}`,
+      href: "/quote-to-cash/obligations",
+      at: o.updatedAt,
     });
   for (const p of i.products)
     add({

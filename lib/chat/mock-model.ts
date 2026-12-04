@@ -146,6 +146,15 @@ export function decide(prompt: Msg[]): Decision {
           },
         }
       : { text: "I need an order first." };
+  const newObl =
+    /(?:add|create|track) an? obligation[: ]+(.+?)(?: due (\d{4}-\d{2}-\d{2}))?$/i.exec(user);
+  if (newObl)
+    return {
+      tool: "create_obligation",
+      args: { title: newObl[1]!.trim(), ...(newObl[2] ? { dueDate: newObl[2] } : {}) },
+    };
+  if (/\bobligations\b/.test(u) && /(list|show|what)/.test(u))
+    return { tool: "list_obligations", args: {} };
   const newTask = /(?:add|create) a task[: ]+(.+?)(?: due (\d{4}-\d{2}-\d{2}))?$/i.exec(user);
   if (newTask)
     return {
