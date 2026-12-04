@@ -101,4 +101,59 @@ test.describe("tasks", () => {
       page.getByTestId("tasks-table").getByRole("row", { name: /Prepare the renewal/ }),
     ).toBeVisible();
   });
+
+  test("click into a task: reassign, preview and record a reminder, edit the customer contact", async ({
+    page,
+  }) => {
+    await start(page);
+    const acc = (await (await page.request.get("/api/v1/accounts")).json()).data.at(-1);
+    const o = await (
+      await page.request.post("/api/v1/orders", { data: { accountId: acc.id } })
+    ).json();
+    await page.request.post("/api/v1/tasks", {
+      data: { title: "Chase the signed PO", link: { kind: "order", id: o.id } },
+    });
+    await page.goto("/quote-to-cash/tasks");
+    await page.getByRole("button", { name: "Chase the signed PO", exact: true }).click();
+    const d = page.getByRole("dialog", { name: "Chase the signed PO" });
+    await expect(d.getByTestId("task-detail")).toBeVisible();
+
+    // reminding needs an assignee
+    await expect(d.getByRole("button", { name: "Remind" })).toBeDisabled();
+    await d.getByLabel("Assigned to").selectOption("Priya Raman");
+    await expect(d.getByRole("button", { name: "Remind Priya" })).toBeEnabled();
+    await expect(d.getByTestId("task-history")).toContainText("Assigned to Priya Raman");
+
+    await d.getByRole("button", { name: "Remind Priya" }).click();
+    const preview = d.getByTestId("reminder-preview");
+    await expect(preview).toContainText("Email preview, not sent");
+    await expect(preview).toContainText("priya.raman@fernvale.example");
+    await expect(preview).toContainText("Reminder: Chase the signed PO");
+    await d.getByLabel("Add a line (optional)").fill("Customer called twice.");
+    await d.getByRole("button", { name: "Record reminder" }).click();
+    await expect(d.getByRole("status").filter({ hasText: "does not send email" })).toBeVisible();
+    await expect(d.getByTestId("task-history")).toContainText("Reminder to Priya Raman");
+    await expect(d.getByTestId("task-history")).toContainText("Customer called twice.");
+    await axe(page);
+
+    // edit the linked customer's contact; it is saved to the account
+    await d.getByLabel("Contact name").fill("Dana Whitfield");
+    await d.getByLabel("Contact email").fill("dana@harborlinefoods.example");
+    await d.getByRole("button", { name: "Save contact" }).click();
+    await expect(d.getByText("Contact saved.")).toBeVisible();
+    const saved = await (await page.request.get(`/api/v1/accounts/${acc.id}`)).json();
+    expect(saved.billingContact).toMatchObject({
+      name: "Dana Whitfield",
+      email: "dana@harborlinefoods.example",
+    });
+    await d.getByLabel("Contact email").fill("not an email");
+    await d.getByRole("button", { name: "Save contact" }).click();
+    await expect(d.getByRole("alert")).toBeVisible();
+
+    // reassign, then the list shows the new owner
+    await d.getByLabel("Assigned to").selectOption("Aiko Sato");
+    await expect(d.getByTestId("task-history")).toContainText("Was Priya Raman");
+    await d.getByRole("button", { name: "Close", exact: true }).last().click();
+    await expect(page.getByText("Assigned to Aiko Sato")).toBeVisible();
+  });
 });

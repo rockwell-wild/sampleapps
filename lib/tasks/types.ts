@@ -6,7 +6,18 @@ export interface TaskLink {
   id: string;
 }
 
-/** A task the user wrote. Stored per session. */
+export type TaskEventType = "assigned" | "reminded";
+
+/** Something that happened to a task after it was created. Newest last. */
+export interface TaskEvent {
+  at: string;
+  type: TaskEventType;
+  /** "Assigned to Priya Raman", "Reminder to Priya Raman", and so on. */
+  title: string;
+  detail?: string;
+}
+
+/** A task the user wrote. Stored per session. Older records lack `assignee` and `events`. */
 export interface ManualTask {
   id: string;
   title: string;
@@ -15,6 +26,9 @@ export interface ManualTask {
   dueDate: string | null;
   status: "open" | "done";
   link: TaskLink | null;
+  /** A name from the demo roster, or null. */
+  assignee?: string | null;
+  events?: TaskEvent[];
   createdAt: string;
   updatedAt: string;
   completedAt: string | null;
@@ -29,6 +43,12 @@ export interface TaskItem {
   dueDate: string | null;
   status: "open" | "done";
   link: (TaskLink & { label: string; href: string }) | null;
+  assignee?: { name: string; role: string; email: string } | null;
+  events?: TaskEvent[];
+  /** The customer account the linked record belongs to, so its contact can be edited from the task. */
+  accountId?: string | null;
 }
 
 export const MAX_TASKS = 100;
+export const MAX_REMINDERS_PER_TASK = 10;
+export const MAX_TASK_EVENTS = 50;
