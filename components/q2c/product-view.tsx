@@ -16,6 +16,7 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
 import { getProduct, localizeProduct } from "@/lib/catalog";
 import type { Sample } from "@/lib/catalog/types";
+import type { Currency } from "@/lib/money";
 import { formatBps, formatMoney, mulDiv } from "@/lib/money";
 import type { Order } from "@/lib/orders/types";
 import { priceLine } from "@/lib/pricing";
@@ -51,6 +52,46 @@ const norm = (v: string | string[] | undefined) =>
     .join(",");
 const sameBuild = (preset: Selection, current: Selection) =>
   Object.keys(preset).every((k) => norm(preset[k]) === norm(current[k]));
+
+/** Every priced part of the build, in order, so you can see what each choice adds. */
+function Itemized({
+  steps,
+  currency,
+}: {
+  steps: import("@/lib/pricing/types").TraceStep[];
+  currency: Currency;
+}) {
+  const rows = steps.filter((s) => s.applied && s.kind !== "net" && s.kind !== "rebate");
+  if (rows.length < 2) return null;
+  return (
+    <section
+      aria-labelledby="itemized-h"
+      className="mt-4 border-t border-border pt-3"
+      data-testid="itemized"
+    >
+      <h3 id="itemized-h" className="text-sm font-semibold">
+        Itemized
+      </h3>
+      <ul className="mt-2 grid gap-1.5 text-sm">
+        {rows.map((s) => (
+          <li key={s.id} className="flex items-baseline justify-between gap-3">
+            <span className="min-w-0">
+              {s.label}
+              {s.kind === "list" || s.kind === "adder" ? (
+                <span className="block text-xs text-muted-foreground">{s.reason}</span>
+              ) : null}
+            </span>
+            <span className="shrink-0 tabular-nums">
+              {s.kind === "list"
+                ? formatMoney(s.runningMinor, currency)
+                : `${s.deltaMinor < 0 ? "-" : "+"}${formatMoney(Math.abs(s.deltaMinor), currency)}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 export function ProductView({
   productId,
@@ -218,7 +259,7 @@ export function ProductView({
         </div>
       </div>
 
-      {product.samples?.length ? (
+      {product.samples?.length && !product.presets?.length ? (
         <section aria-labelledby="samples-h" className="mt-6">
           <h2 id="samples-h" className="text-sm font-semibold">
             Try a sample scenario
@@ -398,47 +439,52 @@ export function ProductView({
             </h2>
             <div aria-live="polite" className="mt-3">
               {ok ? (
-                <dl className="grid gap-2 text-sm">
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-muted-foreground">List</dt>
-                    <dd className="tabular-nums">{formatMoney(ok.grossListMinor, currency)}</dd>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-3">
-                    <dt className="font-semibold">Net total</dt>
-                    <dd className="text-2xl font-bold tabular-nums" data-testid="net-total">
-                      {formatMoney(ok.netTotalMinor, currency)}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-muted-foreground">Net per {product.unit}</dt>
-                    <dd className="tabular-nums">{formatMoney(unitNet, currency)}</dd>
-                  </div>
-                  {ok.rebateMinor > 0 ? (
+                <>
+                  <dl className="grid gap-2 text-sm">
                     <div className="flex justify-between gap-3">
-                      <dt className="text-muted-foreground">Effective net after rebate</dt>
-                      <dd className="tabular-nums" data-testid="effective-net">
-                        {formatMoney(ok.effectiveNetTotalMinor, currency)}
+                      <dt className="text-muted-foreground">List</dt>
+                      <dd className="tabular-nums">{formatMoney(ok.grossListMinor, currency)}</dd>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-3">
+                      <dt className="font-semibold">Net total</dt>
+                      <dd className="text-2xl font-bold tabular-nums" data-testid="net-total">
+                        {formatMoney(ok.netTotalMinor, currency)}
                       </dd>
                     </div>
-                  ) : null}
-                  {showMargin ? (
-                    <>
-                      <div className="flex justify-between gap-3 border-t border-border pt-2">
-                        <dt className="text-muted-foreground">Cost</dt>
-                        <dd className="tabular-nums">{formatMoney(ok.costTotalMinor, currency)}</dd>
-                      </div>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Net per {product.unit}</dt>
+                      <dd className="tabular-nums">{formatMoney(unitNet, currency)}</dd>
+                    </div>
+                    {ok.rebateMinor > 0 ? (
                       <div className="flex justify-between gap-3">
-                        <dt className="text-muted-foreground">Margin</dt>
-                        <dd className="tabular-nums" data-testid="margin">
-                          {formatBps(ok.marginBps)}
-                          {ok.rebateMinor > 0
-                            ? ` (${formatBps(ok.effectiveMarginBps)} after rebate)`
-                            : ""}
+                        <dt className="text-muted-foreground">Effective net after rebate</dt>
+                        <dd className="tabular-nums" data-testid="effective-net">
+                          {formatMoney(ok.effectiveNetTotalMinor, currency)}
                         </dd>
                       </div>
-                    </>
-                  ) : null}
-                </dl>
+                    ) : null}
+                    {showMargin ? (
+                      <>
+                        <div className="flex justify-between gap-3 border-t border-border pt-2">
+                          <dt className="text-muted-foreground">Cost</dt>
+                          <dd className="tabular-nums">
+                            {formatMoney(ok.costTotalMinor, currency)}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <dt className="text-muted-foreground">Margin</dt>
+                          <dd className="tabular-nums" data-testid="margin">
+                            {formatBps(ok.marginBps)}
+                            {ok.rebateMinor > 0
+                              ? ` (${formatBps(ok.effectiveMarginBps)} after rebate)`
+                              : ""}
+                          </dd>
+                        </div>
+                      </>
+                    ) : null}
+                  </dl>
+                  <Itemized steps={ok.steps} currency={currency} />
+                </>
               ) : (
                 <div role="status" className="text-sm">
                   <p className="font-medium">

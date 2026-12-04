@@ -401,3 +401,39 @@ test("download image saves the current view as a PNG", async ({ page }) => {
   expect([...bytes.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   expect(bytes.length).toBeGreaterThan(5000);
 });
+
+test.describe("builds and itemized price", () => {
+  test("the desk starts from the four builds, with no separate sample scenarios", async ({
+    page,
+  }) => {
+    await page.goto(DESK_URL);
+    await expect(page.getByText("Try a sample scenario")).toHaveCount(0);
+    const builds = page.getByTestId("builds").getByRole("button");
+    await expect(builds).toHaveText([/Starter/, /Home office/, /Studio/, /Executive/]);
+    // Other products keep their sample scenarios.
+    await page.goto("/quote-to-cash/catalog/fernvale-platform");
+    await expect(page.getByText("Try a sample scenario")).toBeVisible();
+  });
+
+  test("the Executive build has two monitors", async ({ page }) => {
+    await page.goto(`${DESK_URL}?build=executive`);
+    await expect(page.getByTestId("desk-description")).toContainText("two monitors");
+    await expect(page.getByTestId("desk-description")).toContainText("drawer");
+  });
+
+  test("the itemized list under the total follows each choice", async ({ page }) => {
+    await page.goto(DESK_URL);
+    const list = page.getByTestId("itemized");
+    await expect(list).toContainText("List price");
+    await expect(list).not.toContainText("Backboard");
+    await page.getByLabel(/^One monitor/).check();
+    await expect(list).toContainText("Monitors");
+    await page.getByLabel(/^Walnut/).check();
+    await expect(list).toContainText("Top finish: Walnut");
+    await expect(list.getByRole("listitem")).toHaveCount(4); // list, size, monitors, top
+    // The total sits above the list.
+    const total = await page.getByTestId("net-total").boundingBox();
+    const items = await list.boundingBox();
+    expect(items!.y).toBeGreaterThan(total!.y);
+  });
+});
