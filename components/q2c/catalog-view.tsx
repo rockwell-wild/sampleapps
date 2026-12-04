@@ -15,8 +15,7 @@ import { getProduct } from "@/lib/catalog";
 import { apiFetch } from "@/lib/api/client";
 import { CATEGORIES, type Category, type ProductKind } from "@/lib/catalog/types";
 import { formatMoney } from "@/lib/money";
-import { useGuide } from "@/lib/q2c/guide";
-import { orderStage } from "@/lib/orders/stage";
+import { OrderRail } from "@/components/q2c/order-rail";
 import { cn } from "@/lib/utils";
 
 export interface CatalogSummary {
@@ -53,22 +52,6 @@ export function CatalogView({
   orderId?: string;
 }) {
   const suffix = orderId ? `?order=${orderId}` : "";
-  const [forOrder, setForOrder] = useState<Order | null>(null);
-  const publish = useGuide((g) => g.publish);
-  useEffect(() => {
-    if (!orderId) return;
-    let off = false;
-    apiFetch<Order>(`/api/v1/orders/${orderId}`)
-      .then((o) => {
-        if (off) return;
-        setForOrder(o);
-        publish({ orderId: o.id, orderNumber: o.number, stage: orderStage(o) });
-      })
-      .catch(() => {});
-    return () => {
-      off = true;
-    };
-  }, [orderId, publish]);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<Category | "">("");
   const [items, setItems] = useState<CatalogSummary[]>(products);
@@ -87,10 +70,12 @@ export function CatalogView({
       .then((r) => {
         const open = r.data.filter((o) => o.status === "draft" && !o.contractId);
         setDrafts(open);
-        setTarget((t) => t || open[0]?.id || "");
+        setTarget(
+          (t) => t || (open.some((o) => o.id === orderId) ? orderId! : (open[0]?.id ?? "")),
+        );
       })
       .catch(() => setDrafts([]));
-  }, [picked.size, drafts]);
+  }, [picked.size, drafts, orderId]);
 
   const toggle = (id: string) =>
     setPicked((p) => {
@@ -161,17 +146,12 @@ export function CatalogView({
 
   return (
     <>
+      {orderId ? <OrderRail orderId={orderId} /> : null}
       <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Catalog" }]} />
       <h1 className="text-2xl font-semibold tracking-tight">Catalog</h1>
-      {forOrder ? (
-        <p
-          className="mt-2 rounded-lg border border-border bg-muted px-3 py-2 text-sm"
-          data-testid="catalog-for-order"
-        >
-          Configuring for <strong>{forOrder.number}</strong>. Items you add go to that order.{" "}
-          <Link href={`/quote-to-cash/orders/${forOrder.id}`} className="text-link underline">
-            Back to the order
-          </Link>
+      {orderId ? (
+        <p className="mt-2 text-sm text-muted-foreground" data-testid="catalog-for-order">
+          Items you add go to the order above.
         </p>
       ) : null}
       <p className="mt-1 text-sm text-muted-foreground">
