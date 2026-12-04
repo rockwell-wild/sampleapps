@@ -102,7 +102,7 @@ export function SyncPanel({ orderId, refreshKey }: { orderId: string; refreshKey
                   tab === t.id ? "bg-primary text-primary-foreground" : "bg-card hover:bg-muted",
                 )}
               >
-                {t.label} <span className="text-xs opacity-80">({t.sub})</span>
+                {t.label} <span className="text-xs">({t.sub})</span>
               </button>
             ))}
           </div>
