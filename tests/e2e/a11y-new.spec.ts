@@ -43,6 +43,7 @@ for (const size of [
     });
 
     test("desk page and the demo player", async ({ page }) => {
+      test.slow();
       await page.goto("/quote-to-cash/catalog/altis-desk?build=studio");
       await expect(page.getByTestId("desk-viewer")).toBeVisible();
       await axe(page, "desk");

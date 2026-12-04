@@ -64,7 +64,7 @@ test.describe("list views", () => {
 
     // optional column and density
     await page.locator("summary", { hasText: "Columns" }).click();
-    await page.getByLabel("Created").check();
+    await page.getByRole("checkbox", { name: "Created" }).check();
     await expect(table.getByRole("columnheader", { name: "Created" })).toBeVisible();
     await page.getByRole("button", { name: /Comfortable/ }).click();
     await expect(page.getByRole("button", { name: /Compact/ })).toHaveAttribute(

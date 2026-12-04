@@ -6,7 +6,11 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  ChevronDown,
+  ChevronRight,
   Columns3,
+  Filter,
+  Layers,
   Bookmark,
   Download,
   Trash2,
@@ -57,12 +61,34 @@ interface View {
   filter: string;
   density: "comfortable" | "compact";
   hidden: string[];
+  /** Column id the rows are grouped by, or null. */
+  group: string | null;
+  /** Value filters by column id. Combined with the status chips and search (all must match). */
+  facets: Record<string, string>;
 }
+
+/** A column is filterable and groupable when it has a handful of distinct values (not an id or a date). */
+const MAX_DISTINCT = 40;
+const valueOf = <T,>(c: Column<T>, r: T): string => String((c.text ?? c.sort)?.(r) ?? "").trim();
+const shownValue = (v: string) => (v === "" ? "None" : v.charAt(0).toUpperCase() + v.slice(1));
+const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
 /**
  * The shared list view for every record type: search, status filter, sortable columns, column picker,
  * density and CSV export. The chosen view is remembered in this browser (preferences only, no record data).
  */
+function cleanGroup<T>(g: unknown, columns: Column<T>[]): string | null {
+  return typeof g === "string" && columns.some((c) => c.id === g && (c.text ?? c.sort)) ? g : null;
+}
+function cleanFacets<T>(f: unknown, columns: Column<T>[]): Record<string, string> {
+  if (!f || typeof f !== "object") return {};
+  return Object.fromEntries(
+    Object.entries(f as Record<string, unknown>).filter(
+      ([id, v]) => typeof v === "string" && columns.some((c) => c.id === id && (c.text ?? c.sort)),
+    ),
+  ) as Record<string, string>;
+}
+
 export function DataList<T>({
   storageKey,
   rows,
@@ -99,6 +125,8 @@ export function DataList<T>({
       filter: "",
       density: getSettings().density,
       hidden: columns.filter((c) => c.optional).map((c) => c.id),
+      group: null,
+      facets: {},
     };
     try {
       const raw = localStorage.getItem(lsKey);
@@ -111,6 +139,8 @@ export function DataList<T>({
         hidden: Array.isArray(v.hidden)
           ? v.hidden.filter((id) => columns.some((c) => c.id === id))
           : base.hidden,
+        group: cleanGroup(v.group, columns),
+        facets: cleanFacets(v.facets, columns),
       };
     } catch {
       return base; // a corrupt saved view is ignored
@@ -159,6 +189,10 @@ export function DataList<T>({
     const q = query.trim().toLowerCase();
     let out = rows.filter((r) => {
       if (view.filter && filter && filter.get(r) !== view.filter) return false;
+      for (const [id, want] of Object.entries(view.facets)) {
+        const c = columns.find((x) => x.id === id);
+        if (c && valueOf(c, r) !== want) return false;
+      }
       if (!q) return true;
       return columns.some((c) =>
         String((c.text ?? c.sort)?.(r) ?? "")
@@ -181,6 +215,36 @@ export function DataList<T>({
     }
     return out;
   }, [rows, query, view, columns, filter]);
+
+  // Columns with a handful of distinct values can be filtered and grouped; the values come from the rows.
+  const facetCols = useMemo(
+    () =>
+      columns.flatMap((c, i) => {
+        // The first column is the record's own name or number: every value differs, so skip it.
+        if (i === 0 || !(c.text ?? c.sort)) return [];
+        const values = [...new Set(rows.map((r) => valueOf(c, r)))].sort(natural);
+        // A long list where every value differs (amounts, dates, ids) is not worth filtering or grouping by.
+        const unique = rows.length > 8 && values.length === rows.length;
+        // Dates and timestamps are better sorted than filtered.
+        if (values.some((v) => /^\d{4}-\d{2}-\d{2}/.test(v))) return [];
+        return values.length >= 1 && values.length <= MAX_DISTINCT && !unique
+          ? [{ col: c, values }]
+          : [];
+      }),
+    [rows, columns],
+  );
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const groups = useMemo(() => {
+    const gc = view.group ? facetCols.find((f) => f.col.id === view.group)?.col : undefined;
+    if (!gc) return null;
+    const by = new Map<string, T[]>();
+    for (const r of visible) {
+      const k = valueOf(gc, r);
+      by.set(k, [...(by.get(k) ?? []), r]);
+    }
+    return [...by.entries()].sort(([a], [b]) => natural(a, b));
+  }, [view.group, facetCols, visible]);
+  const facetCount = Object.keys(view.facets).length;
 
   function toggleSort(id: string) {
     setView((v) => ({
@@ -208,6 +272,8 @@ export function DataList<T>({
       filter: typeof rest.filter === "string" ? rest.filter : "",
       density: rest.density === "compact" ? "compact" : "comfortable",
       hidden: (rest.hidden ?? []).filter((h) => columns.some((c) => c.id === h)),
+      group: cleanGroup(rest.group, columns),
+      facets: cleanFacets(rest.facets, columns),
     });
     setQuery(typeof q === "string" ? q : "");
   }
@@ -267,7 +333,42 @@ export function DataList<T>({
     URL.revokeObjectURL(url);
   }
 
-  const filtered = Boolean(query.trim() || view.filter);
+  const renderRow = (r: T) => (
+    <tr
+      key={rowKey(r)}
+      className={cn(
+        "border-b border-border hover:bg-muted/60",
+        selected.has(rowKey(r)) && "bg-muted/60",
+      )}
+    >
+      {bulk ? (
+        <td className={cn("w-8 pr-2", pad)}>
+          <input
+            type="checkbox"
+            aria-label={`Select ${String((columns[0]!.text ?? columns[0]!.sort)?.(r) ?? rowKey(r))}`}
+            checked={selected.has(rowKey(r))}
+            onChange={() => toggleOne(r)}
+          />
+        </td>
+      ) : null}
+      {shown.map((c, i) =>
+        i === 0 ? (
+          <th key={c.id} scope="row" className={cn("pr-3 text-left font-medium", pad)}>
+            {c.cell(r)}
+          </th>
+        ) : (
+          <td
+            key={c.id}
+            className={cn("pr-3 last:pr-0", pad, c.align === "right" && "text-right tabular-nums")}
+          >
+            {c.cell(r)}
+          </td>
+        ),
+      )}
+    </tr>
+  );
+
+  const filtered = Boolean(query.trim() || view.filter || facetCount);
   const pad = view.density === "compact" ? "py-1" : "py-2.5";
 
   return (
@@ -309,6 +410,67 @@ export function DataList<T>({
           </div>
         ) : null}
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          {facetCols.length ? (
+            <details className="relative" data-testid="filters-menu">
+              <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-2 rounded-full border border-border bg-card px-3 text-sm hover:bg-muted">
+                <Filter aria-hidden className="size-4" /> Filters
+                {facetCount ? (
+                  <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">
+                    {facetCount}
+                  </span>
+                ) : null}
+              </summary>
+              <div className="absolute left-0 z-20 mt-2 w-64 max-w-[calc(100vw-3rem)] sm:left-auto sm:right-0 grid gap-2 rounded-xl border border-border bg-card p-3 shadow-lg">
+                {facetCols.map(({ col, values }) => (
+                  <label key={col.id} className="grid gap-1 text-xs text-muted-foreground">
+                    {col.header}
+                    <select
+                      className="h-8 rounded-lg border border-border bg-card px-2 text-sm text-foreground"
+                      value={view.facets[col.id] ?? ""}
+                      onChange={(e) =>
+                        setView((v) => {
+                          const next = { ...v.facets };
+                          if (e.target.value === "") delete next[col.id];
+                          else next[col.id] = e.target.value;
+                          return { ...v, facets: next };
+                        })
+                      }
+                    >
+                      <option value="">Any</option>
+                      {values.map((x) => (
+                        <option key={x} value={x}>
+                          {shownValue(x)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            </details>
+          ) : null}
+          {facetCols.length ? (
+            <label className="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-card pl-3 text-sm">
+              <Layers aria-hidden className="size-4" />
+              <span>Group by</span>
+              <select
+                aria-label="Group by"
+                data-testid="group-by"
+                className="h-8 rounded-r-full bg-transparent pr-2 text-sm"
+                value={view.group ?? ""}
+                onChange={(e) => {
+                  setCollapsed(new Set());
+                  setView((v) => ({ ...v, group: e.target.value || null }));
+                }}
+              >
+                <option value="">None</option>
+                {facetCols.map(({ col }) => (
+                  <option key={col.id} value={col.id}>
+                    {col.header}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <details className="relative" data-testid="views-menu">
             <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-2 rounded-full border border-border bg-card px-3 text-sm hover:bg-muted">
               <Bookmark aria-hidden className="size-4" /> Views
@@ -439,7 +601,7 @@ export function DataList<T>({
               className="inline-flex items-center gap-1 text-link underline"
               onClick={() => {
                 setQuery("");
-                setView((v) => ({ ...v, filter: "" }));
+                setView((v) => ({ ...v, filter: "", facets: {} }));
               }}
             >
               <X aria-hidden className="size-3" /> Clear filters
@@ -564,44 +726,42 @@ export function DataList<T>({
             </tr>
           </thead>
           <tbody>
-            {visible.map((r) => (
-              <tr
-                key={rowKey(r)}
-                className={cn(
-                  "border-b border-border hover:bg-muted/60",
-                  selected.has(rowKey(r)) && "bg-muted/60",
-                )}
-              >
-                {bulk ? (
-                  <td className={cn("w-8 pr-2", pad)}>
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${String((columns[0]!.text ?? columns[0]!.sort)?.(r) ?? rowKey(r))}`}
-                      checked={selected.has(rowKey(r))}
-                      onChange={() => toggleOne(r)}
-                    />
-                  </td>
-                ) : null}
-                {shown.map((c, i) =>
-                  i === 0 ? (
-                    <th key={c.id} scope="row" className={cn("pr-3 text-left font-medium", pad)}>
-                      {c.cell(r)}
-                    </th>
-                  ) : (
-                    <td
-                      key={c.id}
-                      className={cn(
-                        "pr-3 last:pr-0",
-                        pad,
-                        c.align === "right" && "text-right tabular-nums",
-                      )}
-                    >
-                      {c.cell(r)}
-                    </td>
-                  ),
-                )}
-              </tr>
-            ))}
+            {groups
+              ? groups.flatMap(([key, items]) => {
+                  const open = !collapsed.has(key);
+                  return [
+                    <tr key={`g:${key}`} className="border-b border-border bg-muted/50">
+                      <td colSpan={shown.length + (bulk ? 1 : 0)} className={cn("pr-3", pad)}>
+                        <button
+                          type="button"
+                          aria-expanded={open}
+                          data-testid="group-header"
+                          onClick={() =>
+                            setCollapsed((cur) => {
+                              const next = new Set(cur);
+                              if (next.has(key)) next.delete(key);
+                              else next.add(key);
+                              return next;
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 font-semibold"
+                        >
+                          {open ? (
+                            <ChevronDown aria-hidden className="size-4" />
+                          ) : (
+                            <ChevronRight aria-hidden className="size-4" />
+                          )}
+                          {shownValue(key)}
+                          <span className="font-normal text-muted-foreground">
+                            ({items.length})
+                          </span>
+                        </button>
+                      </td>
+                    </tr>,
+                    ...(open ? items.map(renderRow) : []),
+                  ];
+                })
+              : visible.map(renderRow)}
           </tbody>
         </table>
       </div>
