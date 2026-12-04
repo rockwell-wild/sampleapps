@@ -1,3 +1,4 @@
+import "@/lib/zod-config";
 import { z } from "zod";
 import { CUSTOMER_TYPES } from "@/lib/accounts/schema";
 import { MAX_MANUAL_DISCOUNT_BPS, MAX_PERIODS, MAX_UPLIFT_BPS } from "@/lib/pricing/types";

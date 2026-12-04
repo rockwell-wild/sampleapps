@@ -1,45 +1,12 @@
 import type { NextConfig } from "next";
-
-const isDev = process.env.NODE_ENV !== "production";
-
-/**
- * The Family Tree page holds user-entered data in the browser only. This policy makes that
- * enforceable by the browser: the page can only talk to its own origin (no third party hosts, no
- * form posts elsewhere, no framing), so even a bug could not send data to another site. Same-origin
- * is still allowed because Next itself needs it (and Vercel Analytics sends page views only).
- */
-const familyTreeCsp = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
-  `connect-src 'self'${isDev ? " ws: wss:" : ""}`,
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join("; ");
+import { apiCsp, cspHeaderName, familyTreeCsp, staticCsp } from "./lib/csp";
 
 /**
- * Report-only for the rest of the site: browsers log what a policy would block without blocking it,
- * so it can be checked on real pages before it is enforced. Inline scripts stay allowed because
- * Next.js emits inline bootstrap scripts; the policy still blocks foreign script hosts, foreign
- * connections, plugins, framing and foreign form posts.
+ * Content-Security-Policy is enforced on every route (policies in lib/csp.ts). Dynamic pages
+ * (/quote-to-cash, /api-panel) get theirs from proxy.ts because it carries a per-request nonce; everything
+ * else is set here. The sources below are disjoint, so no response ever carries two policies.
  */
-const appCspReportOnly = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
-  `connect-src 'self'${isDev ? " ws: wss:" : ""}`,
-  "worker-src 'self' blob:",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join("; ");
+const STATIC_PAGES = "/((?!quote-to-cash|api-panel|api/|family-tree).*)";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -56,17 +23,18 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Content-Security-Policy-Report-Only", value: appCspReportOnly },
           {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=(), payment=()",
           },
         ],
       },
+      { source: STATIC_PAGES, headers: [{ key: cspHeaderName(), value: staticCsp }] },
+      { source: "/api/:path*", headers: [{ key: cspHeaderName(), value: apiCsp }] },
       {
         source: "/family-tree",
         headers: [
-          { key: "Content-Security-Policy", value: familyTreeCsp },
+          { key: cspHeaderName(), value: familyTreeCsp },
           { key: "Referrer-Policy", value: "no-referrer" },
         ],
       },

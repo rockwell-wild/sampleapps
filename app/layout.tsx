@@ -3,7 +3,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { SiteFooter } from "@/components/site-footer";
 import { SkipLink } from "@/components/skip-link";
-import { THEME_BOOTSTRAP } from "@/lib/q2c/settings";
+import { THEME_BOOTSTRAP } from "@/lib/q2c/theme-bootstrap";
 import "./globals.css";
 
 export const metadata: Metadata = {
