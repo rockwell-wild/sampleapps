@@ -190,7 +190,7 @@ export function AccountView({ accountId }: { accountId: string }) {
             { label: "Account" },
           ]}
         />
-        <h1 className="text-2xl font-bold">Account</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Account</h1>
         <p className="mt-4 text-muted-foreground" role="status">
           {busy === "load" ? "Loading account…" : null}
         </p>

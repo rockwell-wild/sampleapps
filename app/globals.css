@@ -258,7 +258,8 @@ p {
   background: color-mix(in srgb, var(--primary) 18%, transparent);
 }
 .contract-doc-readonly .ProseMirror {
-  background: var(--muted);
+  /* Still paper. The "locked" banner says so; a grey page reads as broken. */
+  cursor: default;
 }
 
 /* Redlines: insertions underlined, deletions struck through. Colors meet AA on both themes. */
@@ -439,4 +440,10 @@ p {
   thead {
     display: table-header-group;
   }
+}
+
+/* One accent for every native control, so checkboxes match the buttons. */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--primary);
 }

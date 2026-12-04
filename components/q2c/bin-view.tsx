@@ -152,7 +152,7 @@ export function BinView() {
       <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Recycle bin" }]} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Recycle bin</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Recycle bin</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Deleted accounts, orders and contracts. Restore them, or delete them for good. Signed
             records cannot be deleted. The bin is cleared when this demo session ends.

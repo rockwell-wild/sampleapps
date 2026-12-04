@@ -37,6 +37,8 @@ import {
   type Widget,
   type WidgetResult,
 } from "@/lib/q2c/dashboard";
+import { formatMoneyCompact } from "@/lib/money";
+import { SelectBox } from "@/components/ui/select-box";
 import { SelectionBar } from "@/components/q2c/selection-bar";
 import { downloadCsv } from "@/lib/download";
 import { buildXlsx, XLSX_MIME } from "@/lib/xlsx";
@@ -59,6 +61,7 @@ function loadWidgets(): Widget[] {
 const newId = () => `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 interface Picking {
+  any: boolean;
   has: (label: string) => boolean;
   toggle: (label: string) => void;
   name: (label: string) => string;
@@ -66,9 +69,8 @@ interface Picking {
 
 function PickBox({ label, pick }: { label: string; pick: Picking }) {
   return (
-    <input
-      type="checkbox"
-      className="size-4 shrink-0"
+    <SelectBox
+      always={pick.any}
       checked={pick.has(label)}
       onChange={() => pick.toggle(label)}
       aria-label={pick.name(label)}
@@ -76,11 +78,24 @@ function PickBox({ label, pick }: { label: string; pick: Picking }) {
   );
 }
 
+/** Headline money in tiles and charts is compact ($364.5K); the exact value is in the tooltip and tables. */
+const shortText = (w: Widget, r: { value: number | null; text: string }) =>
+  w.measure === "net" && r.value !== null ? formatMoneyCompact(r.value, "USD") : r.text;
+
+/** "2025-10" reads better as "Oct 2025". Only the display changes; exports keep the sortable form. */
+function labelFor(w: Widget, label: string): string {
+  if (w.group !== "month" || !/^\d{4}-\d{2}$/.test(label)) return label;
+  const d = new Date(`${label}-01T12:00:00Z`);
+  return d.toLocaleString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+}
+
 function Bars({
+  w,
   result,
   vertical,
   pick,
 }: {
+  w: Widget;
   result: WidgetResult;
   vertical: boolean;
   pick: Picking;
@@ -88,45 +103,47 @@ function Bars({
   const max = Math.max(1, ...result.rows.map((r) => Math.abs(r.value ?? 0)));
   if (vertical)
     return (
-      <ul className="flex h-40 items-end gap-2" aria-label="Values">
+      <ul className="flex h-32 items-end gap-2" aria-label="Values">
         {result.rows.map((r) => (
           <li
             key={r.label}
-            className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
-            title={`${r.label}: ${r.text}`}
+            className="group/row flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
+            title={`${labelFor(w, r.label)}: ${r.text}`}
           >
             <PickBox label={r.label} pick={pick} />
-            <span className="text-[11px] tabular-nums">{r.text}</span>
+            <span className="text-[11px] tabular-nums">{shortText(w, r)}</span>
             <span
               aria-hidden
               className="w-full rounded-t bg-[var(--chart-total)]"
               style={{ height: `${Math.max(2, (Math.abs(r.value ?? 0) / max) * 70)}%` }}
             />
             <span className="w-full truncate text-center text-[11px] text-muted-foreground">
-              {r.label}
+              {labelFor(w, r.label)}
             </span>
           </li>
         ))}
       </ul>
     );
   return (
-    <ul className="grid gap-1.5" aria-label="Values">
+    <ul className="grid gap-3" aria-label="Values">
       {result.rows.map((r) => (
         <li
           key={r.label}
-          className="grid grid-cols-[auto_minmax(0,9rem)_1fr_auto] items-center gap-2 text-sm"
+          className="group/row grid grid-cols-[1rem_minmax(0,9rem)_1fr_auto] items-center gap-3 text-sm"
         >
           <PickBox label={r.label} pick={pick} />
-          <span className="truncate" title={r.label}>
-            {r.label}
+          <span className="truncate" title={labelFor(w, r.label)}>
+            {labelFor(w, r.label)}
           </span>
-          <span aria-hidden className="h-3 rounded bg-muted">
+          <span aria-hidden className="h-4 rounded bg-muted">
             <span
-              className="block h-3 rounded bg-[var(--chart-total)]"
+              className="block h-4 rounded bg-[var(--chart-total)]"
               style={{ width: `${Math.max(1, (Math.abs(r.value ?? 0) / max) * 100)}%` }}
             />
           </span>
-          <span className="tabular-nums">{r.text}</span>
+          <span className="tabular-nums" title={r.text}>
+            {shortText(w, r)}
+          </span>
         </li>
       ))}
     </ul>
@@ -136,8 +153,14 @@ function Bars({
 function WidgetBody({ w, result }: { w: Widget; result: WidgetResult }) {
   if (w.view === "kpi" || w.group === "none")
     return (
-      <p className="text-xl font-semibold tabular-nums sm:text-2xl" data-testid="kpi-value">
-        {result.total.text}
+      <p
+        className="text-xl font-semibold tabular-nums sm:text-2xl"
+        data-testid="kpi-value"
+        title={result.total.text}
+      >
+        {w.measure === "net" && result.total.value !== null
+          ? formatMoneyCompact(result.total.value, "USD")
+          : result.total.text}
       </p>
     );
   if (result.empty) return <p className="text-sm text-muted-foreground">No data yet.</p>;
@@ -149,6 +172,7 @@ function RowsWidget({ w, result }: { w: Widget; result: WidgetResult }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const chosen = result.rows.filter((r) => picked.has(r.label));
   const pick: Picking = {
+    any: picked.size > 0,
     has: (l) => picked.has(l),
     toggle: (l) =>
       setPicked((p) => {
@@ -162,7 +186,7 @@ function RowsWidget({ w, result }: { w: Widget; result: WidgetResult }) {
   return (
     <>
       {w.view !== "table" ? (
-        <Bars result={result} vertical={w.view === "column"} pick={pick} />
+        <Bars w={w} result={result} vertical={w.view === "column"} pick={pick} />
       ) : (
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-muted-foreground">
@@ -180,12 +204,12 @@ function RowsWidget({ w, result }: { w: Widget; result: WidgetResult }) {
           </thead>
           <tbody>
             {result.rows.map((r) => (
-              <tr key={r.label} className="border-t border-border">
+              <tr key={r.label} className="group/row border-t border-border">
                 <td className="py-1">
                   <PickBox label={r.label} pick={pick} />
                 </td>
                 <th scope="row" className="py-1 text-left font-normal">
-                  {r.label}
+                  {labelFor(w, r.label)}
                 </th>
                 <td className="py-1 text-right tabular-nums">{r.text}</td>
               </tr>
@@ -450,7 +474,7 @@ export function DashboardView() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Overview</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
           <p className="text-sm text-muted-foreground">
             Pipeline, closed-won deals, discounting and contract status. Fictional data.
           </p>

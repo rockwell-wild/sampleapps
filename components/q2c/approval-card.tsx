@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { StatusChip, type Tone } from "@/components/ui/status-chip";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
+import { formatWhen } from "@/components/q2c/contract/bubbles";
 import { formatBps, formatMoney } from "@/lib/money";
 import {
   APPROVAL_COMMENT_MAX,
@@ -77,9 +78,9 @@ export function ApprovalCard({ order, onChange }: { order: Order; onChange: (o: 
       {lines.length ? (
         <ul className="mt-3 grid gap-1 text-sm">
           {lines.slice(0, 5).map((l) => (
-            <li key={l.id} className="flex justify-between gap-3">
-              <span className="min-w-0 truncate">{l.productName}</span>
-              <span className="shrink-0 tabular-nums">
+            <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <span className="min-w-0 font-medium">{l.productName}</span>
+              <span className="tabular-nums text-muted-foreground">
                 {formatBps(deepestDiscountBps(l))} off{periodNote(l)},{" "}
                 {formatMoney(l.pricing.netTotalMinor, order.currency)}
               </span>
@@ -149,7 +150,7 @@ export function ApprovalCard({ order, onChange }: { order: Order; onChange: (o: 
                 : h.action === "approved"
                   ? "Approved"
                   : "Rejected"}{" "}
-              by {h.actor}, {h.at.slice(0, 16).replace("T", " ")}
+              by {h.actor}, {formatWhen(h.at)}
               {h.comment ? `: ${h.comment}` : ""}
             </li>
           ))}

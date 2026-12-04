@@ -15,6 +15,12 @@ test("overview: reports from closed-won deals, point-and-click edits, Excel expo
   const closed = page.getByRole("region", { name: "Closed won", exact: true });
   await expect(closed.getByTestId("kpi-value")).not.toHaveText("$0.00");
 
+  // headline figures are short, and months read as words
+  await expect(closed.getByTestId("kpi-value")).toHaveText(/^\$[\d.]+[KM]$/);
+  const byMonth = page.getByRole("region", { name: "Closed won by month", exact: true });
+  await expect(byMonth).not.toContainText(/\d{4}-\d{2}/);
+  await expect(byMonth).toContainText(/[A-Z][a-z]{2} \d{4}/);
+
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(
     axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`),

@@ -305,7 +305,7 @@ export function TasksView() {
       <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Tasks" }]} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Tasks</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Tasks</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             What is waiting on you. Items marked Needs attention come from your records and clear
             themselves when the record moves on. Add your own below.

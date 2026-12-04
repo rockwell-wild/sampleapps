@@ -89,7 +89,7 @@ export function ProductView({ productId }: { productId: string }) {
             { label: "Not found" },
           ]}
         />
-        <h1 className="text-2xl font-bold">Product not found</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Product not found</h1>
         <p className="mt-2">
           <Link className="text-link underline" href="/quote-to-cash/catalog">
             Back to the catalog
@@ -344,19 +344,17 @@ export function ProductView({ productId }: { productId: string }) {
               ))}
             </div>
 
-            <label className="mt-4 flex items-start gap-2 text-sm">
+            <label
+              className="mt-4 flex items-center gap-2 text-xs text-muted-foreground"
+              title="Simulates role-based visibility"
+            >
               <input
                 type="checkbox"
-                className="mt-0.5 size-4 accent-[var(--primary)]"
+                className="size-3.5"
                 checked={showMargin}
                 onChange={(e) => setShowMargin(e.target.checked)}
               />
-              <span>
-                Show cost and margin
-                <span className="block text-xs text-muted-foreground">
-                  Simulates role-based visibility.
-                </span>
-              </span>
+              Show cost and margin
             </label>
 
             <Button

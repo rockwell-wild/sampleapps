@@ -652,7 +652,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
       />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Pricing sheet</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Pricing sheet</h1>
           <p className="mt-1 hidden max-w-2xl text-sm text-muted-foreground sm:block">
             {order.number} for {accountName}, priced in {cur}. Edit quantity, term and discount in
             place. Every change is repriced on the server with the full trace.{" "}
@@ -711,12 +711,12 @@ export function PricingSheet({ orderId }: { orderId: string }) {
         <span className="ml-auto flex flex-wrap gap-2">
           {!locked ? (
             <>
-              <Button size="sm" variant="outline" onClick={() => setPasteOpen(true)}>
+              <Button size="sm" variant="ghost" onClick={() => setPasteOpen(true)}>
                 <ClipboardPaste aria-hidden className="size-4" /> Paste rows
               </Button>
               <Button
                 size="sm"
-                variant="outline"
+                variant="ghost"
                 disabled={busy || order.lines.length + 100 > 300}
                 onClick={() => void addLines(sampleLines(100, `${order.id}:${order.lines.length}`))}
               >
@@ -749,7 +749,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
               <TrendingUp aria-hidden className="size-4" /> Ramp breakout
             </Button>
           ) : null}
-          <Button size="sm" variant="outline" onClick={() => setViewOpen(true)}>
+          <Button size="sm" variant="ghost" onClick={() => setViewOpen(true)}>
             <Columns3 aria-hidden className="size-4" /> Columns
           </Button>
           {!locked ? (
@@ -757,7 +757,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
               <Percent aria-hidden className="size-4" /> Discounts
             </Button>
           ) : null}
-          <Button size="sm" variant="outline" onClick={exportCsv} disabled={!rows.length}>
+          <Button size="sm" variant="ghost" onClick={exportCsv} disabled={!rows.length}>
             <Download aria-hidden className="size-4" /> Export CSV
           </Button>
         </span>
@@ -820,7 +820,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
             aria-activedescendant={rows.length ? activeId : undefined}
             tabIndex={0}
             data-testid="pricing-grid"
-            className="relative mt-2 h-[max(20rem,calc(100dvh-21rem))] overflow-auto rounded-2xl border border-border bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
+            className="relative mt-2 max-h-[max(20rem,calc(100dvh-21rem))] min-h-24 overflow-auto rounded-2xl border border-border bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
           >
             <div style={{ width: totalW, minWidth: "100%" }}>
               <div

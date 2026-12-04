@@ -183,7 +183,7 @@ export function SettingsView() {
   return (
     <>
       <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Settings" }]} />
-      <h1 className="text-2xl font-semibold">Settings</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
       <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
         Preferences are saved in this browser only. Your demo records stay in your session and are
         never tied to an account.

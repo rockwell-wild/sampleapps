@@ -87,6 +87,19 @@ export function formatMoney(minor: number, currency: Currency, locale = "en-US")
   return `${neg ? "-" : ""}${symbol}${intFmt}${fracStr}`;
 }
 
+/** Short money for headline figures: $395K, $1.2M. Exact values belong in tables, not tiles. */
+export function formatMoneyCompact(minor: number, currency: Currency, locale = "en-US"): string {
+  const major = minor / 10 ** EXPONENT[currency];
+  if (Math.abs(major) < 10_000) return formatMoney(minor, currency, locale);
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    notation: "compact",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 1,
+  }).format(major);
+}
+
 export function formatBps(bps: number | null, digits = 1): string {
   if (bps === null) return "n/a";
   const sign = bps < 0 ? "-" : "";
