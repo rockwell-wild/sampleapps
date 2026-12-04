@@ -11,6 +11,7 @@ import { ApprovalCard } from "@/components/q2c/approval-card";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { orderTotal } from "@/components/q2c/orders-view";
 import { ActivityPanel } from "@/components/q2c/activity-panel";
+import { ObligationsPanel } from "@/components/q2c/obligations-panel";
 import { RelatedRecords } from "@/components/q2c/related-records";
 import dynamic from "next/dynamic";
 import { ScheduleTable, TraceTable } from "@/components/q2c/trace-table";
@@ -523,6 +524,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
             </section>
             <ApprovalCard order={order} onChange={setOrder} />
             <RelatedRecords type="order" id={order.id} refreshKey={generating ? 1 : 0} />
+            <ObligationsPanel kind="order" id={order.id} />
             <HistoryPanel history={order.history} />
             <ActivityPanel
               kind="order"

@@ -21,6 +21,7 @@ export const KINDS = [
   "amendment",
   "task",
   "note",
+  "obligation",
 ] as const;
 export type Kind = (typeof KINDS)[number];
 

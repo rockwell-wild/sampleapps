@@ -8,6 +8,7 @@ import { Dices, FilePlus2, Save } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { HistoryPanel } from "@/components/q2c/history-panel";
 import { ActivityPanel } from "@/components/q2c/activity-panel";
+import { ObligationsPanel } from "@/components/q2c/obligations-panel";
 import { RelatedRecords } from "@/components/q2c/related-records";
 import { DeleteRecord } from "@/components/q2c/delete-record";
 import { Button } from "@/components/ui/button";
@@ -483,6 +484,7 @@ export function AccountView({ accountId }: { accountId: string }) {
         rail={
           <>
             <RelatedRecords type="account" id={account.id} refreshKey={account.rev} />
+            <ObligationsPanel kind="account" id={account.id} />
             <HistoryPanel history={account.history} />
             <ActivityPanel kind="account" id={account.id} refreshKey={account.rev} />
           </>

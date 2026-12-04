@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { formatWhen } from "@/components/q2c/contract/bubbles";
 import { ActivityPanel } from "@/components/q2c/activity-panel";
+import { ObligationsPanel } from "@/components/q2c/obligations-panel";
 import { RelatedRecords } from "@/components/q2c/related-records";
 import { ScheduleTable, TraceTable } from "@/components/q2c/trace-table";
 import { apiFetch } from "@/lib/api/client";
@@ -123,6 +124,7 @@ export function AssetDetail({ assetId }: { assetId: string }) {
         </div>
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4">
           <RelatedRecords type="asset" id={asset.id} />
+          <ObligationsPanel kind="asset" id={asset.id} />
           <ActivityPanel kind="asset" id={asset.id} />
         </div>
       </div>

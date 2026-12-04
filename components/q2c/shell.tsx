@@ -17,6 +17,7 @@ import {
   RotateCcw,
   UserRound,
   Wrench,
+  ClipboardCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -41,6 +42,7 @@ const ApiPanel = dynamic(
 const NAV = [
   { href: "/quote-to-cash", label: "Overview", icon: LayoutDashboard, ready: true },
   { href: "/quote-to-cash/tasks", label: "Tasks", icon: ListChecks, ready: true },
+  { href: "/quote-to-cash/obligations", label: "Obligations", icon: ClipboardCheck, ready: true },
   { href: "/quote-to-cash/accounts", label: "Accounts", icon: UserRound, ready: true },
   { href: "/quote-to-cash/catalog", label: "Catalog", icon: Boxes, ready: true },
   { href: "/quote-to-cash/orders", label: "Orders", icon: ListOrdered, ready: true },
