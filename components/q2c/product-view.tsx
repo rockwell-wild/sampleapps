@@ -80,6 +80,10 @@ export function ProductView({
     number?: string;
   } | null>(null);
   const guideProps = useGuideProps(true);
+  const [deskExtras, setDeskExtras] = useState<{ chair: string | null; mat: boolean }>({
+    chair: null,
+    mat: false,
+  });
 
   const currency = account?.currency ?? "USD";
   const customerType = account?.customerType ?? "existing";
@@ -339,7 +343,9 @@ export function ProductView({
             </section>
           ) : null}
 
-          {product.viewer === "desk" ? <DeskViewer selection={selection} /> : null}
+          {product.viewer === "desk" ? (
+            <DeskViewer selection={selection} extras={deskExtras} />
+          ) : null}
 
           {product.config && evaluation ? (
             <ConfigPanel
@@ -365,6 +371,7 @@ export function ProductView({
               account={account}
               mainValid={!!ok}
               orderId={orderId}
+              onPicks={setDeskExtras}
             />
           ) : null}
 

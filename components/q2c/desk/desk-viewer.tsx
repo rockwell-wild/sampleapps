@@ -3,7 +3,8 @@
 import { Component, lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { Box, Lightbulb } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { buildDesk } from "@/lib/desk/model";
+import { buildDesk, type DeskExtras } from "@/lib/desk/model";
+import { SCENES, type SceneId } from "@/lib/desk/scenes";
 import type { Selection } from "@/lib/rules";
 import { cn } from "@/lib/utils";
 import type { CameraPreset } from "./desk-canvas";
@@ -37,11 +38,27 @@ class Boundary extends Component<
  * Live 3D preview. Falls back to a static SVG when WebGL is unavailable, while the 3D bundle
  * loads, if the 3D scene fails, and by default under prefers-reduced-motion (user can opt in).
  */
-export function DeskViewer({ selection }: { selection: Selection }) {
+export function DeskViewer({
+  selection,
+  extras,
+}: {
+  selection: Selection;
+  /** The chair and mat picked in "Complete the setup", shown with the desk. */
+  extras?: DeskExtras;
+}) {
   const [lightOn, setLightOn] = useState(true);
-  const model = useMemo(() => buildDesk(selection, { lightOn }), [selection, lightOn]);
+  const [scene, setScene] = useState<SceneId>("light");
+  const chair = extras?.chair ?? null;
+  const mat = extras?.mat ?? false;
+  const model = useMemo(
+    () => buildDesk(selection, { lightOn, extras: { chair, mat } }),
+    [selection, lightOn, chair, mat],
+  );
   // The canvas animates the light itself, so it gets the unlit model and the target state.
-  const sceneModel = useMemo(() => buildDesk(selection, { lightOn: false }), [selection]);
+  const sceneModel = useMemo(
+    () => buildDesk(selection, { lightOn: false, extras: { chair, mat } }),
+    [selection, chair, mat],
+  );
   const webgl = useWebGl();
   const reduced = usePrefersReducedMotion();
   const [optIn, setOptIn] = useState(false);
@@ -72,6 +89,7 @@ export function DeskViewer({ selection }: { selection: Selection }) {
                   preset={preset}
                   lightOn={model.light?.on === true}
                   reduced={reduced}
+                  scene={scene}
                 />
               </div>
             </Suspense>
@@ -108,6 +126,28 @@ export function DeskViewer({ selection }: { selection: Selection }) {
             <span className="text-xs text-muted-foreground">
               On previews the desk in a dim room.
             </span>
+          </div>
+        ) : null}
+        {show3d ? (
+          <div
+            role="group"
+            aria-label="Background"
+            className="flex flex-wrap items-center gap-2"
+            data-testid="scene-picker"
+          >
+            <span className="text-xs text-muted-foreground">Background</span>
+            {SCENES.map((sc) => (
+              <Button
+                key={sc.id}
+                variant="outline"
+                size="sm"
+                aria-pressed={scene === sc.id}
+                onClick={() => setScene(sc.id)}
+                className={cn(scene === sc.id && "border-primary")}
+              >
+                {sc.label}
+              </Button>
+            ))}
           </div>
         ) : null}
         {show3d ? (

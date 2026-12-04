@@ -1,3 +1,4 @@
+import { BACKBOARD_COLORS, FRAME_COLORS, TOP_COLORS } from "@/lib/desk/model";
 import type { Product } from "./types";
 
 /** All prices are USD minor units (cents). Names are invented; any resemblance is coincidental. */
@@ -1006,3 +1007,17 @@ export const PRODUCTS: Product[] = [
     termOptions: [12, 24, 36],
   },
 ];
+
+// Colour examples shown beside each finish option, from the same colours the 3D scene draws with.
+const SWATCHES: Record<string, Record<string, Record<string, string>>> = {
+  "altis-desk": { top: TOP_COLORS, frame: FRAME_COLORS, backboard: BACKBOARD_COLORS },
+  "altis-chair": { color: FRAME_COLORS },
+};
+for (const p of PRODUCTS) {
+  const maps = SWATCHES[p.id];
+  if (!maps) continue;
+  for (const a of p.config?.attributes ?? []) {
+    const m = maps[a.id];
+    if (m) for (const o of a.options) if (m[o.id]) o.swatch = m[o.id];
+  }
+}

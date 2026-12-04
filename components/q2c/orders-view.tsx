@@ -94,7 +94,8 @@ export function OrdersView() {
       id: "currency",
       header: "Currency",
       optional: true,
-      sort: (o) => o.currency,
+      // USD first, then the example currencies; by order number within each.
+      sort: (o) => `${o.currency === "USD" ? 0 : 1}${o.currency}${o.number}`,
       cell: (o) => o.currency,
     },
     {
@@ -160,7 +161,7 @@ export function OrdersView() {
           testId="orders-table"
           exportName="orders"
           bulk={bulk}
-          defaultSort={{ id: "number", dir: "asc" }}
+          defaultSort={{ id: "currency", dir: "asc" }}
           filter={{
             label: "Filter by status",
             get: (o) => o.status,

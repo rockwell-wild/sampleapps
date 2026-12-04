@@ -31,6 +31,11 @@ export const optionSchema = z.strictObject({
   price: priceSchema.optional(),
   /** Optional unit cost (annual) for margin math, same modes as price. */
   cost: priceSchema.optional(),
+  /** A colour shown next to the option, as #rrggbb. Decoration only: it never affects rules or price. */
+  swatch: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional(),
 });
 
 export const attributeSchema = z.strictObject({

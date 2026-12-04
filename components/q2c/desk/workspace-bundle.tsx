@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Gift } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
@@ -32,6 +32,7 @@ export function WorkspaceBundle({
   account,
   mainValid,
   orderId,
+  onPicks,
 }: {
   product: Product;
   selection: Selection;
@@ -42,6 +43,8 @@ export function WorkspaceBundle({
   mainValid: boolean;
   /** The order the user is configuring for, when they came from one. */
   orderId?: string;
+  /** Tells the preview which extras are ticked, and the chair's colour. */
+  onPicks?: (p: { chair: string | null; mat: boolean }) => void;
 }) {
   const bps = product.bundleDiscountBps ?? 0;
   const customerType = account?.customerType ?? "existing";
@@ -55,7 +58,7 @@ export function WorkspaceBundle({
   );
 
   const [picked, setPicked] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(pairs.map((p) => [p.productId, true])),
+    Object.fromEntries(pairs.map((p) => [p.productId, false])),
   );
   const [colors, setColors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -89,6 +92,12 @@ export function WorkspaceBundle({
     (n, r) => n + (r.full.ok && r.deal.ok ? r.full.netTotalMinor - r.deal.netTotalMinor : 0),
     0,
   );
+  const chairRow = chosen.find((r) => r.productId === "altis-chair");
+  const chairColor = chairRow ? (one(chairRow.sel?.color) ?? "black") : null;
+  const matPicked = chosen.some((r) => r.productId === "altis-desk-mat");
+  useEffect(() => {
+    onPicks?.({ chair: chairColor, mat: matPicked });
+  }, [onPicks, chairColor, matPicked]);
   const dealTotal = chosen.reduce((n, r) => n + (r.deal.ok ? r.deal.netTotalMinor : 0), 0);
 
   async function addAll() {
