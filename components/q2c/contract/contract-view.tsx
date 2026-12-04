@@ -17,6 +17,10 @@ import { ApiClientError, apiFetch } from "@/lib/api/client";
 import { isLocked, STATUS_LABEL } from "@/lib/contracts/state";
 import type { Contract, ContractStatus } from "@/lib/contracts/types";
 import type { Order } from "@/lib/orders/types";
+import type { ContractApproval as ApprovalRule } from "@/lib/contracts/approval-rule";
+import { orderStage } from "@/lib/orders/stage";
+import { useGuide } from "@/lib/q2c/guide";
+import { useGuideProps } from "@/components/q2c/guide-cue";
 import { cn } from "@/lib/utils";
 import { formatWhen } from "./bubbles";
 import { AmendDialog } from "./amend-dialog";
@@ -87,6 +91,41 @@ export function ContractView({
   const [showSign, setShowSign] = useState(false);
   const [showAmend, setShowAmend] = useState(false);
   const [showReview, setShowReview] = useState(false);
+  const [rule, setRule] = useState<ApprovalRule | null>(null);
+  const publish = useGuide((g) => g.publish);
+  const needsApproval = rule?.required ?? false;
+  const reviewGuide = useGuideProps(contract?.status === "draft" && !!rule);
+  const signGuide = useGuideProps(contract?.status === "approved");
+
+  // The approval rule is recomputed from the order, so it is fetched, never assumed.
+  const approvalId = contract?.id;
+  const approvalRev = contract?.rev;
+  useEffect(() => {
+    if (!approvalId) return;
+    let off = false;
+    apiFetch<ApprovalRule>(`/api/v1/contracts/${approvalId}/approval`)
+      .then((r) => {
+        if (!off) setRule(r);
+      })
+      .catch(() => {});
+    return () => {
+      off = true;
+    };
+  }, [approvalId, approvalRev]);
+  useEffect(() => {
+    if (contract && order)
+      publish({
+        orderId: order.id,
+        orderNumber: order.number,
+        stage: orderStage(order, contract.status),
+      });
+  }, [contract, order, publish]);
+
+  /** No approval needed: go straight to signing. Approves, then opens the signature dialog. */
+  async function signNow() {
+    await transition("approved");
+    setShowSign(true);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -202,9 +241,21 @@ export function ContractView({
                 onClick={() => setShowReview(true)}
                 disabled={busy || dirty}
                 title={saveFirst}
+                {...reviewGuide}
               >
                 <Send aria-hidden className="size-4" />
-                Send for review
+                {needsApproval ? "Send for approval" : "Send for review"}
+              </Button>
+            ) : null}
+            {contract.status === "draft" && rule && !needsApproval ? (
+              <Button
+                variant="outline"
+                onClick={() => void signNow()}
+                disabled={busy || dirty}
+                title={saveFirst}
+              >
+                <PenLine aria-hidden className="size-4" />
+                Send for signature
               </Button>
             ) : null}
             {contract.status === "in_review" ? (
@@ -239,7 +290,7 @@ export function ContractView({
                 >
                   Reopen for review
                 </Button>
-                <Button onClick={() => setShowSign(true)} disabled={busy}>
+                <Button onClick={() => setShowSign(true)} disabled={busy} {...signGuide}>
                   <PenLine aria-hidden className="size-4" />
                   Sign
                 </Button>
@@ -278,6 +329,23 @@ export function ContractView({
           {contract.status === "in_review"
             ? " Approving records the approval under your name."
             : null}
+        </p>
+      ) : null}
+      {contract.status === "draft" && rule ? (
+        <p
+          role="status"
+          className="mt-2 rounded-md border border-border bg-muted p-3 text-sm"
+          data-testid="approval-note"
+        >
+          {needsApproval ? (
+            <>
+              <strong>Approval is required before signing.</strong> {rule.reasons.join(" ")}
+            </>
+          ) : (
+            <>
+              <strong>No approval needed.</strong> Send it for review, or go straight to signature.
+            </>
+          )}
         </p>
       ) : null}
       {contract.status === "approved" ? (

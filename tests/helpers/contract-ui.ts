@@ -22,7 +22,7 @@ export async function drawSignature(page: Page, scope: Locator = page.getByRole(
 
 /** Open the review dialog, invite one reviewer (moves the draft into review) and close it. */
 export async function sendForReview(page: Page, name = "Rae Reviewer", email = "rae@example.com") {
-  await page.getByRole("button", { name: "Send for review" }).click();
+  await page.getByRole("button", { name: /Send for (review|approval)/ }).click();
   const dialog = page.getByRole("dialog", { name: /for review/ });
   await dialog.getByLabel("Reviewer name").fill(name);
   await dialog.getByLabel("Reviewer email").fill(email);

@@ -22,6 +22,7 @@ import { priceLine } from "@/lib/pricing";
 import { useCurrentAccount } from "@/lib/q2c/use-account";
 import { useQtcUi } from "@/lib/q2c/store";
 import { cn } from "@/lib/utils";
+import { useGuideProps } from "@/components/q2c/guide-cue";
 import { evaluate, type Selection } from "@/lib/rules";
 
 const WaterfallChart = dynamic(
@@ -53,9 +54,11 @@ const sameBuild = (preset: Selection, current: Selection) =>
 export function ProductView({
   productId,
   initialBuild,
+  orderId,
 }: {
   productId: string;
   initialBuild?: string;
+  orderId?: string;
 }) {
   const base = getProduct(productId);
   const { account } = useCurrentAccount();
@@ -74,7 +77,9 @@ export function ProductView({
     kind: "ok" | "error";
     text: string;
     href?: string;
+    number?: string;
   } | null>(null);
+  const guideProps = useGuideProps(true);
 
   const currency = account?.currency ?? "USD";
   const customerType = account?.customerType ?? "existing";
@@ -134,10 +139,15 @@ export function ProductView({
     setAdding(true);
     setMessage(null);
     try {
-      const { data: orders } = await apiFetch<{ data: Order[] }>("/api/v1/orders");
-      let order = [...orders]
-        .reverse()
-        .find((o) => o.accountId === account.id && o.status === "draft");
+      // Came from an order: add to that one. Otherwise the latest draft for the account.
+      let order: Order | undefined;
+      if (orderId) order = await apiFetch<Order>(`/api/v1/orders/${orderId}`);
+      else {
+        const { data: orders } = await apiFetch<{ data: Order[] }>("/api/v1/orders");
+        order = [...orders]
+          .reverse()
+          .find((o) => o.accountId === account.id && o.status === "draft");
+      }
       order ??= await apiFetch<Order>("/api/v1/orders", {
         method: "POST",
         body: { accountId: account.id },
@@ -155,6 +165,7 @@ export function ProductView({
         kind: "ok",
         text: `Added to ${updated.number} (${updated.lines.length} line${updated.lines.length === 1 ? "" : "s"}).`,
         href: `/quote-to-cash/orders/${updated.id}`,
+        number: updated.number,
       });
     } catch (e) {
       const text =
@@ -178,7 +189,7 @@ export function ProductView({
       <Breadcrumbs
         items={[
           { label: "Quote-to-Cash" },
-          { label: "Catalog", href: "/quote-to-cash/catalog" },
+          { label: "Catalog", href: `/quote-to-cash/catalog${orderId ? `?order=${orderId}` : ""}` },
           { label: product.name },
         ]}
       />
@@ -353,6 +364,7 @@ export function ProductView({
               currency={currency}
               account={account}
               mainValid={!!ok}
+              orderId={orderId}
             />
           ) : null}
 
@@ -478,14 +490,19 @@ export function ProductView({
                 >
                   <p className="font-semibold text-success">{message.text}</p>
                   <p className="mt-1 text-muted-foreground">
-                    Next, review the order, then generate the contract.
+                    Next, back to the order to price and review it.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Link href={message.href} className={buttonVariants({ size: "lg" })}>
-                      Go to order <ArrowRight aria-hidden className="size-4" />
+                    <Link
+                      href={message.href}
+                      className={buttonVariants({ size: "lg" })}
+                      {...guideProps}
+                    >
+                      {orderId ? `Back to ${message.number} for pricing` : "Go to order"}{" "}
+                      <ArrowRight aria-hidden className="size-4" />
                     </Link>
                     <Link
-                      href="/quote-to-cash/catalog"
+                      href={`/quote-to-cash/catalog${orderId ? `?order=${orderId}` : ""}`}
                       className={buttonVariants({ variant: "outline", size: "lg" })}
                     >
                       Keep browsing

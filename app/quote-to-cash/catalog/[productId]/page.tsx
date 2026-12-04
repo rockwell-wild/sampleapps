@@ -13,11 +13,15 @@ export default async function Page({
   searchParams,
 }: PageProps<"/quote-to-cash/catalog/[productId]">) {
   const { productId } = await params;
-  const { build } = await searchParams;
+  const sp = await searchParams;
+  const { build, order } = sp;
+  const orderId =
+    typeof order === "string" && /^ord_[a-z0-9]{1,20}$/.test(order) ? order : undefined;
   return (
     <ProductView
       productId={productId}
       initialBuild={typeof build === "string" ? build : undefined}
+      orderId={orderId}
     />
   );
 }

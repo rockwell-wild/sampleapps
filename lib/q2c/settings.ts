@@ -11,6 +11,8 @@ export interface Settings {
   assistant: boolean;
   /** Show the API panel tab. */
   apiPanel: boolean;
+  /** Highlight the one recommended next action. Off for people who want to explore freely. */
+  guidedPath: boolean;
 }
 
 export { SETTINGS_KEY };
@@ -19,6 +21,7 @@ export const DEFAULT_SETTINGS: Settings = {
   density: "comfortable",
   assistant: true,
   apiPanel: true,
+  guidedPath: true,
 };
 
 /** Preferences only, kept in this browser. No record data. */
@@ -31,6 +34,7 @@ function parse(raw: string | null): Settings {
       density: v.density === "compact" ? "compact" : "comfortable",
       assistant: v.assistant !== false,
       apiPanel: v.apiPanel !== false,
+      guidedPath: v.guidedPath !== false,
     };
   } catch {
     return DEFAULT_SETTINGS;

@@ -26,6 +26,7 @@ import {
 import { ApiClientError, apiFetch } from "@/lib/api/client";
 import { pickCurrent, setStoredAccountId } from "@/lib/q2c/current-account";
 import type { Order } from "@/lib/orders/types";
+import { useGuideProps } from "@/components/q2c/guide-cue";
 
 type Errors = Record<string, string>;
 
@@ -54,6 +55,7 @@ function validate(f: AccountFields): Errors {
 export function AccountView({ accountId }: { accountId: string }) {
   const router = useRouter();
   const [account, setAccount] = useState<Account | null>(null);
+  const orderGuide = useGuideProps(true);
   const [form, setForm] = useState<AccountFields | null>(null);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState<null | "load" | "save" | "regen" | "order">("load");
@@ -227,9 +229,9 @@ export function AccountView({ accountId }: { accountId: string }) {
                 <Dices aria-hidden className="size-4" />
                 Regenerate
               </Button>
-              <Button onClick={createOrder} disabled={disabled}>
+              <Button onClick={createOrder} disabled={disabled} {...orderGuide}>
                 <FilePlus2 aria-hidden className="size-4" />
-                Create order
+                Start an order
               </Button>
               <DeleteRecord
                 kind="account"

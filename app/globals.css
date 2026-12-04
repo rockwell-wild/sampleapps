@@ -447,3 +447,27 @@ input[type="checkbox"],
 input[type="radio"] {
   accent-color: var(--primary);
 }
+
+/*
+ * Guided path cue: the one recommended action pulses a soft ring a few times, then stays quietly
+ * ringed. Under reduced motion it is the static ring only. Turned off in Settings > Guided path.
+ */
+@keyframes guide-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 55%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--primary) 0%, transparent);
+  }
+}
+[data-guide="next"] {
+  outline: 2px solid color-mix(in srgb, var(--primary) 60%, transparent);
+  outline-offset: 3px;
+  animation: guide-pulse 1.6s ease-in-out 3;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-guide="next"] {
+    animation: none;
+  }
+}

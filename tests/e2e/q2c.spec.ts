@@ -48,7 +48,7 @@ test.describe("account", () => {
   test("create order navigates to the order", async ({ page }) => {
     await page.goto("/quote-to-cash/account");
     await expect(page.getByLabel("Company name")).not.toHaveValue("");
-    await page.getByRole("button", { name: "Create order" }).click();
+    await page.getByRole("button", { name: "Start an order" }).click();
     await expect(page).toHaveURL(/\/quote-to-cash\/orders\/ord_/);
     await expect(page.getByRole("heading", { level: 1, name: /^ORD-000[2-9]$/ })).toBeVisible();
   });
@@ -201,7 +201,7 @@ test.describe("order flow", () => {
     await axe(page);
 
     await page.getByRole("button", { name: "Remove Marlowe Care Plan" }).click();
-    await expect(page.getByText(/No lines yet/)).toBeVisible();
+    await expect(page.getByTestId("proposal-empty")).toBeVisible();
 
     // Reset to blank wipes the session and leaves it empty
     page.once("dialog", (d) => void d.accept());

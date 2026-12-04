@@ -17,12 +17,18 @@ test("catalog tiles are visible immediately and the whole tile opens the product
 test("journey bar shows the current step and one clear next action", async ({ page }) => {
   await page.goto("/quote-to-cash/catalog");
   const bar = page.getByTestId("journey-bar");
-  await expect(bar.getByRole("link", { name: /Catalog/ })).toHaveAttribute("aria-current", "step");
+  await expect(bar.getByRole("link", { name: /Configure/ })).toHaveAttribute(
+    "aria-current",
+    "step",
+  );
   await bar.getByRole("link", { name: "Review your orders" }).click();
   await expect(page).toHaveURL(/\/orders$/);
   await expect(
-    page.getByTestId("journey-bar").getByRole("link", { name: "Go to contracts" }),
-  ).toBeVisible();
+    page
+      .getByTestId("journey-bar")
+      .getByRole("link", { name: /Order/, includeHidden: false })
+      .first(),
+  ).toHaveAttribute("aria-current", "step");
 });
 
 test("adding to an order offers a large Go to order button", async ({ page }) => {
