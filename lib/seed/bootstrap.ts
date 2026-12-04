@@ -1,4 +1,5 @@
 import "server-only";
+import { seedStarterFlows } from "@/lib/obligations/engine";
 import type { HandlerCtx } from "@/lib/api/endpoint";
 import { SESSION_TTL_SECONDS } from "@/lib/session/sign";
 import type { Store } from "@/lib/store/types";
@@ -76,6 +77,7 @@ export async function ensureBootstrapped(ctx: HandlerCtx): Promise<void> {
     try {
       await seedSample(seedCtx, "portfolio");
       await seedSample(seedCtx, "deals");
+      await seedStarterFlows(seedCtx);
     } catch (e) {
       console.error("[bootstrap] preload failed", {
         requestId: ctx.requestId,

@@ -9,6 +9,7 @@ import {
   createContractRecord,
   signContract,
 } from "@/lib/contracts/service";
+import { fireContractSigned } from "@/lib/obligations/engine";
 import { signatureMarkSchema } from "@/lib/contracts/signature-mark";
 import { canTransition, isEditable, nextStatuses } from "@/lib/contracts/state";
 import { TERM_IDS } from "@/lib/contracts/optional-terms";
@@ -475,12 +476,12 @@ export const signContractEndpoint = defineEndpoint({
         { status: c.status },
       );
     }
-    return json(
-      await signContract(ctx, c, {
-        name: input.typedName,
-        documentHash: input.documentHash,
-        mark: input.mark,
-      }),
-    );
+    const signed = await signContract(ctx, c, {
+      name: input.typedName,
+      documentHash: input.documentHash,
+      mark: input.mark,
+    });
+    await fireContractSigned(ctx, signed);
+    return json(signed);
   },
 });

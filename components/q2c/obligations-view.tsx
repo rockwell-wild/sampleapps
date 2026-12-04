@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { DataList, type BulkAction, type Column } from "@/components/q2c/data-list";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
 import { StatusChip, type Tone } from "@/components/ui/status-chip";
@@ -359,9 +359,17 @@ export function ObligationsView() {
             obligation to an account, order, contract, asset or amendment, or leave it unlinked.
           </p>
         </div>
-        <Button onClick={() => void openDialog(EMPTY)}>
-          <Plus aria-hidden className="size-4" /> New obligation
-        </Button>
+        <div className="flex gap-2">
+          <Link
+            href="/quote-to-cash/obligations/flows"
+            className={buttonVariants({ variant: "outline" })}
+          >
+            Flows
+          </Link>
+          <Button onClick={() => void openDialog(EMPTY)}>
+            <Plus aria-hidden className="size-4" /> New obligation
+          </Button>
+        </div>
       </div>
       {error ? (
         <p role="alert" className="mt-4 text-danger">
