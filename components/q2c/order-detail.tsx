@@ -4,7 +4,7 @@ import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronRight, FileText, Plus, SlidersHorizontal, Table2, Trash2 } from "lucide-react";
+import { ChevronRight, Eye, FileText, Plus, SlidersHorizontal, Table2, Trash2 } from "lucide-react";
 import { KeyFigures, RecordHeader, RecordLayout } from "@/components/q2c/record-layout";
 import { HistoryPanel } from "@/components/q2c/history-panel";
 import { ApprovalCard } from "@/components/q2c/approval-card";
@@ -252,6 +252,11 @@ export function OrderDetail({ orderId }: { orderId: string }) {
             <Button asChild variant="outline" size="sm">
               <Link href={`/quote-to-cash/orders/${order.id}/quote`}>
                 <FileText aria-hidden className="size-4" /> Quote
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/quote-to-cash/orders/${order.id}/proposal`}>
+                <Eye aria-hidden className="size-4" /> Customer view
               </Link>
             </Button>
             {order.status === "draft" ? (

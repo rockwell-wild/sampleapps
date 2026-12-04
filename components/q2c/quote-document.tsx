@@ -10,6 +10,8 @@ import { ApiClientError, apiFetch } from "@/lib/api/client";
 import { formatMoney } from "@/lib/money";
 import { APPROVAL_LABEL, approvalState, discountSummary } from "@/lib/orders/approval";
 import type { Order, OrderLine } from "@/lib/orders/types";
+import { DeskFigure } from "@/components/q2c/desk/desk-figure";
+import { deskVisuals } from "@/lib/desk/order-visual";
 
 const VALID_DAYS = 30;
 const SELLER = {
@@ -169,6 +171,14 @@ export function QuoteDocument({ orderId }: { orderId: string }) {
             <p>Payment terms: {account.paymentTerms}</p>
           </div>
         </section>
+
+        {deskVisuals(order.lines).length ? (
+          <section aria-label="Configuration" className="mt-6 grid gap-4 sm:grid-cols-2">
+            {deskVisuals(order.lines).map((v) => (
+              <DeskFigure key={v.lineId} visual={v} className="break-inside-avoid" />
+            ))}
+          </section>
+        ) : null}
 
         <div
           className="mt-6 relative overflow-x-auto"
