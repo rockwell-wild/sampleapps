@@ -5,6 +5,7 @@ import type { Contract } from "@/lib/contracts/types";
 import { addMonths } from "@/lib/dates";
 import { getRecord, listRecords, newId, putRecord, todayIso } from "@/lib/data/records";
 import type { Order } from "@/lib/orders/types";
+import { validateValues, type ObjectDef, type ObjectRecord } from "@/lib/objects/types";
 import { SESSION_TTL_SECONDS } from "@/lib/session/sign";
 import type { ManualTask } from "@/lib/tasks/types";
 import {
@@ -78,7 +79,18 @@ type Ev =
       account: Account | null;
       termEnd: string | null;
     }
-  | { type: Exclude<FlowEvent, "contract_signed">; obligation: Obligation };
+  | {
+      type: "record_created" | "record_updated";
+      record: ObjectRecord;
+      def: ObjectDef;
+    }
+  | {
+      type: Exclude<FlowEvent, "contract_signed" | "record_created" | "record_updated">;
+      obligation: Obligation;
+    };
+
+type RecEv = Extract<Ev, { type: "record_created" | "record_updated" }>;
+const isRec = (ev: Ev): ev is RecEv => ev.type === "record_created" || ev.type === "record_updated";
 
 function factsFor(ev: Ev, today: string): Facts {
   if (ev.type === "contract_signed") {
@@ -89,6 +101,14 @@ function factsFor(ev: Ev, today: string): Facts {
       "account.country": ev.account?.address.country ?? null,
       "order.currency": ev.order?.currency ?? null,
     };
+  }
+  if (isRec(ev)) {
+    const facts: Facts = { "record.name": ev.record.name };
+    for (const f of ev.def.fields) {
+      const v = ev.record.values[f.id];
+      facts[`record.${f.id}`] = typeof v === "boolean" ? String(v) : (v ?? null);
+    }
+    return facts;
   }
   const o = ev.obligation;
   return {
@@ -113,11 +133,15 @@ async function execute(
   const tokens: Record<string, string> =
     ev.type === "contract_signed"
       ? { contract: ev.contract.number, account: ev.account?.name ?? "the customer" }
-      : { obligation: ev.obligation.number };
+      : isRec(ev)
+        ? { record: ev.record.name, object: ev.def.label }
+        : { obligation: ev.obligation.number };
   const link =
     ev.type === "contract_signed"
       ? { kind: "contract" as const, id: ev.contract.id }
-      : (ev.obligation.link ?? null);
+      : isRec(ev)
+        ? null
+        : (ev.obligation.link ?? null);
 
   if (a.type === "create_obligation") {
     if (depth >= MAX_DEPTH) return "Skipped: flows triggered too many levels deep";
@@ -135,8 +159,12 @@ async function execute(
   }
 
   if (a.type === "webhook") {
-    const data =
-      ev.type === "contract_signed"
+    const data = isRec(ev)
+      ? {
+          object: ev.def.api,
+          record: { id: ev.record.id, name: ev.record.name, values: ev.record.values },
+        }
+      : ev.type === "contract_signed"
         ? {
             contract: {
               id: ev.contract.id,
@@ -180,7 +208,30 @@ async function execute(
     return `Created task: ${task.title}`;
   }
 
-  if (ev.type === "contract_signed") return "Skipped: no obligation to change";
+  if (a.type === "set_field") {
+    if (!isRec(ev)) return "Skipped: only record triggers have a record to change";
+    // Re-read: an earlier action may have changed it.
+    const cur = await getRecord<ObjectRecord>(ctx, "objrec", ev.record.id);
+    if (!cur) return "Skipped: the record no longer exists";
+    const key = a.field.replace(/^record\./, "");
+    const field = ev.def.fields.find((f) => f.id === key);
+    if (!field) return `Skipped: the field "${key}" no longer exists`;
+    const raw = field.type === "checkbox" ? a.value === "true" : fillTokens(a.value, tokens);
+    const { values, errors } = validateValues(ev.def.fields, { ...cur.values, [key]: raw });
+    if (errors[key]) return `Skipped: ${field.label}: ${errors[key]}`;
+    if (JSON.stringify(values[key]) === JSON.stringify(cur.values[key]))
+      return `${cur.name}: ${field.label} is already ${String(values[key])}`;
+    const next: ObjectRecord = {
+      ...cur,
+      values: { ...cur.values, [key]: values[key]! },
+      updatedAt: new Date().toISOString(),
+    };
+    await putRecord(ctx, "objrec", next, false);
+    if (depth < MAX_DEPTH)
+      await fire(ctx, { type: "record_updated", record: next, def: ev.def }, st, depth + 1);
+    return `${cur.name}: set ${field.label} to ${String(values[key])}`;
+  }
+  if (ev.type === "contract_signed" || isRec(ev)) return "Skipped: no obligation to change";
   // Re-read: an earlier action in this flow may have changed it.
   const current = await getRecord<Obligation>(ctx, "obligation", ev.obligation.id);
   if (!current) return "Skipped: the obligation no longer exists";
@@ -201,6 +252,7 @@ async function fire(ctx: HandlerCtx, ev: Ev, st: State, depth: number): Promise<
     (f) =>
       f.enabled &&
       f.event === ev.type &&
+      (!isRec(ev) || f.objectId === ev.def.id) &&
       (ev.type !== "obligation_status_changed" ||
         f.toStatus === null ||
         f.toStatus === ev.obligation.status),
@@ -232,7 +284,12 @@ async function fire(ctx: HandlerCtx, ev: Ev, st: State, depth: number): Promise<
       flowId: f.id,
       flowName: f.name,
       event: ev.type,
-      subject: ev.type === "contract_signed" ? ev.contract.number : ev.obligation.number,
+      subject:
+        ev.type === "contract_signed"
+          ? ev.contract.number
+          : isRec(ev)
+            ? ev.record.name
+            : ev.obligation.number,
       results,
     });
   }
@@ -291,6 +348,23 @@ export async function fireContractSigned(ctx: HandlerCtx, contract: Contract): P
     );
   } catch (e) {
     console.error("[flows] contract_signed failed", {
+      requestId: ctx.requestId,
+      error: e instanceof Error ? e.message : "unknown",
+    });
+  }
+}
+
+/** After a custom record is created or changed. Never throws into the request that caused it. */
+export async function fireRecordEvent(
+  ctx: HandlerCtx,
+  type: "record_created" | "record_updated",
+  record: ObjectRecord,
+  def: ObjectDef,
+): Promise<void> {
+  try {
+    await run(ctx, (st) => fire(ctx, { type, record, def }, st, 0));
+  } catch (e) {
+    console.error("[flows] record event failed", {
       requestId: ctx.requestId,
       error: e instanceof Error ? e.message : "unknown",
     });

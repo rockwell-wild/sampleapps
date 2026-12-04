@@ -3,6 +3,8 @@ import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
+import { fireRecordEvent } from "@/lib/obligations/engine";
+import type { Flow } from "@/lib/obligations/flows";
 import { deleteRecord, getRecord, listRecords, newId, putRecord } from "@/lib/data/records";
 import {
   API_NAME,
@@ -177,6 +179,9 @@ export const deleteObject = defineEndpoint({
       (r) => r.objectId === def.id,
     );
     for (const r of recs) await deleteRecord(ctx, "objrec", r.id);
+    // Workflows that were built on this object go with it.
+    for (const f of await listRecords<Flow>(ctx, "flow"))
+      if (f.objectId === def.id) await deleteRecord(ctx, "flow", f.id);
     await deleteRecord(ctx, "objdef", def.id);
     return json({ ok: true, recordsDeleted: recs.length });
   },
@@ -252,7 +257,9 @@ export const createObjectRecord = defineEndpoint({
       updatedAt: t,
     };
     await putRecord(ctx, "objrec", rec, true);
-    return json(rec, 201);
+    await fireRecordEvent(ctx, "record_created", rec, def);
+    // Workflows may have changed it (set a field), so return what is stored now.
+    return json((await getRecord<ObjectRecord>(ctx, "objrec", rec.id)) ?? rec, 201);
   },
 });
 
@@ -292,7 +299,9 @@ export const patchObjectRecord = defineEndpoint({
       updatedAt: now(),
     };
     await putRecord(ctx, "objrec", next, false);
-    return json(next);
+    if (JSON.stringify([next.name, next.values]) !== JSON.stringify([rec.name, rec.values]))
+      await fireRecordEvent(ctx, "record_updated", next, def);
+    return json((await getRecord<ObjectRecord>(ctx, "objrec", next.id)) ?? next);
   },
 });
 

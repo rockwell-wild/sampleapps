@@ -20,6 +20,8 @@ import {
   describeFlow,
   fieldsFor,
   isObligationEvent,
+  isRecordEvent,
+  newFlowAction,
   type Condition,
   type Flow,
   type FlowAction,
@@ -39,30 +41,7 @@ type Draft = Pick<Flow, "name" | "event" | "toStatus" | "conditions" | "actions"
   id: string | null;
 };
 
-const newAction = (type: FlowAction["type"]): FlowAction => {
-  switch (type) {
-    case "create_obligation":
-      return {
-        type,
-        title: "",
-        obType: "deliverable",
-        owner: "Account manager",
-        priority: "normal",
-        dueOffsetDays: 14,
-        dueFrom: "today",
-      };
-    case "set_owner":
-      return { type, owner: "Legal" };
-    case "set_priority":
-      return { type, priority: "high" };
-    case "set_status":
-      return { type, status: "in_progress" };
-    case "create_task":
-      return { type, title: "", dueOffsetDays: 3 };
-    case "webhook":
-      return { type, url: null };
-  }
-};
+const newAction = newFlowAction;
 
 const EMPTY: Draft = {
   id: null,
@@ -104,7 +83,8 @@ export function FlowsView() {
         apiFetch<{ data: Delivery[]; allowedHosts: string[] }>("/api/v1/webhooks"),
       ])
         .then(([r, w]) => {
-          setFlows(r.data);
+          // Record workflows belong to a custom object and are edited on the canvas under Admin.
+          setFlows(r.data.filter((f) => !isRecordEvent(f.event)));
           setLog(r.log);
           setHooks(w.data);
           setHosts(w.allowedHosts);

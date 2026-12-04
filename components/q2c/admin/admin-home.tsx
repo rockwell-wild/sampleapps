@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Boxes, ListTree } from "lucide-react";
+import { Boxes, ListTree, Workflow } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 
 const TILES = [
@@ -14,6 +14,12 @@ const TILES = [
     icon: ListTree,
     title: "Navigation",
     body: "Reorder the sidebar by dragging, hide what you do not use and rename items.",
+  },
+  {
+    href: "/quote-to-cash/admin/workflows",
+    icon: Workflow,
+    title: "Workflows",
+    body: "Build automations by dragging a trigger, conditions and actions onto a canvas. They run on your records, contracts and obligations.",
   },
 ] as const;
 

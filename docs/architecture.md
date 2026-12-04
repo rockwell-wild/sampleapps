@@ -140,6 +140,12 @@ The list page is the shared `DataList`, so every custom object sorts, filters an
 
 Navigation is configuration: `NavConfig {order, hidden, labels}` stored as one `navcfg` record, resolved by `resolveNav` against the standard items plus one item per custom object (so a new object always appears and a deleted one disappears). `GET/PUT/DELETE /api/v1/admin/navigation`. The sidebar loads it and refreshes on a `q2c:nav-changed` event. Settings cannot be hidden and Admin is pinned below the list, so there is always a way back to the admin pages.
 
+### Workflow builder (`components/q2c/admin/workflow-*`, `lib/obligations`)
+
+The builder is a visual editor over the existing flow engine, not a second engine: a workflow is a `Flow` record (trigger event, optional `objectId`, AND-ed conditions, ordered actions). Two things were added to the engine: record events (`record_created`, `record_updated`, fired from the object record endpoints after the write, never throwing into the request) and the `set_field` action, which re-validates the value with `validateValues` and re-fires `record_updated` one level deeper. The existing depth cap (3) and per-event firing budget bound loops, and a set that changes nothing does not fire. `check` in `lib/api/endpoints/flows.ts` rejects what cannot work: a record trigger without an existing object, conditions or `set_field` on fields the object does not have, an obligation action on a record trigger. Deleting an object deletes its workflows.
+
+The canvas has three drop zones (trigger, conditions, actions) and a palette. A block is added by dragging it onto its zone or by pressing it; blocks that cannot apply to the chosen trigger are disabled, so the palette never offers what the server would refuse. Within a zone, `SortableList` reorders. The simulator is client side and pure: it uses the same `matches` and `allMatch` the engine uses on facts you type in, and lists `describeAction` for each action, so what it says is what the engine would do. Nothing is saved or run.
+
 ## Assistant (`app/api/chat`, `lib/chat`, `components/q2c/chat`)
 
 A tool-calling chatbot built with the Vercel AI SDK (v7) and the direct `@ai-sdk/groq` provider, authenticated with `GROQ_API_KEY`. The key is read in one server-only function (`lib/chat/model.ts`), never logged, never sent to the browser, and never included in a response.
