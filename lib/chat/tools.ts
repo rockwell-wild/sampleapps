@@ -28,7 +28,16 @@ import {
   suggestEdit,
   transitionContract,
 } from "@/lib/api/endpoints/contracts";
-import { createOrder, addOrderLine, getOrder, listOrders } from "@/lib/api/endpoints/orders";
+import {
+  createOrder,
+  addOrderLine,
+  addOrderLinesBatch,
+  getOrder,
+  listOrders,
+} from "@/lib/api/endpoints/orders";
+import { buildDesk } from "@/lib/desk/model";
+import { currentOutcome, whatIf, type Outcome } from "@/lib/orders/deal-health";
+import { formatBps } from "@/lib/money";
 import { describePlan, planDiscount } from "@/lib/orders/discount-plan";
 import { assertDraft } from "@/lib/orders/lines";
 import {
@@ -261,6 +270,110 @@ export function buildTools(rc: RunCtx, counter: Counter) {
           data: orderView(o),
           card: orderCard(o),
         }));
+      }),
+    }),
+
+    build_desk_setup: tool({
+      description:
+        "Add a configured Altis standing desk to a DRAFT order in one step, optionally with the matching office chair and desk mat. Start from a pre-built configuration (starter, home_office, studio, executive) and override any options. Adds no discount. Use search_catalog or get_product first only if you need option ids.",
+      inputSchema: z.strictObject({
+        orderId: asId.order,
+        preset: z.enum(["starter", "home_office", "studio", "executive"]).optional(),
+        selection: z.record(z.string(), z.union([z.string(), z.array(z.string())])).optional(),
+        qty: z.number().int().min(1).max(1000).optional(),
+        chair: z.enum(["match", "black", "silver", "white", "navy", "sage"]).optional(),
+        mat: z.boolean().optional(),
+      }),
+      execute: guarded(
+        async (i: {
+          orderId: string;
+          preset?: string;
+          selection?: Body;
+          qty?: number;
+          chair?: string;
+          mat?: boolean;
+        }) => {
+          const desk = getProduct("altis-desk");
+          if (!desk) return err(404, "not_found", "Desk product not found");
+          const base = i.preset
+            ? (desk.presets?.find((p) => p.id === i.preset)?.selection ?? {})
+            : (desk.defaultSelection ?? {});
+          const selection = { ...base, ...(i.selection ?? {}) } as Record<
+            string,
+            string | string[]
+          >;
+          const qty = i.qty ?? 1;
+          const frame = [selection.frame].flat()[0];
+          const lines: Array<Record<string, unknown>> = [
+            { productId: "altis-desk", qty, termMonths: 0, selection },
+          ];
+          if (i.chair)
+            lines.push({
+              productId: "altis-chair",
+              qty,
+              termMonths: 0,
+              selection: { color: i.chair === "match" ? (frame ?? "black") : i.chair },
+            });
+          if (i.mat) lines.push({ productId: "altis-desk-mat", qty, termMonths: 0 });
+          const r = await call<{ added: Array<{ id: string; productName: string }> }>(
+            addOrderLinesBatch,
+            { lines },
+            { id: i.orderId },
+            (b) => ({
+              data: { added: b.added.map((l) => ({ lineId: l.id, product: l.productName })) },
+            }),
+          );
+          if (!r.ok) return r;
+          const o = await getRecord<Order>(hc(), "order", i.orderId);
+          return ok(
+            {
+              ...(r.data as object),
+              configuration: buildDesk(selection, {
+                extras: {
+                  chair: i.chair ? (i.chair === "match" ? (frame ?? "black") : i.chair) : null,
+                  mat: !!i.mat,
+                },
+              }).description,
+              order: o ? orderView(o) : undefined,
+              next: "Review the order for pricing. A bundle discount is not applied; adjust_order_pricing can propose one for the user to confirm.",
+            },
+            o ? orderCard(o) : undefined,
+          );
+        },
+      ),
+    }),
+
+    check_deal_health: tool({
+      description:
+        "Read only. Preview what one flat discount on every line of a DRAFT order would do: net total, margin, and which approvals it triggers (contract approval, or discount approval first), without changing anything. To actually apply a discount, use adjust_order_pricing.",
+      inputSchema: z.strictObject({
+        orderId: asId.order,
+        discountPercent: z.number().min(0).max(40),
+      }),
+      execute: guarded(async (i: { orderId: string; discountPercent: number }) => {
+        const o = await getRecord<Order>(hc(), "order", i.orderId);
+        if (!o) return err(404, "not_found", "Order not found");
+        if (!o.lines.length) return err(409, "no_lines", "The order has no lines yet.");
+        const now = currentOutcome(o);
+        const next = whatIf(o, Math.round(i.discountPercent * 100));
+        if (!next) return err(422, "not_previewable", "A line on this order cannot be previewed.");
+        const show = (x: Outcome) => ({
+          net: formatMoney(x.netMinor, o.currency),
+          margin: x.marginBps === null ? "n/a" : formatBps(x.marginBps),
+          approval:
+            x.path === "none"
+              ? "No approval needed"
+              : x.path === "review"
+                ? "Contract needs approval before signing"
+                : "Discount needs approval first",
+        });
+        return ok({
+          order: o.number,
+          current: show(now),
+          withDiscount: { percent: i.discountPercent, ...show(next) },
+          reasons: next.reasons.slice(0, 4),
+          note: "Nothing was changed. To apply it, use adjust_order_pricing, which asks the user to confirm.",
+        });
       }),
     }),
 

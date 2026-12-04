@@ -40,6 +40,14 @@ const GROUPS: Record<string, { words: RegExp; tools: string[] }> = {
       "invite_reviewer",
     ],
   },
+  desk: {
+    words: /\b(desks?|standing|chairs?|mats?|workspace|bundle|studio|executive|backboard)\b/i,
+    tools: ["build_desk_setup", "create_order", "get_order", "search_catalog"],
+  },
+  health: {
+    words: /\b(margins?|approval|policy|what[- ]?if|deal health|how much (?:can|could))\b/i,
+    tools: ["check_deal_health", "adjust_order_pricing", "get_order"],
+  },
   /** Questions about an existing price: the order and its stored trace, never a fresh quote. */
   explain: {
     words:
