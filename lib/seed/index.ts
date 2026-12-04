@@ -104,8 +104,7 @@ async function seedPortfolio(
       ctx,
       `portfolio:${c.country}`,
       {
-        ...generateAccountFields(`portfolio:${c.country}`, { country: c.country }),
-        name: c.name,
+        ...generateAccountFields(`portfolio:${c.country}`, { country: c.country, name: c.name }),
         customerType: "existing" as const,
       },
       start,
@@ -122,8 +121,7 @@ async function seedPortfolio(
     ctx,
     "portfolio:US",
     {
-      ...generateAccountFields("portfolio:US", { country: "US" }),
-      name: "Quill Orchard Inc.",
+      ...generateAccountFields("portfolio:US", { country: "US", name: "Quill Orchard Inc." }),
       customerType: "new" as const,
     },
     prospectStart,
@@ -217,8 +215,7 @@ async function seedLargeOrder(
     ctx,
     "large:US",
     {
-      ...generateAccountFields("large:US", { country: "US" }),
-      name: "Meridian Global Holdings",
+      ...generateAccountFields("large:US", { country: "US", name: "Meridian Global Holdings" }),
       customerType: "existing" as const,
     },
     start,
