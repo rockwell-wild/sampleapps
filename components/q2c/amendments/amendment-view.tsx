@@ -9,6 +9,7 @@ import { Plus, Trash2, Undo2 } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { ConfigPanel } from "@/components/q2c/config-panel";
 import { ActivityPanel } from "@/components/q2c/activity-panel";
+import { ObligationsPanel } from "@/components/q2c/obligations-panel";
 import { RelatedRecords } from "@/components/q2c/related-records";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -742,6 +743,7 @@ export function AmendmentView({ amendmentId }: { amendmentId: string }) {
 
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
           <RelatedRecords type="amendment" id={amendment.id} />
+          <ObligationsPanel kind="amendment" id={amendment.id} />
           <ActivityPanel kind="amendment" id={amendment.id} />
           <section
             aria-labelledby="hist-h"

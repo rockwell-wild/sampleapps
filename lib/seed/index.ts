@@ -8,6 +8,7 @@ import type { Note } from "@/lib/notes/types";
 import { buildLine } from "@/lib/orders/lines";
 import { sampleLines } from "@/lib/orders/sample-lines";
 import type { Order } from "@/lib/orders/types";
+import { createObligation } from "@/lib/api/endpoints/obligations";
 import type { ManualTask } from "@/lib/tasks/types";
 
 import {
@@ -172,6 +173,36 @@ async function seedPortfolio(
       completedAt: null,
     };
     await putRecord(ctx, "task", task, true);
+    const inDays = (n: number) =>
+      new Date(Date.parse(today) + n * 86_400_000).toISOString().slice(0, 10);
+    const link = { kind: "order" as const, id: renewalOrder.id };
+    await createObligation(ctx, {
+      title: "Send 90 day renewal notice",
+      description: "The agreement requires written notice before the term ends.",
+      type: "notice",
+      owner: "Legal",
+      priority: "high",
+      dueDate: inDays(-3),
+      link,
+      source: "contract",
+    });
+    await createObligation(ctx, {
+      title: "Deliver quarterly usage report",
+      type: "reporting",
+      owner: "Customer success",
+      status: "in_progress",
+      dueDate: inDays(5),
+      link,
+      source: "contract",
+    });
+    await createObligation(ctx, {
+      title: "Invoice the annual platform fee",
+      type: "payment",
+      owner: "Finance",
+      dueDate: inDays(21),
+      link,
+      source: "contract",
+    });
   }
   return { accountIds, orderIds };
 }
