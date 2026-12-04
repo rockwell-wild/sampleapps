@@ -4,6 +4,8 @@ import { expect, test } from "@playwright/test";
 test("pricing sheet: hundreds of lines, in-place edits, bulk discount, filters, paste import", async ({
   page,
 }) => {
+  // Two 100 line loads, a re-price and a bulk edit: slow when the whole suite runs at once.
+  test.slow();
   await page.goto("/quote-to-cash/account");
   await expect(page.getByLabel("Company name")).not.toHaveValue("");
   const accounts = await (await page.request.get("/api/v1/accounts")).json();

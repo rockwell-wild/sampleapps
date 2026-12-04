@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test --trace off",
+    "media": "bash scripts/capture-media.sh",
     "format": "prettier --write ."
   },
   "dependencies": {

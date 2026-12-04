@@ -1,0 +1,83 @@
+import { expect, test, type Page } from "@playwright/test";
+import fs from "node:fs";
+import path from "node:path";
+
+/**
+ * Not a test: regenerates the README media. Skipped unless CAPTURE_MEDIA=1. Run `npm run media`.
+ * Screenshots go to docs/media; numbered frames go to docs/media/.frames, which the script turns into a GIF (no video recorder needed).
+ */
+test.skip(!process.env.CAPTURE_MEDIA, "media capture only");
+const OUT = path.join(process.cwd(), "docs", "media");
+test.use({
+  viewport: { width: 1100, height: 700 },
+  video: "off",
+});
+
+let frame = 0;
+/** Waits for the page to settle, then saves one frame of the walkthrough. */
+async function pause(page: Page, ms = 900) {
+  await page.waitForTimeout(ms);
+  await page.screenshot({
+    path: path.join(OUT, ".frames", `f${String(frame++).padStart(3, "0")}.png`),
+  });
+}
+
+test("golden path walkthrough and stills", async ({ page }) => {
+  fs.rmSync(path.join(OUT, ".frames"), { recursive: true, force: true });
+  fs.mkdirSync(path.join(OUT, ".frames"), { recursive: true });
+  test.setTimeout(180_000);
+  await page.goto("/quote-to-cash/account");
+  await expect(page.getByLabel("Company name")).not.toHaveValue("");
+  await pause(page);
+  await page.getByRole("button", { name: "Start an order" }).click();
+  await expect(page.getByTestId("proposal-empty")).toBeVisible();
+  await pause(page);
+  const orderId = /ord_[a-z0-9]{8}/.exec(page.url())![0];
+  await page.getByTestId("proposal-empty").getByRole("link", { name: "Choose products" }).click();
+  await page.goto(`/quote-to-cash/catalog/altis-desk?order=${orderId}`);
+  await expect(page.getByTestId("desk-canvas").locator("canvas")).toBeVisible();
+  await page
+    .getByTestId("builds")
+    .getByRole("button", { name: /Studio/ })
+    .click();
+  await pause(page, 2600);
+  await page.getByRole("button", { name: "Light off" }).click();
+  await pause(page, 1400);
+  await page.getByRole("button", { name: "Light on" }).click();
+  await pause(page, 1800);
+  await page.getByTestId("scene-picker").getByRole("button", { name: "Home office" }).click();
+  await pause(page, 1800);
+  const bundle = page.getByTestId("workspace-bundle");
+  await bundle.scrollIntoViewIfNeeded();
+  await bundle.getByRole("checkbox", { name: /Chair/ }).check();
+  await bundle.getByRole("checkbox", { name: /Desk Mat/ }).check();
+  await pause(page, 1200);
+  await page.getByTestId("desk-viewer").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(OUT, "desk-office.png") });
+  await bundle.getByRole("button", { name: /Add desk and 2 items to order/ }).click();
+  await expect(page.getByTestId("bundle-added")).toBeVisible();
+  await pause(page);
+  await bundle.getByRole("link", { name: "Back to the order for pricing" }).click();
+  await expect(page.getByTestId("deal-health")).toBeVisible();
+  await pause(page);
+  await page.getByTestId("deal-health").getByLabel("Discount on every line").fill("1500");
+  await pause(page, 1500);
+  await page.getByTestId("deal-health").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(OUT, "deal-health.png") });
+  await page.getByTestId("deal-health").getByLabel("Discount on every line").fill("0");
+  await page.getByRole("link", { name: "Customer view" }).click();
+  await expect(page.getByTestId("proposal")).toBeVisible();
+  await pause(page, 1800);
+  await page.screenshot({ path: path.join(OUT, "customer-view.png") });
+  await page.goBack();
+  const sync = page.getByTestId("sync-panel");
+  await sync.scrollIntoViewIfNeeded();
+  await sync.getByRole("button", { name: "Show payloads" }).click();
+  await pause(page, 1500);
+  await page.screenshot({ path: path.join(OUT, "crm-sync.png") });
+  await sync.getByRole("button", { name: "Send to demo inbox" }).click();
+  await pause(page, 1200);
+  await page.getByRole("button", { name: "Generate contract" }).click();
+  await expect(page).toHaveURL(/\/contracts\/ctr_/);
+  await pause(page, 2000);
+});

@@ -1,11 +1,8 @@
 # Media for the README
 
-Drop screenshots or GIFs here and uncomment the image line near the top of the README.
+Generated, not hand drawn. Run `npm run media` (needs Playwright's Chromium and ffmpeg; set `PW_CHROMIUM_PATH` if Playwright cannot find the browser). It drives the golden path and writes:
 
-Suggested files (keep each under 3 MB; GIFs under 15 seconds):
+- `golden-path.gif`: account, proposal order, desk with light and room, bundle, deal health, customer view, CRM sync, contract.
+- `desk-office.png`, `deal-health.png`, `customer-view.png`, `crm-sync.png`.
 
-- `quote-to-cash.gif`: price trace, then redline and sign, then amendment, in one loop.
-- `price-trace.png`: the trace under a configured product.
-- `amendment.png`: the prorated delta before signing.
-
-All data in the app is fictional, so captures can be shared as they are.
+Keep each file under 3 MB. All data in the app is fictional, so captures can be shared as they are.
