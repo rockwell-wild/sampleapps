@@ -135,7 +135,9 @@ export type FlowAction =
   | { type: "set_owner"; owner: Owner }
   | { type: "set_priority"; priority: Priority }
   | { type: "set_status"; status: ObligationStatus }
-  | { type: "create_task"; title: string; dueOffsetDays: number };
+  | { type: "create_task"; title: string; dueOffsetDays: number }
+  /** POST the event as signed JSON. A null url means the built-in demo inbox. */
+  | { type: "webhook"; url: string | null };
 
 export const ACTION_LABEL: Record<FlowAction["type"], string> = {
   create_obligation: "Create an obligation",
@@ -143,6 +145,7 @@ export const ACTION_LABEL: Record<FlowAction["type"], string> = {
   set_priority: "Change its priority",
   set_status: "Change its status",
   create_task: "Create a task",
+  webhook: "Send a webhook",
 };
 
 /** Actions that change the obligation that triggered the flow, so they need an obligation event. */
@@ -185,6 +188,16 @@ export function describeAction(a: FlowAction): string {
       return `set priority to ${a.priority}`;
     case "set_status":
       return `set status to ${STATUS_LABEL[a.status]}`;
+    case "webhook":
+      return a.url
+        ? `send a webhook to ${(() => {
+            try {
+              return new URL(a.url).hostname;
+            } catch {
+              return a.url;
+            }
+          })()}`
+        : "send a webhook to the demo inbox";
     case "create_task":
       return `create the task "${a.title}" due ${days(a.dueOffsetDays, "today")}`;
   }
@@ -308,6 +321,14 @@ export const STARTER_FLOWS: Array<Omit<Flow, "id" | "createdAt" | "updatedAt">> 
         dueFrom: "today",
       },
     ],
+  },
+  {
+    name: "Post overdue work to the webhook inbox",
+    enabled: true,
+    event: "obligation_overdue",
+    toStatus: null,
+    conditions: [],
+    actions: [{ type: "webhook", url: null }],
   },
   {
     name: "Escalate overdue high priority work",

@@ -14,6 +14,7 @@ const { toRoute } = await import("@/lib/api/endpoint");
 const ep = {
   ...(await import("@/lib/api/endpoints/obligations")),
   ...(await import("@/lib/api/endpoints/flows")),
+  ...(await import("@/lib/api/endpoints/webhooks")),
 };
 const { __resetMemoryLimiter } = await import("@/lib/rate-limit");
 const { newSessionId, signSessionId } = await import("@/lib/session/sign");
@@ -240,6 +241,72 @@ describe("flows through the API", () => {
     expect(
       log.body.log.filter((e: { event: string }) => e.event === "obligation_overdue"),
     ).toHaveLength(1);
+  });
+
+  it("a webhook action posts a signed event to the demo inbox, and refuses unlisted URLs", async () => {
+    const ok = await call(
+      ep.createFlow,
+      "POST",
+      "/api/v1/flows",
+      flowBody({ name: "Hook", actions: [{ type: "webhook", url: null }] }),
+    );
+    expect(ok.status).toBe(201);
+    const bad = await call(
+      ep.createFlow,
+      "POST",
+      "/api/v1/flows",
+      flowBody({ actions: [{ type: "webhook", url: "https://internal.example.com/x" }] }),
+    );
+    expect(bad.status).toBe(422);
+    const http = await call(
+      ep.createFlow,
+      "POST",
+      "/api/v1/flows",
+      flowBody({ actions: [{ type: "webhook", url: "http://169.254.169.254/latest" }] }),
+    );
+    expect(http.status).toBe(422);
+    const o = await call(ep.createObligationEndpoint, "POST", "/api/v1/obligations", {
+      title: "Notify me",
+    });
+    const hooks = await call(ep.listWebhooks, "GET", "/api/v1/webhooks");
+    expect(hooks.body.data).toHaveLength(1);
+    const d = hooks.body.data[0];
+    expect(d.target).toBe("Demo inbox");
+    const payload = JSON.parse(d.body);
+    expect(payload.type).toBe("obligation_created");
+    expect(payload.data.obligation.number).toBe(o.body.number);
+    expect(d.signature).toMatch(/^[0-9a-f]{64}$/);
+    const { signPayload } = await import("@/lib/obligations/webhooks");
+    expect(await signPayload(d.timestamp, d.body)).toBe(d.signature);
+    expect(await signPayload(d.timestamp, d.body + " ")).not.toBe(d.signature);
+  });
+
+  it("tracks field history on obligations, attributing flow changes to the flow", async () => {
+    await call(
+      ep.createFlow,
+      "POST",
+      "/api/v1/flows",
+      flowBody({
+        conditions: [{ field: "obligation.type", op: "eq", value: "compliance" }],
+        actions: [{ type: "set_owner", owner: "Legal" }],
+      }),
+    );
+    const o = await call(ep.createObligationEndpoint, "POST", "/api/v1/obligations", {
+      title: "Audit",
+      type: "compliance",
+    });
+    await call(
+      ep.patchObligation,
+      "PATCH",
+      `/api/v1/obligations/${o.body.id}`,
+      { status: "blocked", dueDate: "2031-01-01" },
+      { id: o.body.id },
+    );
+    const list = await call(ep.listObligations, "GET", "/api/v1/obligations");
+    const h = list.body.data[0].history as Array<{ field: string; by: string; to: string }>;
+    expect(h.find((x) => x.field === "Owner")).toMatchObject({ by: "Flow", to: "Legal" });
+    expect(h.find((x) => x.field === "Status")).toMatchObject({ by: "You", to: "Blocked" });
+    expect(h.find((x) => x.field === "Due date")?.to).toBe("2031-01-01");
   });
 
   it("starter flows are added once and can be restored", async () => {

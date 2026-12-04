@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
 import { deleteRecord, getRecord, listRecords, newId, putRecord } from "@/lib/data/records";
+import { checkWebhookUrl } from "@/lib/obligations/webhooks";
 import { listRunLog, runTick, seedStarterFlows } from "@/lib/obligations/engine";
 import {
   EVENTS,
@@ -30,6 +31,7 @@ const actionSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("set_owner"), owner: z.enum(OWNERS) }),
   z.strictObject({ type: z.literal("set_priority"), priority: z.enum(PRIORITIES) }),
   z.strictObject({ type: z.literal("set_status"), status: z.enum(OBLIGATION_STATUSES) }),
+  z.strictObject({ type: z.literal("webhook"), url: z.string().trim().max(300).nullable() }),
   z.strictObject({
     type: z.literal("create_task"),
     title: z.string().trim().min(1).max(120),
@@ -64,6 +66,14 @@ function check(f: Pick<Flow, "event" | "toStatus" | "conditions" | "actions">) {
       );
   if (f.toStatus && f.event !== "obligation_status_changed")
     throw new ApiError(422, "invalid_trigger", "toStatus only applies to status changes");
+  for (const a of f.actions)
+    if (a.type === "webhook" && a.url) {
+      try {
+        checkWebhookUrl(a.url);
+      } catch (e) {
+        throw new ApiError(422, "invalid_webhook", e instanceof Error ? e.message : "Invalid URL");
+      }
+    }
   if (!isObligationEvent(f.event) && f.actions.some(needsObligation))
     throw new ApiError(
       422,

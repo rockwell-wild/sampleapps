@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { History, Pencil, Plus, Trash2 } from "lucide-react";
+import { ActivityPanel } from "@/components/q2c/activity-panel";
+import { HistoryPanel } from "@/components/q2c/history-panel";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { DataList, type BulkAction, type Column } from "@/components/q2c/data-list";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -54,6 +56,7 @@ interface Draft {
   owner: string;
   dueDate: string;
   link: string;
+  completionNote: string;
 }
 const EMPTY: Draft = {
   id: null,
@@ -64,6 +67,7 @@ const EMPTY: Draft = {
   owner: OWNERS[0],
   dueDate: "",
   link: "",
+  completionNote: "",
 };
 
 const LINK_SOURCES: Array<[string, string, string]> = [
@@ -81,6 +85,7 @@ export function ObligationsView() {
   const [formError, setFormError] = useState<string | null>(null);
   const [options, setOptions] = useState<LinkOption[]>([]);
   const [busy, setBusy] = useState(false);
+  const [detail, setDetail] = useState<ObligationItem | null>(null);
   const push = useToasts((s) => s.push);
 
   const load = useCallback(
@@ -130,6 +135,7 @@ export function ObligationsView() {
       priority: draft.priority,
       owner: draft.owner,
       dueDate: draft.dueDate || null,
+      ...(draft.id ? { completionNote: draft.completionNote } : {}),
     };
     try {
       if (draft.id)
@@ -333,10 +339,15 @@ export function ObligationsView() {
                 owner: o.owner,
                 dueDate: o.dueDate ?? "",
                 link: "",
+                completionNote: o.completionNote,
               })
             }
           >
             <Pencil aria-hidden className="size-4" /> Edit
+            <span className="sr-only"> {o.number}</span>
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setDetail(o)}>
+            <History aria-hidden className="size-4" /> Details
             <span className="sr-only"> {o.number}</span>
           </Button>
           <Button size="sm" variant="ghost" onClick={() => void remove(o)}>
@@ -414,6 +425,45 @@ export function ObligationsView() {
           }}
         />
       ) : null}
+
+      <Dialog
+        open={detail !== null}
+        onClose={() => setDetail(null)}
+        title={detail ? `${detail.number} ${detail.title}` : "Obligation"}
+      >
+        {detail ? (
+          <div className="grid gap-4" data-testid="obligation-detail">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+              {[
+                ["Status", <ObligationStatusChip key="s" o={detail} />],
+                ["Type", TYPE_LABEL[detail.type]],
+                ["Owner", detail.owner],
+                ["Priority", PRIORITY_LABEL[detail.priority]],
+                ["Due", detail.dueDate ?? "None"],
+                [
+                  "Source",
+                  detail.source === "contract"
+                    ? "Contract signing"
+                    : detail.source === "flow"
+                      ? "A flow"
+                      : "Manual",
+                ],
+              ].map(([k, v]) => (
+                <div key={String(k)}>
+                  <dt className="text-xs text-muted-foreground">{k}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+            {detail.description ? <p className="text-sm">{detail.description}</p> : null}
+            {detail.completionNote ? (
+              <p className="text-sm text-muted-foreground">Completion: {detail.completionNote}</p>
+            ) : null}
+            <HistoryPanel history={detail.history} />
+            <ActivityPanel kind="obligation" id={detail.id} />
+          </div>
+        ) : null}
+      </Dialog>
 
       <Dialog
         open={draft !== null}
@@ -512,6 +562,18 @@ export function ObligationsView() {
                       </option>
                     ))}
                   </Select>
+                )}
+              </Field>
+            ) : null}
+            {draft.id ? (
+              <Field id="obl-completion" label="Completion note (optional)">
+                {(p) => (
+                  <Input
+                    {...p}
+                    maxLength={500}
+                    value={draft.completionNote}
+                    onChange={(e) => setDraft({ ...draft, completionNote: e.target.value })}
+                  />
                 )}
               </Field>
             ) : null}

@@ -19,6 +19,8 @@ export interface HandlerCtx {
   sid: string;
   ip: string;
   source: ApiSource;
+  /** Set when automation (a flow) acts on the visitor's behalf, so field history says so. */
+  actor?: "Flow";
   store: Store;
   params: Record<string, string>;
 }

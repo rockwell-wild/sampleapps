@@ -11,7 +11,7 @@ import {
   type Kind,
 } from "@/lib/data/records";
 import {
-  LINK_KINDS,
+  NOTE_KINDS,
   MAX_NOTES,
   MAX_NOTES_PER_RECORD,
   MAX_NOTE_LENGTH,
@@ -19,7 +19,7 @@ import {
 } from "@/lib/notes/types";
 
 export const recordRef = {
-  kind: z.enum(LINK_KINDS),
+  kind: z.enum(NOTE_KINDS),
   id: z.string().regex(/^[a-z]{3}_[a-z0-9]{8}$/),
 };
 

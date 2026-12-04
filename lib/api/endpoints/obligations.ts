@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
 import { deleteRecord, getRecord, listRecords, todayIso } from "@/lib/data/records";
+import type { Note } from "@/lib/notes/types";
 import { createWithFlows, runTick, updateWithFlows } from "@/lib/obligations/engine";
 import { linkView, obligationView } from "@/lib/obligations/service";
 import {
@@ -105,6 +106,9 @@ export const deleteObligation = defineEndpoint({
     if (!(await getRecord<Obligation>(ctx, "obligation", ctx.params.id!)))
       throw notFound("Obligation");
     await deleteRecord(ctx, "obligation", ctx.params.id!);
+    for (const n of await listRecords<Note>(ctx, "note"))
+      if (n.kind === "obligation" && n.recordId === ctx.params.id!)
+        await deleteRecord(ctx, "note", n.id);
     return json({ ok: true });
   },
 });

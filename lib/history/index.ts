@@ -1,4 +1,5 @@
 import type { Account } from "@/lib/accounts/schema";
+import { STATUS_LABEL, TYPE_LABEL, type Obligation } from "@/lib/obligations/types";
 import type { Order, OrderLine } from "@/lib/orders/types";
 
 /** One field that changed on a record: what, from what, to what, when, and by whom. */
@@ -7,15 +8,15 @@ export interface FieldChange {
   field: string;
   from: string | null;
   to: string | null;
-  by: "You" | "Assistant";
+  by: "You" | "Assistant" | "Flow";
 }
 
 export const MAX_HISTORY = 60;
 /** More than this many lines changed the same way are summarized as one entry. */
 const SUMMARIZE_OVER = 4;
 
-export type TrackedKind = "account" | "order";
-export const TRACKED: readonly string[] = ["account", "order"];
+export type TrackedKind = "account" | "order" | "obligation";
+export const TRACKED: readonly string[] = ["account", "order", "obligation"];
 
 const str = (v: unknown): string | null =>
   v === undefined || v === null || v === "" ? null : String(v);
@@ -42,6 +43,17 @@ const ACCOUNT: Spec<Account> = [
   { label: "Payment terms", get: (a) => str(a.paymentTerms) },
   { label: "Currency", get: (a) => str(a.currency) },
   { label: "Customer type", get: (a) => str(a.customerType) },
+];
+
+const OBLIGATION: Spec<Obligation> = [
+  { label: "Title", get: (o) => str(o.title) },
+  { label: "Details", get: (o) => str(o.description) },
+  { label: "Type", get: (o) => str(TYPE_LABEL[o.type]) },
+  { label: "Status", get: (o) => str(STATUS_LABEL[o.status]) },
+  { label: "Priority", get: (o) => str(o.priority) },
+  { label: "Owner", get: (o) => str(o.owner) },
+  { label: "Due date", get: (o) => str(o.dueDate) },
+  { label: "Completion note", get: (o) => str(o.completionNote) },
 ];
 
 const LINE_FIELDS: Spec<OrderLine> = [
@@ -124,7 +136,9 @@ export function diffRecord(
   const rows =
     kind === "account"
       ? diffSpec(ACCOUNT, before as Account, after as Account)
-      : diffOrder(before as Order, after as Order);
+      : kind === "obligation"
+        ? diffSpec(OBLIGATION, before as Obligation, after as Obligation)
+        : diffOrder(before as Order, after as Order);
   return rows.map(([field, from, to]) => ({ at, field, from, to, by }));
 }
 
