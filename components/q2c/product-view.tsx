@@ -21,6 +21,7 @@ import type { Order } from "@/lib/orders/types";
 import { priceLine } from "@/lib/pricing";
 import { useCurrentAccount } from "@/lib/q2c/use-account";
 import { useQtcUi } from "@/lib/q2c/store";
+import { cn } from "@/lib/utils";
 import { evaluate, type Selection } from "@/lib/rules";
 
 const WaterfallChart = dynamic(
@@ -40,7 +41,22 @@ const ScheduleChart = dynamic(
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-export function ProductView({ productId }: { productId: string }) {
+/** Same choice means same value, ignoring order in a multi-select and "nothing" spelled different ways. */
+const norm = (v: string | string[] | undefined) =>
+  (Array.isArray(v) ? [...v] : v === undefined ? [] : [v])
+    .filter((x) => x !== "none")
+    .sort()
+    .join(",");
+const sameBuild = (preset: Selection, current: Selection) =>
+  Object.keys(preset).every((k) => norm(preset[k]) === norm(current[k]));
+
+export function ProductView({
+  productId,
+  initialBuild,
+}: {
+  productId: string;
+  initialBuild?: string;
+}) {
   const base = getProduct(productId);
   const { account } = useCurrentAccount();
   const showMargin = useQtcUi((s) => s.showMargin);
@@ -48,7 +64,11 @@ export function ProductView({ productId }: { productId: string }) {
 
   const [qtyText, setQtyText] = useState(String(base?.defaultQty ?? 1));
   const [term, setTerm] = useState(base?.defaultTermMonths ?? 0);
-  const [selection, setSelection] = useState<Selection>(base?.defaultSelection ?? {});
+  const startBuild = base?.presets?.find((p) => p.id === initialBuild);
+  const [selection, setSelection] = useState<Selection>(
+    startBuild?.selection ?? base?.defaultSelection ?? {},
+  );
+  const [lastBuild, setLastBuild] = useState<string | null>(startBuild?.id ?? null);
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState<{
     kind: "ok" | "error";
@@ -248,6 +268,65 @@ export function ProductView({ productId }: { productId: string }) {
               </Field>
             ) : null}
           </div>
+
+          {product.presets?.length ? (
+            <section aria-labelledby="builds-h" data-testid="builds">
+              <h3 id="builds-h" className="text-sm font-semibold">
+                Start from a build
+              </h3>
+              <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                {product.presets.map((p) => {
+                  const active = sameBuild(p.selection, selection);
+                  const unit = priceLine(product, currency, {
+                    qty: 1,
+                    termMonths: 0,
+                    selection: p.selection,
+                    customerType,
+                    asOf: today(),
+                  });
+                  return (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          setSelection(p.selection);
+                          setLastBuild(p.id);
+                          setMessage(null);
+                        }}
+                        className={cn(
+                          "w-full rounded-lg border border-border bg-card p-3 text-left hover:bg-muted",
+                          active && "border-primary ring-1 ring-primary",
+                        )}
+                      >
+                        <span className="flex items-baseline justify-between gap-2 text-sm font-medium">
+                          {p.label}
+                          {unit.ok ? (
+                            <span className="text-xs font-normal tabular-nums text-muted-foreground">
+                              {formatMoney(unit.netTotalMinor, currency)} each
+                            </span>
+                          ) : null}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">{p.description}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p
+                className="mt-2 text-xs text-muted-foreground"
+                aria-live="polite"
+                data-testid="build-note"
+              >
+                {(() => {
+                  const hit = product.presets.find((p) => sameBuild(p.selection, selection));
+                  if (hit) return `${hit.label} build. Change anything below to make it yours.`;
+                  const from = product.presets.find((p) => p.id === lastBuild);
+                  return from ? `Customized from ${from.label}.` : "Your own build.";
+                })()}
+              </p>
+            </section>
+          ) : null}
 
           {product.viewer === "desk" ? <DeskViewer selection={selection} /> : null}
 

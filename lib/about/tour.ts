@@ -37,8 +37,8 @@ export const TOURS: TourDef[] = [
       {
         id: "catalog",
         title: "Configure the flagship desk",
-        body: "Open the Altis Standing Desk and build it in 3D: one or two monitors, cable tray, built-in power, a drawer, a backboard with an optional light you can switch on and off, and several colors. The rules engine disables impossible combinations and explains why, and the price trace shows every step in exact integer math. Then take the recommended chair and desk mat as a bundle.",
-        href: "/quote-to-cash/catalog/altis-desk",
+        body: "Open the Altis Standing Desk, which starts on the Studio build with the light on. Switch the light off and on, pick another pre-built configuration, or change anything yourself: one or two monitors, cable tray, built-in power, a drawer, a backboard with an optional light you can switch on and off, and several colors. The rules engine disables impossible combinations and explains why, and the price trace shows every step in exact integer math. Then take the recommended chair and desk mat as a bundle.",
+        href: "/quote-to-cash/catalog/altis-desk?build=studio",
         cta: "Open the desk",
         seconds: 45,
       },

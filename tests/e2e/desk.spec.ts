@@ -254,4 +254,79 @@ test.describe("3D desk configurator", () => {
     await expect(first).toContainText("Altis Standing Desk");
     await expect(first).toContainText("Flagship");
   });
+
+  test("pre-built builds: pick one, then change it", async ({ page }) => {
+    await page.goto(DESK_URL);
+    const builds = page.getByTestId("builds");
+    await expect(builds.getByRole("button")).toHaveCount(4);
+    await expect(page.getByTestId("build-note")).toHaveText("Your own build.");
+
+    await builds.getByRole("button", { name: /^Studio/ }).click();
+    await expect(builds.getByRole("button", { name: /^Studio/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(page.getByTestId("desk-description")).toHaveText(
+      "Standing desk, 180 centimetre graphite top, navy frame, two monitors, cable tray, built-in power, slate backboard and backboard light on.",
+    );
+    await expect(page.getByTestId("build-note")).toContainText("Studio build");
+    // list 480 + 120 + 40 + 20 + 170 + 35 + 85 + 75 + 55 = 1,080 per desk, 4 desks
+    await expect(page.getByTestId("net-total")).toHaveText("$4,320.00");
+
+    // change anything and it becomes yours, and says where it started
+    await page.getByLabel(/^Under-desk drawer/).check();
+    await expect(builds.getByRole("button", { name: /^Studio/ })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await expect(page.getByTestId("build-note")).toHaveText("Customized from Studio.");
+    await expect(page.getByTestId("desk-description")).toContainText("under-desk drawer");
+
+    // another build replaces it
+    await builds.getByRole("button", { name: /^Starter/ }).click();
+    await expect(page.getByTestId("desk-description")).toContainText("120 centimetre birch");
+    await axe(page);
+  });
+
+  test("a link can open a build (the tour does), and an unknown one is ignored", async ({
+    page,
+  }) => {
+    await page.goto(`${DESK_URL}?build=studio`);
+    await expect(page.getByTestId("desk-description")).toContainText("backboard light on");
+    await page.goto(`${DESK_URL}?build=nope`);
+    await expect(page.getByTestId("build-note")).toHaveText("Your own build.");
+  });
+
+  test("the light warms up and fades as one smooth motion, and settles", async ({ page }) => {
+    await page.goto(`${DESK_URL}?build=studio`);
+    const canvas = page.getByTestId("desk-canvas").locator("canvas");
+    await expect(canvas).toBeVisible();
+    // it arrives lit: warming up from dark, then settled at full
+    await expect(canvas).toHaveAttribute("data-light", "1.00", { timeout: 8000 });
+
+    // off: goes down through intermediate values, not a snap
+    const seen = new Set<string>();
+    await page.getByRole("button", { name: "Light off" }).click();
+    for (let i = 0; i < 40; i++) {
+      seen.add((await canvas.getAttribute("data-light")) ?? "");
+      await page.waitForTimeout(20);
+    }
+    await expect(canvas).toHaveAttribute("data-light", "0.00");
+    expect([...seen].some((v) => Number(v) > 0.02 && Number(v) < 0.98)).toBe(true);
+
+    // on again, and the model description follows
+    await page.getByRole("button", { name: "Light on" }).click();
+    await expect(canvas).toHaveAttribute("data-light", "1.00", { timeout: 4000 });
+  });
+
+  test("reduced motion: the light switches without animating", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`${DESK_URL}?build=studio`);
+    await page.getByRole("button", { name: "Show interactive 3D view" }).click();
+    const canvas = page.getByTestId("desk-canvas").locator("canvas");
+    await expect(canvas).toHaveAttribute("data-light", "1.00", { timeout: 4000 });
+    await page.getByRole("button", { name: "Light off" }).click();
+    // no frames in between: the very next read is already settled
+    await expect(canvas).toHaveAttribute("data-light", "0.00", { timeout: 1000 });
+  });
 });

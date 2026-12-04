@@ -8,7 +8,16 @@ export async function generateMetadata({
   return { title: `${getProduct(productId)?.name ?? "Product"} | Quote-to-Cash` };
 }
 
-export default async function Page({ params }: PageProps<"/quote-to-cash/catalog/[productId]">) {
+export default async function Page({
+  params,
+  searchParams,
+}: PageProps<"/quote-to-cash/catalog/[productId]">) {
   const { productId } = await params;
-  return <ProductView productId={productId} />;
+  const { build } = await searchParams;
+  return (
+    <ProductView
+      productId={productId}
+      initialBuild={typeof build === "string" ? build : undefined}
+    />
+  );
 }
