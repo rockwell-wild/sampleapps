@@ -156,7 +156,7 @@ describe("config flags", () => {
   });
   it("limits match the agreed plan", () => {
     expect(CHAT).toMatchObject({
-      maxOutputTokens: 800,
+      maxOutputTokens: 2000,
       maxToolCallsPerTurn: 8,
       maxMessageChars: 2000,
       historyWindow: 12,

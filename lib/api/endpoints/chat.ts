@@ -22,6 +22,9 @@ const msgKey = (sid: string) => `chat:msgs:${sid}`;
 export const countMessage = (store: import("@/lib/store").Store, sid: string) =>
   store.incrBy(msgKey(sid), 1, 86_400);
 
+/** Messages a session can still send today, given how many it has sent (the server-side count). */
+export const messagesLeft = (sent: number) => Math.max(0, POLICIES.chatSessionDay.limit - sent);
+
 const view = (a: PendingAction): ActionView => ({
   id: a.id,
   kind: a.kind,
@@ -44,7 +47,7 @@ export const chatStatus = defineEndpoint({
       enabled: chatEnabled(),
       configured: groqKeyConfigured() || mockModelEnabled(),
       budget: b.state,
-      messagesLeft: Math.max(0, POLICIES.chatSessionDay.limit - used),
+      messagesLeft: messagesLeft(used),
       limits: {
         maxMessageChars: CHAT.maxMessageChars,
         messagesPerSession: POLICIES.chatSessionDay.limit,

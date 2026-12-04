@@ -72,8 +72,10 @@ test.describe("assistant drawer", () => {
     await input.fill("hello assistant");
     await page.keyboard.press("Enter");
     await expect.poll(() => bodies.length).toBe(1);
-    expect(Object.keys(JSON.parse(bodies[0]!))).toEqual(["message"]); // the conversation is held server-side
+    // The conversation is held server-side: only the new message and the page the visitor is on are sent.
+    expect(Object.keys(JSON.parse(bodies[0]!)).sort()).toEqual(["context", "message"]);
     expect(JSON.parse(bodies[0]!).message).toBe("hello assistant");
+    expect(JSON.parse(bodies[0]!).context).toEqual({ route: "/quote-to-cash/catalog" });
   });
 
   test("nothing is loaded or requested until the assistant is opened, and it only exists in Quote-to-Cash", async ({

@@ -163,9 +163,13 @@ A tool-calling chatbot built with the Vercel AI SDK (v7) and the direct `@ai-sdk
 
 The defaults are sized for Groq's free plan on the default model (30 requests/min, 1,000 requests/day, 8,000 tokens/min, 200,000 tokens/day per the [Groq rate limits](https://console.groq.com/docs/rate-limits); check your own limits page). The 150,000-token daily budget leaves headroom under the 200,000 daily cap. The per-minute cap is Groq's and cannot be enforced here: a busy minute returns a 429, which the chat explains to the visitor. To keep multi-step turns under that per-minute cap, each request sends only the tools that fit the conversation (`lib/chat/tool-select.ts`: keywords in the last two messages plus recently used tools, all tools when there is no signal), which cuts the tool schemas from about 3,000 tokens to roughly 700 to 1,200 per step, and tool results replayed to the model are trimmed to 3,500 characters. If you move to a paid tier, raise `CHAT_DAILY_TOKEN_BUDGET`.
 
-The caps are in tokens, so cost is bounded whatever the price. Worst case, billing every token at the dearer rate: the default 150,000-token daily budget costs at most $0.09 a day on GPT-OSS 120B (about $2.70 over 30 days), $0.12 on Llama 3.3 70B and $0.45 on Qwen 3.6 27B; one turn at the 16,000-token cap is at most about $0.01 on the default model. Real spend is lower because input tokens are cheaper than output tokens.
+The caps are in tokens, so cost is bounded whatever the price. Worst case, billing every token at the dearer rate: the default 150,000-token daily budget costs at most $0.09 a day on GPT-OSS 120B (about $2.70 over 30 days), $0.12 on Llama 3.3 70B and $0.45 on Qwen 3.6 27B; one turn at the 16,000-token cap is at most about $0.01 on the default model (16,000 x $0.60 per 1M). A step may overshoot the cap by at most one step's input plus its 2,000 output tokens, because the cap is checked between steps. Real spend is lower because input tokens are cheaper than output tokens.
 
-**Tools** map one-to-one to the handlers the UI uses (`runEndpoint` calls the same `defineEndpoint` handlers in-process, with the same validation, and reports each call to the API panel as a chatbot call): create and update account, create order, search catalog, configure product (rules), price line, add line, generate contract, read contract, suggest a contract edit (a tracked change attributed to "Assistant"), accept or reject a change, send for signature, sign, amend contract terms, amend line items, list and search records, list related records. After a change, the result is shown inline as a record card with an Open link; contract edits include a mini redline preview.
+**Reasoning tokens.** `gpt-oss-120b` is a reasoning model and its reasoning tokens are spent from the same per-step output allowance as the answer. At 800 tokens a tool-heavy final step could use all of it on reasoning and stop with `finishReason: length` and no text. The allowance is now 2,000 per step and `reasoningEffort: low` is sent to gpt-oss models only (other Groq models reject the parameter). Each step logs its finish reason and its input, output and reasoning token counts (no prompts or output). If a turn still ends without assistant text (length, the step or token cap, or an empty stream), the server adds "I ran out of room before answering. Try a narrower question." so the visitor is never left with nothing. The larger allowance counts toward Groq's per-minute token estimate, so on the free plan watch for 429s.
+
+**Page context.** The browser sends `context: { route, recordType?, recordId? }` with each message (validated in `lib/chat/context.ts`: closed record types, id format and prefix must match). The prompt gets one line, "The user is viewing order ord_xxxxxxxx.", so "this order" resolves. The reply carries `x-chat-messages-left`, the server-side count, which the panel shows.
+
+**Tools** map one-to-one to the handlers the UI uses (`runEndpoint` calls the same `defineEndpoint` handlers in-process, with the same validation, and reports each call to the API panel as a chatbot call): create and update account, create order, search catalog, configure product (rules), price line (what-if only), read an order with its stored price trace (`get_order`), add line, generate contract, read contract, suggest a contract edit (a tracked change attributed to "Assistant"), accept or reject a change, send for signature, sign, amend contract terms, amend line items, list and search records, list related records. After a change, the result is shown inline as a record card with an Open link; contract edits include a mini redline preview.
 
 **Confirmation is enforced by the server, not by the prompt.** `sign_contract`, `amend_contract` and `amend_lines` never execute. They validate, store a _pending action_ (10 minute expiry) and return a confirmation card. Only the user's click on that card calls `POST /api/v1/chat/actions/:id`, which executes the action through the real handlers. The model has no tool that can confirm. A signature records the document hash the user was shown and refuses (`hash_mismatch`) if the document changed since.
 
@@ -173,19 +177,19 @@ The caps are in tokens, so cost is bounded whatever the price. Worst case, billi
 
 **Abuse and cost controls** (all fail closed; see `lib/chat/guard.ts`):
 
-| Control                   | Value                                                                     |
-| ------------------------- | ------------------------------------------------------------------------- |
-| Kill switch               | `CHAT_ENABLED=false`                                                      |
-| Bot check                 | Vercel BotID (`checkBotId`), Basic mode (free on all plans). Errors deny. |
-| Input                     | strict zod, 2,000 characters, 8 KB body, only the new message is accepted |
-| Per IP                    | 10 messages per hour, 40 per day                                          |
-| Per session               | 30 messages per 24 hours                                                  |
-| Per turn                  | max 8 tool calls, 800 output tokens, 16,000 tokens, 45 second timeout     |
-| Context sent to the model | last 12 messages (more are stored, 40 and 200 KB max)                     |
-| Global daily token budget | `CHAT_DAILY_TOKEN_BUDGET`, default 150,000 per UTC day                    |
-| Per-IP daily token budget | 40,000                                                                    |
+| Control                   | Value                                                                            |
+| ------------------------- | -------------------------------------------------------------------------------- |
+| Kill switch               | `CHAT_ENABLED=false`                                                             |
+| Bot check                 | Vercel BotID (`checkBotId`), Basic mode (free on all plans). Errors deny.        |
+| Input                     | strict zod, 2,000 characters, 8 KB body, only the new message is accepted        |
+| Per IP                    | 10 messages per hour, 40 per day                                                 |
+| Per session               | 30 messages per 24 hours                                                         |
+| Per turn                  | max 8 tool calls, 2,000 output tokens per step, 16,000 tokens, 45 second timeout |
+| Context sent to the model | last 12 messages (more are stored, 40 and 200 KB max)                            |
+| Global daily token budget | `CHAT_DAILY_TOKEN_BUDGET`, default 150,000 per UTC day                           |
+| Per-IP daily token budget | 40,000                                                                           |
 
-The token budgets are enforced by atomic reservation: 12,000 tokens are reserved with `INCRBY` before a turn (rolled back if over the cap) and settled to real usage afterwards, also when the client disconnects. If Redis is unavailable the request is refused. Visitors see plain explanations for every limit, not generic errors, and a provider 429 becomes "The assistant is busy" without leaking provider text.
+The token budgets are enforced by atomic reservation: 8,000 tokens are reserved with `INCRBY` before a turn (rolled back if over the cap) and settled to real usage afterwards, also when the client disconnects. If Redis is unavailable the request is refused. Visitors see plain explanations for every limit, not generic errors, and a provider 429 becomes "The assistant is busy" without leaking provider text.
 
 **Server-held conversation.** The browser sends only the new message. History lives in Redis keyed by the session, so a visitor cannot forge assistant turns or tool results. It is restored when you reload.
 
