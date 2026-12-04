@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { generateAccountFields } from "@/lib/accounts/generate";
+import { accountDomain, generateAccountFields } from "@/lib/accounts/generate";
 import { accountPatchSchema, type Account } from "@/lib/accounts/schema";
 import { conflict, notFound, ApiError } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
@@ -82,6 +82,12 @@ export const patchAccount = defineEndpoint({
       rev: a.rev + 1,
       updatedAt: now(),
     };
+    // A rename moves a generated contact email to the new name's domain. An email the user typed is kept.
+    if (rest.name && rest.name !== a.name && billingContact?.email === undefined) {
+      const at = a.billingContact.email.lastIndexOf("@");
+      if (at > 0 && a.billingContact.email.slice(at + 1) === accountDomain(a.name))
+        updated.billingContact.email = `${a.billingContact.email.slice(0, at)}@${accountDomain(rest.name)}`;
+    }
     await putRecord(ctx, "account", updated, false);
     return json(updated);
   },
