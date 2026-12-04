@@ -20,7 +20,7 @@ async function openPanel(page: Page) {
 /** Visit the catalog (one UI call) and open the panel. */
 async function withCalls(page: Page) {
   await page.goto("/quote-to-cash/catalog");
-  await expect(page.getByRole("list", { name: "Products" }).getByRole("listitem")).toHaveCount(15);
+  await expect(page.getByRole("list", { name: "Products" }).getByRole("listitem")).toHaveCount(17);
   await openPanel(page);
 }
 
@@ -319,7 +319,7 @@ test.describe("API call panel", () => {
     });
     await page2.goto("/quote-to-cash/catalog");
     await expect(page2.getByRole("list", { name: "Products" }).getByRole("listitem")).toHaveCount(
-      15,
+      17,
     );
     await page2.getByTestId("api-panel-tab").click();
     const [pip] = await Promise.all([
@@ -378,7 +378,7 @@ test("events from another tab of the same browser appear (same-origin channel)",
   const b = await context.newPage();
   await a.goto("/quote-to-cash/catalog");
   await b.goto("/quote-to-cash/catalog");
-  await expect(a.getByRole("list", { name: "Products" }).getByRole("listitem")).toHaveCount(15);
+  await expect(a.getByRole("list", { name: "Products" }).getByRole("listitem")).toHaveCount(17);
   await b.getByLabel("Search products").fill("zzunique");
   await a.getByTestId("api-panel-tab").click();
   await b.getByLabel("Search products").fill("zzunique2");

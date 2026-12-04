@@ -25,9 +25,7 @@ test.describe("3D desk configurator", () => {
     await expect(page.getByTestId("desk-canvas").locator("canvas")).toBeVisible();
 
     const desc = page.getByTestId("desk-description");
-    await expect(desc).toHaveText(
-      "Standing desk, 150 centimetre oak top, black frame, no accessory.",
-    );
+    await expect(desc).toHaveText("Standing desk, 150 centimetre oak top, black frame, no extras.");
     const before = await page.getByTestId("net-total").textContent();
 
     await page.getByLabel(/^180 cm/).check();
@@ -37,9 +35,9 @@ test.describe("3D desk configurator", () => {
 
     await page.getByLabel(/^Walnut/).check();
     await page.getByLabel(/^White\s*\+\$20/).check(); // white frame
-    await page.getByLabel(/^Monitor arm/).check();
+    await page.getByLabel(/^One monitor/).check();
     await expect(desc).toHaveText(
-      "Standing desk, 180 centimetre walnut top, white frame, monitor arm.",
+      "Standing desk, 180 centimetre walnut top, white frame, one monitor.",
     );
     // list 480 + 120 + 80 + 20 + 95 = 795 per desk, 4 desks = 3,180
     await expect(page.getByTestId("net-total")).toHaveText("$3,180.00");
@@ -67,6 +65,99 @@ test.describe("3D desk configurator", () => {
     await expect(page.getByLabel(/Cable tray/)).toHaveAttribute("aria-disabled", "true");
     await expect(page.getByText("The cable tray does not fit the 120 cm top.")).toBeVisible();
     await expect(page.getByTestId("desk-description")).toContainText("120 centimetre");
+    await expect(page.getByLabel(/^Two monitors/)).toHaveAttribute("aria-disabled", "true");
+    await expect(page.getByText("Two monitors need a 150 cm or 180 cm top.")).toBeVisible();
+  });
+
+  test("flagship build: several options at once, with a light you can switch on and off", async ({
+    page,
+  }) => {
+    await page.goto(DESK_URL);
+    const desc = page.getByTestId("desk-description");
+    await expect(page.getByTestId("light-toggle")).toHaveCount(0);
+
+    // dependencies explain themselves
+    await expect(page.getByLabel(/^Built-in power/)).toHaveAttribute("aria-disabled", "true");
+    await expect(page.getByText(/Add the tray first/)).toBeVisible();
+    await expect(page.getByLabel(/^LED light bar/)).toHaveAttribute("aria-disabled", "true");
+    await expect(page.getByText(/Choose a backboard first/)).toBeVisible();
+
+    // color variations
+    for (const c of [/^Birch/, /^Graphite/, /^Navy/, /^Sage/])
+      await expect(page.getByLabel(c).first()).toBeVisible();
+
+    await page.getByLabel(/^Two monitors/).check();
+    await page.getByLabel(/^Cable tray/).check();
+    await page.getByLabel(/^Built-in power/).check();
+    await page.getByLabel(/^Under-desk drawer/).check();
+    await page.getByLabel(/^Backboard, slate/).check();
+    await page.getByLabel(/^LED light bar/).check();
+    await expect(desc).toHaveText(
+      "Standing desk, 150 centimetre oak top, black frame, two monitors, cable tray, built-in power, under-desk drawer, slate backboard and backboard light on.",
+    );
+    // list 480 + 60 (150 cm) + 170 + 35 + 85 + 140 + 75 + 55 = 1,100 per desk, 4 desks
+    await expect(page.getByTestId("net-total")).toHaveText("$4,400.00");
+
+    const on = page.getByRole("button", { name: "Light on" });
+    const off = page.getByRole("button", { name: "Light off" });
+    await expect(on).toHaveAttribute("aria-pressed", "true");
+    await off.click();
+    await expect(off).toHaveAttribute("aria-pressed", "true");
+    await expect(desc).toContainText("backboard light off");
+    await expect(page.getByTestId("net-total")).toHaveText("$4,400.00"); // a preview, not a price change
+    await on.click();
+    await expect(desc).toContainText("backboard light on");
+
+    // the backboard cannot go while the light is on it, and the reason is shown
+    await expect(page.getByLabel(/^No backboard/)).toHaveAttribute("aria-disabled", "true");
+    await page.getByLabel(/^No light/).check();
+    await expect(page.getByTestId("light-toggle")).toHaveCount(0);
+    await page.getByLabel(/^No backboard/).check();
+    await expect(page.getByTestId("net-total")).toHaveText("$3,880.00"); // 970 per desk without the backboard and light, four desks
+    await axe(page);
+  });
+
+  test("the light shows in the static view too", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(DESK_URL);
+    await page.getByLabel(/^Backboard, sand/).check();
+    await page.getByLabel(/^LED light bar/).check();
+    await expect(page.getByTestId("desk-glow")).toBeVisible();
+    await page.getByRole("button", { name: "Light off" }).click();
+    await expect(page.getByTestId("desk-glow")).toHaveCount(0);
+  });
+
+  test("recommends a chair and a desk mat, and adds the bundle with a recorded discount", async ({
+    page,
+  }) => {
+    await page.goto("/quote-to-cash/account");
+    await expect(page.getByLabel("Company name")).not.toHaveValue("");
+    await page.goto(DESK_URL);
+    await page.getByLabel(/^Navy/).first().check(); // frame (first Navy in the form)
+    const bundle = page.getByTestId("workspace-bundle");
+    await expect(bundle.getByRole("heading", { name: "Complete the setup" })).toBeVisible();
+    await expect(bundle).toContainText("Altis Ergonomic Chair");
+    await expect(bundle).toContainText("Altis Desk Mat");
+    // the chair color follows the desk frame
+    await expect(bundle.getByLabel("Altis Ergonomic Chair color")).toHaveValue("navy");
+    await expect(bundle).toContainText("Matches the desk frame");
+    await expect(page.getByTestId("bundle-summary")).toContainText("you save");
+
+    await bundle.getByRole("button", { name: /Add desk and 2 items to order/ }).click();
+    await expect(page.getByTestId("bundle-added")).toContainText("Added the desk and 2 more items");
+
+    const orders = (await (await page.request.get("/api/v1/orders")).json()).data as any[];
+    const order = orders.at(-1);
+    expect(order.lines.map((l: any) => l.productId)).toEqual([
+      "altis-desk",
+      "altis-chair",
+      "altis-desk-mat",
+    ]);
+    expect(order.lines[0].adjust).toBeUndefined();
+    for (const l of order.lines.slice(1))
+      expect(l.adjust).toMatchObject({ discountBps: 500, discountReason: "Workspace bundle" });
+    expect(order.lines[1].selection).toEqual({ color: ["navy"] });
+    await axe(page);
   });
 
   test("falls back to a static view when WebGL is unavailable", async ({ page }) => {
@@ -155,5 +246,12 @@ test.describe("3D desk configurator", () => {
     const other = await bytes("/quote-to-cash/catalog/pinecrest-analytics");
     const desk = await bytes(DESK_URL);
     expect(desk - other).toBeGreaterThan(400_000); // three.js + R3F + drei only on the desk page
+  });
+
+  test("the catalog leads with the desk, badged as the flagship", async ({ page }) => {
+    await page.goto("/quote-to-cash/catalog");
+    const first = page.getByRole("list", { name: "Products" }).getByRole("listitem").first();
+    await expect(first).toContainText("Altis Standing Desk");
+    await expect(first).toContainText("Flagship");
   });
 });

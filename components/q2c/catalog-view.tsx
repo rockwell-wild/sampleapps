@@ -27,6 +27,7 @@ export interface CatalogSummary {
   unit: string;
   billing: "annual" | "one_time";
   listUnitMinor: number;
+  flagship?: boolean;
 }
 
 const KIND_LABEL: Record<ProductKind, string> = {
@@ -252,6 +253,7 @@ export function CatalogView({ products }: { products: CatalogSummary[] }) {
             <ProductArt productId={p.id} category={p.category} className="aspect-[16/7] w-full" />
             <div className="flex flex-1 flex-col p-6 pt-5">
               <div className="flex flex-wrap gap-2">
+                {p.flagship ? <Badge>Flagship</Badge> : null}
                 <Badge>{p.category}</Badge>
                 <Badge>{KIND_LABEL[p.kind]}</Badge>
               </div>

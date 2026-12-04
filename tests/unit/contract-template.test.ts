@@ -98,7 +98,7 @@ describe("contract generation", () => {
     line("tidewell-growth", 200, 36),
     line("tidewell-vault", 5, 48),
     line("marlowe-care", 250, 12),
-    line("altis-desk", 4, 0, { size: "w150", top: "walnut", frame: "black", accessory: "none" }),
+    line("altis-desk", 4, 0, { size: "w150", top: "walnut", frame: "black" }),
   ];
   const ord = order(lines);
   const doc = generateContractDoc({ account, order: ord, effectiveDate: "2026-12-02" });

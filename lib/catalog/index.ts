@@ -12,13 +12,15 @@ export function getProduct(id: string): Product | undefined {
 
 export function searchProducts(query: string, category?: Category): Product[] {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return PRODUCTS.filter((p) => {
+  const found = PRODUCTS.filter((p) => {
     if (category && p.category !== category) return false;
     if (terms.length === 0) return true;
     const hay =
       `${p.name} ${p.sku} ${p.description} ${p.category} ${p.kind} ${p.tags.join(" ")}`.toLowerCase();
     return terms.every((t) => hay.includes(t));
   });
+  // The flagship leads; everything else keeps catalog order.
+  return [...found.filter((p) => p.flagship), ...found.filter((p) => !p.flagship)];
 }
 
 function localizeModel(model: ConfigModel, c: Currency): ConfigModel {

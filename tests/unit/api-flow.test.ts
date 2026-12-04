@@ -127,12 +127,12 @@ describe("accounts", () => {
 });
 
 describe("catalog", () => {
-  it("lists 15 products, filters by category and query", async () => {
+  it("lists 17 products, filters by category and query", async () => {
     const all = (await call(ep.listProducts, "GET", "/api/v1/catalog/products")).body.data;
-    expect(all).toHaveLength(15);
+    expect(all).toHaveLength(17);
     const hw = (await call(ep.listProducts, "GET", "/api/v1/catalog/products?category=Hardware"))
       .body.data;
-    expect(hw.map((p: any) => p.category)).toEqual(["Hardware", "Hardware", "Hardware"]);
+    expect(hw.map((p: any) => p.category)).toEqual(Array(5).fill("Hardware"));
     const q = (await call(ep.listProducts, "GET", "/api/v1/catalog/products?query=rebate")).body
       .data;
     expect(q.map((p: any) => p.id)).toEqual(["marlowe-care"]);
@@ -192,7 +192,7 @@ describe("pricing quote", () => {
       productId: "altis-desk",
       qty: 1,
       termMonths: 0,
-      selection: { size: "w120", top: "oak", frame: "black", accessory: "cable_tray" },
+      selection: { size: "w120", top: "oak", frame: "black", features: ["cable_tray"] },
     });
     expect(bad.status).toBe(422);
     expect(bad.body.error.code).toBe("invalid_configuration");

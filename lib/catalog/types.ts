@@ -75,7 +75,18 @@ export interface Product {
   uplift?: Uplift;
   config?: ConfigModel;
   defaultSelection?: Selection;
+  /** The product the demo leads with. Listed first and badged in the catalog. */
+  flagship?: boolean;
   /** Name of the procedural 3D viewer. */
   viewer?: "desk";
+  /** Products to recommend alongside this one, at the same quantity. */
+  pairsWith?: Array<{
+    productId: string;
+    reason: string;
+    /** Selection to start from, given this product's selection. */
+    matchSelection?: "frame-color";
+  }>;
+  /** Discount on the paired products when they are added together with this one. */
+  bundleDiscountBps?: number;
   samples?: Sample[];
 }

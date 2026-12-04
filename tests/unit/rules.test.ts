@@ -148,40 +148,86 @@ describe("rules engine: desk", () => {
     size: "w150",
     top: "oak",
     frame: "black",
-    accessory: "none",
+    monitors: "none",
+    features: [],
+    backboard: "none",
+    light: "none",
     ...over,
   });
 
-  it("disables the cable tray on the 120 cm size and the drawer too", () => {
+  it("disables the cable tray, the drawer and two monitors on the 120 cm size", () => {
     const r = evaluate(desk, d({ size: "w120" }), 1);
-    expect(r.optionState["accessory:cable_tray"]!.disabled).toBe(true);
-    expect(r.optionState["accessory:cable_tray"]!.reasons).toEqual([
+    expect(r.optionState["features:cable_tray"]!.disabled).toBe(true);
+    expect(r.optionState["features:cable_tray"]!.reasons).toEqual([
       "The cable tray does not fit the 120 cm top.",
     ]);
-    expect(r.optionState["accessory:drawer"]!.disabled).toBe(true);
-    expect(r.optionState["accessory:monitor_arm"]!.disabled).toBe(false);
+    expect(r.optionState["features:drawer"]!.disabled).toBe(true);
+    expect(r.optionState["monitors:two"]!.disabled).toBe(true);
+    expect(r.optionState["monitors:one"]!.disabled).toBe(false);
   });
 
-  it("blocks shrinking the desk while the tray is selected", () => {
-    const r = evaluate(desk, d({ accessory: "cable_tray" }), 1);
+  it("blocks shrinking the desk while the tray or two monitors are selected", () => {
+    expect(
+      evaluate(desk, d({ features: ["cable_tray"] }), 1).optionState["size:w120"]!.disabled,
+    ).toBe(true);
+    const r = evaluate(desk, d({ monitors: "two" }), 1);
     expect(r.optionState["size:w120"]!.disabled).toBe(true);
     expect(r.optionState["size:w180"]!.disabled).toBe(false);
   });
 
-  it("is valid for every size, top, frame and accessory combination that passes the rules", () => {
+  it("wires built-in power through the cable tray", () => {
+    const bad = evaluate(desk, d({ features: ["power"] }), 1);
+    expect(bad.valid).toBe(false);
+    expect(bad.violations.map((v) => v.message)).toContain(
+      "Built-in power is wired through the cable tray. Add the tray first.",
+    );
+    expect(evaluate(desk, d({ features: ["power", "cable_tray"] }), 1).valid).toBe(true);
+  });
+
+  it("mounts the light on a backboard", () => {
+    const bad = evaluate(desk, d({ light: "led" }), 1);
+    expect(bad.valid).toBe(false);
+    expect(bad.violations.map((v) => v.message)).toContain(
+      "The light mounts on the backboard. Choose a backboard first.",
+    );
+    for (const backboard of ["slate", "sand", "sage"])
+      expect(evaluate(desk, d({ light: "led", backboard }), 1).valid).toBe(true);
+  });
+
+  it("accepts every combination that passes the rules, and only those", () => {
     let valid = 0;
+    let total = 0;
+    const featureSets = [
+      [],
+      ["cable_tray"],
+      ["power"],
+      ["drawer"],
+      ["cable_tray", "power"],
+      ["cable_tray", "drawer"],
+      ["power", "drawer"],
+      ["cable_tray", "power", "drawer"],
+    ];
     for (const size of ["w120", "w150", "w180"])
-      for (const top of ["oak", "walnut", "white"])
-        for (const frame of ["black", "silver", "white"])
-          for (const accessory of ["none", "cable_tray", "monitor_arm", "drawer"]) {
-            const r = evaluate(desk, { size, top, frame, accessory }, 1);
-            const expected = !(
-              size === "w120" &&
-              (accessory === "cable_tray" || accessory === "drawer")
-            );
-            expect(r.valid).toBe(expected);
-            if (r.valid) valid++;
-          }
-    expect(valid).toBe(3 * 3 * 3 * 4 - 3 * 3 * 2);
+      for (const monitors of ["none", "one", "two"])
+        for (const features of featureSets)
+          for (const backboard of ["none", "slate"])
+            for (const light of ["none", "led"]) {
+              total++;
+              const r = evaluate(desk, d({ size, monitors, features, backboard, light }), 1);
+              const expected =
+                !(
+                  size === "w120" &&
+                  (features.includes("cable_tray") || features.includes("drawer"))
+                ) &&
+                !(size === "w120" && monitors === "two") &&
+                !(features.includes("power") && !features.includes("cable_tray")) &&
+                !(light === "led" && backboard === "none");
+              expect(r.valid, JSON.stringify({ size, monitors, features, backboard, light })).toBe(
+                expected,
+              );
+              if (r.valid) valid++;
+            }
+    expect(total).toBe(3 * 3 * 8 * 2 * 2);
+    expect(valid).toBeGreaterThan(0);
   });
 });

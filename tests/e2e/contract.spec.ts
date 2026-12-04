@@ -66,7 +66,7 @@ test.describe("contract generation", () => {
         productId: "altis-desk",
         qty: 4,
         termMonths: 0,
-        selection: { size: "w150", top: "walnut", frame: "black", accessory: "none" },
+        selection: { size: "w150", top: "walnut", frame: "black" },
       },
     });
 

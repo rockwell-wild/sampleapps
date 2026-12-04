@@ -1,10 +1,10 @@
 import { CatalogView } from "@/components/q2c/catalog-view";
-import { PRODUCTS } from "@/lib/catalog";
+import { searchProducts } from "@/lib/catalog";
 
 export const metadata = { title: "Catalog | Quote-to-Cash" };
 
 export default function Page() {
-  const products = PRODUCTS.map((p) => ({
+  const products = searchProducts("").map((p) => ({
     id: p.id,
     sku: p.sku,
     name: p.name,
@@ -14,6 +14,7 @@ export default function Page() {
     unit: p.unit,
     billing: p.billing,
     listUnitMinor: p.listUnitMinor,
+    flagship: p.flagship === true,
   }));
   return <CatalogView products={products} />;
 }

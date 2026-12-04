@@ -45,6 +45,25 @@ const MOTIFS: Record<string, React.ReactNode> = {
       <path d="M160 100v4M146 104h28" {...S} />
     </>
   ),
+  // Task chair: back, seat, stem and a five-point base.
+  "altis-chair": (
+    <>
+      <rect x="128" y="44" width="64" height="58" rx="14" {...F} />
+      <rect x="116" y="108" width="88" height="16" rx="8" {...F} />
+      <path d="M160 124v22M126 156h68M140 146l-14 10M180 146l14 10" {...S} />
+      <circle cx="124" cy="160" r="4" {...D} />
+      <circle cx="196" cy="160" r="4" {...D} />
+      <circle cx="160" cy="160" r="4" {...D} />
+    </>
+  ),
+  // Desk mat: a long rounded felt with a keyboard on it.
+  "altis-desk-mat": (
+    <>
+      <rect x="66" y="82" width="188" height="64" rx="12" {...F} />
+      <rect x="104" y="100" width="112" height="22" rx="5" {...D} opacity="0.85" />
+      <path d="M118 111h84" stroke="var(--art-fill)" strokeWidth="3" strokeDasharray="4 6" />
+    </>
+  ),
   // Ramp deal: three rising steps.
   "tidewell-growth": (
     <>
