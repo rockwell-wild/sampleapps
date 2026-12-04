@@ -13,6 +13,9 @@ const FILE_KEY: Record<Kind, string> = {
   note: "notes",
   obligation: "obligations",
   flow: "flows",
+  objdef: "customObjects",
+  objrec: "customRecords",
+  navcfg: "navigation",
 };
 
 /** GET /api/v1/export: everything in this demo session as one JSON document. Live records only. */

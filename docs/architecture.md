@@ -132,6 +132,14 @@ A developer panel that shows every API call as it happens: method, path, status 
 
 **Copy as cURL** builds a runnable command with the method, URL, headers and body, single-quote-escaped. The session cookie is `httpOnly` and unreadable by script, so it is a placeholder to fill in.
 
+## Admin: Object Manager and navigation (`lib/objects`, `lib/nav`, `components/q2c/admin`)
+
+Custom objects are data, not code. An `ObjectDef` (kind `objdef`) holds a label, plural, an API name (checked against the app's own route names) and up to 25 typed fields (`lib/objects/types.ts`); an `ObjectRecord` (kind `objrec`) holds a name and a `values` map. `validateValues` is the one validator, used by the endpoints and unit tested: it coerces numbers, rejects unknown keys, checks picklist membership, real dates, emails, http(s) URLs and that a lookup points at an account that exists. A field's type cannot change once it exists (records already hold values of that type); labels, required and picklist values can. Limits: 8 objects, 25 fields, 100 records per object, and the session-wide 200 record cap still applies. Endpoints: `/api/v1/objects` (+ `/:id`, `/:id/records`, readable by id or API name) and `/api/v1/records/:id`.
+
+The list page is the shared `DataList`, so every custom object sorts, filters and groups like the standard ones. `SortableList` (`components/ui/sortable-list.tsx`) is the reusable drag and drop list: a grip with native HTML5 drag and drop, plus Move up and Move down buttons that call the same reorder, so keyboard and touch users have the same ability. It orders both fields and navigation.
+
+Navigation is configuration: `NavConfig {order, hidden, labels}` stored as one `navcfg` record, resolved by `resolveNav` against the standard items plus one item per custom object (so a new object always appears and a deleted one disappears). `GET/PUT/DELETE /api/v1/admin/navigation`. The sidebar loads it and refreshes on a `q2c:nav-changed` event. Settings cannot be hidden and Admin is pinned below the list, so there is always a way back to the admin pages.
+
 ## Assistant (`app/api/chat`, `lib/chat`, `components/q2c/chat`)
 
 A tool-calling chatbot built with the Vercel AI SDK (v7) and the direct `@ai-sdk/groq` provider, authenticated with `GROQ_API_KEY`. The key is read in one server-only function (`lib/chat/model.ts`), never logged, never sent to the browser, and never included in a response.

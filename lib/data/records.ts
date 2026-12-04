@@ -23,6 +23,9 @@ export const KINDS = [
   "note",
   "obligation",
   "flow",
+  "objdef",
+  "objrec",
+  "navcfg",
 ] as const;
 export type Kind = (typeof KINDS)[number];
 

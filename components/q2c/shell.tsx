@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Boxes,
   FileSignature,
@@ -19,10 +19,13 @@ import {
   Wrench,
   ClipboardCheck,
   Play,
+  ShieldCheck,
+  Shapes,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/api/client";
+import { NAV_CHANGED } from "@/components/q2c/admin/admin-nav-bus";
+import { resolveNav, type NavIcon, type ResolvedNavItem } from "@/lib/nav/items";
 import { usePanelInsets } from "@/components/q2c/api-panel/panel-insets";
 import { DemoPlayer } from "@/components/q2c/demo-player";
 import { useDemo } from "@/lib/q2c/demo";
@@ -42,19 +45,68 @@ const ApiPanel = dynamic(
   },
 );
 
-const NAV = [
-  { href: "/quote-to-cash", label: "Overview", icon: LayoutDashboard, ready: true },
-  { href: "/quote-to-cash/accounts", label: "Accounts", icon: UserRound, ready: true },
-  { href: "/quote-to-cash/orders", label: "Orders", icon: ListOrdered, ready: true },
-  { href: "/quote-to-cash/catalog", label: "Catalog", icon: Boxes, ready: true },
-  { href: "/quote-to-cash/contracts", label: "Contracts", icon: FileSignature, ready: true },
-  { href: "/quote-to-cash/assets", label: "Assets", icon: PackageCheck, ready: true },
-  { href: "/quote-to-cash/amendments", label: "Amendments", icon: Wrench, ready: true },
-  { href: "/quote-to-cash/obligations", label: "Obligations", icon: ClipboardCheck, ready: true },
-  { href: "/quote-to-cash/tasks", label: "Tasks", icon: ListChecks, ready: true },
-  { href: "/quote-to-cash/bin", label: "Recycle bin", icon: Trash2, ready: true },
-  { href: "/quote-to-cash/settings", label: "Settings", icon: SettingsIcon, ready: true },
-] as const;
+const ICONS: Record<NavIcon, typeof Home> = {
+  overview: LayoutDashboard,
+  accounts: UserRound,
+  orders: ListOrdered,
+  catalog: Boxes,
+  contracts: FileSignature,
+  assets: PackageCheck,
+  amendments: Wrench,
+  obligations: ClipboardCheck,
+  tasks: ListChecks,
+  bin: Trash2,
+  settings: SettingsIcon,
+  object: Shapes,
+};
+
+/** The sidebar as configured under Admin, Navigation. Starts as the default order until it loads. */
+function useNavItems(): ResolvedNavItem[] {
+  const [items, setItems] = useState<ResolvedNavItem[]>(() =>
+    resolveNav({ order: [], hidden: [], labels: {} }, []),
+  );
+  const load = useCallback(() => {
+    apiFetch<{ items: ResolvedNavItem[] }>("/api/v1/admin/navigation")
+      .then((r) => setItems(r.items))
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    load();
+    window.addEventListener(NAV_CHANGED, load);
+    return () => window.removeEventListener(NAV_CHANGED, load);
+  }, [load]);
+  return items;
+}
+
+function NavLink({
+  href,
+  label,
+  Icon,
+  pathname,
+}: {
+  href: string;
+  label: string;
+  Icon: typeof Home;
+  pathname: string;
+}) {
+  const active =
+    pathname === href || (href !== "/quote-to-cash" && pathname.startsWith(`${href}/`));
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors",
+        active
+          ? "bg-muted font-semibold text-foreground"
+          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+      )}
+    >
+      <Icon aria-hidden className="size-4" />
+      {label}
+    </Link>
+  );
+}
 
 export function QtcShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -62,6 +114,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
   const settings = useSettings();
+  const navItems = useNavItems().filter((i) => !i.hidden);
   const panelInsets = usePanelInsets();
   const insets = settings.apiPanel ? panelInsets : undefined;
 
@@ -96,39 +149,24 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
         </div>
         <nav aria-label="Quote-to-Cash" className="px-2 pb-3 md:pb-6">
           <ul className="flex gap-1 relative overflow-x-auto md:flex-col">
-            {NAV.map((item) => {
-              const active =
-                pathname === item.href ||
-                (item.href !== "/quote-to-cash" && pathname.startsWith(`${item.href}/`));
-              const Icon = item.icon;
-              const cls = cn(
-                "flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors",
-                active
-                  ? "bg-muted font-semibold text-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                !item.ready && "text-muted-foreground",
-              );
-              return (
-                <li key={item.href}>
-                  {item.ready ? (
-                    <Link
-                      href={item.href}
-                      aria-current={active ? "page" : undefined}
-                      className={cls}
-                    >
-                      <Icon aria-hidden className="size-4" />
-                      {item.label}
-                    </Link>
-                  ) : (
-                    <span aria-disabled="true" className={cn(cls, "cursor-not-allowed")}>
-                      <Icon aria-hidden className="size-4" />
-                      {item.label}
-                      <Badge className="ml-auto">Soon</Badge>
-                    </span>
-                  )}
-                </li>
-              );
-            })}
+            {navItems.map((item) => (
+              <li key={item.key}>
+                <NavLink
+                  href={item.href}
+                  label={item.label}
+                  Icon={ICONS[item.icon]}
+                  pathname={pathname}
+                />
+              </li>
+            ))}
+            <li className="md:mt-3 md:border-t md:border-border md:pt-3">
+              <NavLink
+                href="/quote-to-cash/admin"
+                label="Admin"
+                Icon={ShieldCheck}
+                pathname={pathname}
+              />
+            </li>
           </ul>
         </nav>
       </aside>

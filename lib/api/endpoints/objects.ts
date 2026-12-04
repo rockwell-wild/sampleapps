@@ -1,0 +1,308 @@
+import "server-only";
+import { z } from "zod";
+import type { Account } from "@/lib/accounts/schema";
+import { ApiError, notFound } from "@/lib/api/errors";
+import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
+import { deleteRecord, getRecord, listRecords, newId, putRecord } from "@/lib/data/records";
+import {
+  API_NAME,
+  FIELD_ID,
+  FIELD_TYPES,
+  MAX_FIELDS,
+  MAX_OBJECTS,
+  MAX_OPTIONS,
+  MAX_RECORDS_PER_OBJECT,
+  RESERVED_API_NAMES,
+  validateValues,
+  type FieldDef,
+  type ObjectDef,
+  type ObjectRecord,
+} from "@/lib/objects/types";
+
+const now = () => new Date().toISOString();
+
+const fieldSchema = z.strictObject({
+  id: z.string().regex(FIELD_ID),
+  label: z.string().trim().min(1).max(40),
+  type: z.enum(FIELD_TYPES),
+  required: z.boolean(),
+  options: z.array(z.string().trim().min(1).max(40)).max(MAX_OPTIONS).optional(),
+});
+
+/** Picklists need values; nothing else may carry them. Field ids are unique. */
+function checkFields(fields: FieldDef[]): FieldDef[] {
+  const ids = new Set<string>();
+  for (const f of fields) {
+    if (ids.has(f.id)) throw new ApiError(422, "validation_failed", `Duplicate field "${f.id}"`);
+    ids.add(f.id);
+    if (f.type === "picklist") {
+      const opts = [...new Set(f.options ?? [])];
+      if (opts.length < 1)
+        throw new ApiError(422, "validation_failed", `Add at least one value to "${f.label}"`);
+      f.options = opts;
+    } else delete f.options;
+  }
+  return fields;
+}
+
+const common = {
+  label: z.string().trim().min(1).max(40),
+  plural: z.string().trim().min(1).max(40),
+  description: z.string().trim().max(300),
+};
+
+async function loadObject(ctx: HandlerCtx, id: string): Promise<ObjectDef> {
+  const o = await getRecord<ObjectDef>(ctx, "objdef", id);
+  if (!o) throw notFound("Object");
+  return o;
+}
+
+export const listObjects = defineEndpoint({
+  name: "objects.list",
+  method: "GET",
+  path: "/api/v1/objects",
+  async run(ctx) {
+    const [defs, recs] = await Promise.all([
+      listRecords<ObjectDef>(ctx, "objdef"),
+      listRecords<ObjectRecord>(ctx, "objrec"),
+    ]);
+    return json({
+      data: defs.map((d) => ({
+        ...d,
+        recordCount: recs.filter((r) => r.objectId === d.id).length,
+      })),
+    });
+  },
+});
+
+export const createObject = defineEndpoint({
+  name: "objects.create",
+  method: "POST",
+  path: "/api/v1/objects",
+  input: z.strictObject({
+    api: z.string().regex(API_NAME),
+    ...common,
+    fields: z.array(fieldSchema).max(MAX_FIELDS).default([]),
+  }),
+  async run(ctx, input) {
+    const existing = await listRecords<ObjectDef>(ctx, "objdef");
+    if (existing.length >= MAX_OBJECTS)
+      throw new ApiError(409, "limit_reached", `At most ${MAX_OBJECTS} custom objects`);
+    if (RESERVED_API_NAMES.includes(input.api))
+      throw new ApiError(
+        422,
+        "validation_failed",
+        `"${input.api}" is used by the app. Pick another name.`,
+      );
+    if (existing.some((o) => o.api === input.api))
+      throw new ApiError(409, "conflict", `An object named "${input.api}" already exists`);
+    const t = now();
+    const def: ObjectDef = {
+      id: newId("obj"),
+      api: input.api,
+      label: input.label,
+      plural: input.plural,
+      description: input.description,
+      fields: checkFields(input.fields),
+      createdAt: t,
+      updatedAt: t,
+    };
+    await putRecord(ctx, "objdef", def, true);
+    return json(def, 201);
+  },
+});
+
+export const getObject = defineEndpoint({
+  name: "objects.get",
+  method: "GET",
+  path: "/api/v1/objects/:id",
+  async run(ctx) {
+    // Reachable by id or by API name, so pages can use the readable URL.
+    const id = ctx.params.id!;
+    const defs = await listRecords<ObjectDef>(ctx, "objdef");
+    const def = defs.find((d) => d.id === id || d.api === id);
+    if (!def) throw notFound("Object");
+    return json(def);
+  },
+});
+
+export const patchObject = defineEndpoint({
+  name: "objects.patch",
+  method: "PATCH",
+  path: "/api/v1/objects/:id",
+  input: z.strictObject({
+    label: common.label.optional(),
+    plural: common.plural.optional(),
+    description: common.description.optional(),
+    fields: z.array(fieldSchema).max(MAX_FIELDS).optional(),
+  }),
+  async run(ctx, input) {
+    const def = await loadObject(ctx, ctx.params.id!);
+    if (Object.keys(input).length === 0)
+      throw new ApiError(422, "validation_failed", "Nothing to change");
+    let fields = def.fields;
+    if (input.fields) {
+      fields = checkFields(input.fields);
+      // A field's type is fixed once it exists: records already hold values of that type.
+      for (const old of def.fields) {
+        const next = fields.find((f) => f.id === old.id);
+        if (next && next.type !== old.type)
+          throw new ApiError(
+            422,
+            "validation_failed",
+            `The type of "${old.label}" cannot change. Add a new field instead.`,
+          );
+      }
+    }
+    const next: ObjectDef = {
+      ...def,
+      label: input.label ?? def.label,
+      plural: input.plural ?? def.plural,
+      description: input.description ?? def.description,
+      fields,
+      updatedAt: now(),
+    };
+    await putRecord(ctx, "objdef", next, false);
+    return json(next);
+  },
+});
+
+export const deleteObject = defineEndpoint({
+  name: "objects.delete",
+  method: "DELETE",
+  path: "/api/v1/objects/:id",
+  async run(ctx) {
+    const def = await loadObject(ctx, ctx.params.id!);
+    const recs = (await listRecords<ObjectRecord>(ctx, "objrec")).filter(
+      (r) => r.objectId === def.id,
+    );
+    for (const r of recs) await deleteRecord(ctx, "objrec", r.id);
+    await deleteRecord(ctx, "objdef", def.id);
+    return json({ ok: true, recordsDeleted: recs.length });
+  },
+});
+
+/* -------------------------------- records -------------------------------- */
+
+const recordBody = z.strictObject({
+  name: z.string().trim().min(1).max(120),
+  values: z.record(z.string(), z.unknown()).default({}),
+});
+
+/** Looked-up accounts must exist in this session. */
+async function checkLookups(ctx: HandlerCtx, def: ObjectDef, values: ObjectRecord["values"]) {
+  for (const f of def.fields) {
+    const v = values[f.id];
+    if (
+      f.type === "lookup" &&
+      typeof v === "string" &&
+      !(await getRecord<Account>(ctx, "account", v))
+    )
+      throw new ApiError(422, "validation_failed", "Invalid values", {
+        errors: { [f.id]: "Account not found" },
+      });
+  }
+}
+
+function invalid(errors: Record<string, string>): never {
+  throw new ApiError(422, "validation_failed", "Invalid values", { errors });
+}
+
+export const listObjectRecords = defineEndpoint({
+  name: "objects.records.list",
+  method: "GET",
+  path: "/api/v1/objects/:id/records",
+  async run(ctx) {
+    const defs = await listRecords<ObjectDef>(ctx, "objdef");
+    const def = defs.find((d) => d.id === ctx.params.id || d.api === ctx.params.id);
+    if (!def) throw notFound("Object");
+    const recs = (await listRecords<ObjectRecord>(ctx, "objrec")).filter(
+      (r) => r.objectId === def.id,
+    );
+    return json({ data: recs });
+  },
+});
+
+export const createObjectRecord = defineEndpoint({
+  name: "objects.records.create",
+  method: "POST",
+  path: "/api/v1/objects/:id/records",
+  input: recordBody,
+  async run(ctx, input) {
+    const def = await loadObject(ctx, ctx.params.id!);
+    const mine = (await listRecords<ObjectRecord>(ctx, "objrec")).filter(
+      (r) => r.objectId === def.id,
+    );
+    if (mine.length >= MAX_RECORDS_PER_OBJECT)
+      throw new ApiError(
+        409,
+        "limit_reached",
+        `At most ${MAX_RECORDS_PER_OBJECT} records per object`,
+      );
+    const { values, errors } = validateValues(def.fields, input.values);
+    if (Object.keys(errors).length) invalid(errors);
+    await checkLookups(ctx, def, values);
+    const t = now();
+    const rec: ObjectRecord = {
+      id: newId("rec"),
+      objectId: def.id,
+      name: input.name,
+      values,
+      createdAt: t,
+      updatedAt: t,
+    };
+    await putRecord(ctx, "objrec", rec, true);
+    return json(rec, 201);
+  },
+});
+
+export const getObjectRecord = defineEndpoint({
+  name: "objects.records.get",
+  method: "GET",
+  path: "/api/v1/records/:id",
+  async run(ctx) {
+    const rec = await getRecord<ObjectRecord>(ctx, "objrec", ctx.params.id!);
+    if (!rec) throw notFound("Record");
+    return json(rec);
+  },
+});
+
+export const patchObjectRecord = defineEndpoint({
+  name: "objects.records.patch",
+  method: "PATCH",
+  path: "/api/v1/records/:id",
+  input: z.strictObject({
+    name: z.string().trim().min(1).max(120).optional(),
+    values: z.record(z.string(), z.unknown()).optional(),
+  }),
+  async run(ctx, input) {
+    const rec = await getRecord<ObjectRecord>(ctx, "objrec", ctx.params.id!);
+    if (!rec) throw notFound("Record");
+    if (input.name === undefined && input.values === undefined)
+      throw new ApiError(422, "validation_failed", "Nothing to change");
+    const def = await loadObject(ctx, rec.objectId);
+    const merged = { ...rec.values, ...(input.values ?? {}) };
+    const { values, errors } = validateValues(def.fields, merged);
+    if (Object.keys(errors).length) invalid(errors);
+    await checkLookups(ctx, def, values);
+    const next: ObjectRecord = {
+      ...rec,
+      name: input.name ?? rec.name,
+      values,
+      updatedAt: now(),
+    };
+    await putRecord(ctx, "objrec", next, false);
+    return json(next);
+  },
+});
+
+export const deleteObjectRecord = defineEndpoint({
+  name: "objects.records.delete",
+  method: "DELETE",
+  path: "/api/v1/records/:id",
+  async run(ctx) {
+    if (!(await getRecord<ObjectRecord>(ctx, "objrec", ctx.params.id!))) throw notFound("Record");
+    await deleteRecord(ctx, "objrec", ctx.params.id!);
+    return json({ ok: true });
+  },
+});
