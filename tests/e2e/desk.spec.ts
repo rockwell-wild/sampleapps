@@ -141,6 +141,10 @@ test.describe("3D desk configurator", () => {
     // the chair color follows the desk frame
     await expect(bundle.getByLabel("Altis Ergonomic Chair color")).toHaveValue("navy");
     await expect(bundle).toContainText("Matches the desk frame");
+    // Recommended, not assumed: nothing is ticked until you choose.
+    await expect(bundle.getByRole("checkbox", { name: /Altis Ergonomic Chair/ })).not.toBeChecked();
+    await bundle.getByRole("checkbox", { name: /Altis Ergonomic Chair/ }).check();
+    await bundle.getByRole("checkbox", { name: /Altis Desk Mat/ }).check();
     await expect(page.getByTestId("bundle-summary")).toContainText("you save");
 
     await bundle.getByRole("button", { name: /Add desk and 2 items to order/ }).click();
@@ -328,5 +332,56 @@ test.describe("3D desk configurator", () => {
     await page.getByRole("button", { name: "Light off" }).click();
     // no frames in between: the very next read is already settled
     await expect(canvas).toHaveAttribute("data-light", "0.00", { timeout: 1000 });
+  });
+});
+
+test.describe("scenes, extras and swatches", () => {
+  test("background scenes switch, and the chair and mat appear in the description", async ({
+    page,
+  }) => {
+    await page.goto(`${DESK_URL}?build=studio`);
+    await expect(page.getByTestId("desk-canvas").locator("canvas")).toBeVisible();
+    const picker = page.getByTestId("scene-picker");
+    for (const name of ["Light", "Dark", "Home office", "Bedroom"]) {
+      const b = picker.getByRole("button", { name });
+      await b.click();
+      await expect(b).toHaveAttribute("aria-pressed", "true");
+    }
+    const desc = page.getByTestId("desk-description");
+    const bundle = page.getByTestId("workspace-bundle");
+    // Nothing is in the preview until it is ticked.
+    await expect(desc).not.toContainText("chair");
+    await bundle.getByRole("checkbox", { name: /Altis Ergonomic Chair/ }).check();
+    await bundle.getByRole("checkbox", { name: /Altis Desk Mat/ }).check();
+    await expect(desc).toContainText("an office chair");
+    await expect(desc).toContainText("a desk mat");
+    await bundle.getByRole("checkbox", { name: /Altis Desk Mat/ }).uncheck();
+    await expect(desc).not.toContainText("a desk mat");
+    await bundle.getByRole("checkbox", { name: /Altis Ergonomic Chair/ }).uncheck();
+    await expect(desc).not.toContainText("chair");
+    await axe(page);
+  });
+
+  test("every finish option shows its colour", async ({ page }) => {
+    await page.goto(DESK_URL);
+    const top = page.getByRole("group", { name: /Top finish/ });
+    await expect(top.getByTestId("swatch")).toHaveCount(5);
+    await expect(
+      page.getByRole("group", { name: /Frame color/ }).getByTestId("swatch"),
+    ).toHaveCount(5);
+    const oak = await top
+      .getByTestId("swatch")
+      .first()
+      .evaluate((e) => getComputedStyle(e).backgroundColor);
+    expect(oak).toBe("rgb(199, 154, 98)");
+  });
+
+  test("a wider size changes the desk's width, not its height", async ({ page }) => {
+    await page.goto(DESK_URL);
+    const desc = page.getByTestId("desk-description");
+    await page.getByLabel(/^120 cm/).check();
+    await expect(desc).toContainText("120 centimetre");
+    await page.getByLabel(/^180 cm/).check();
+    await expect(desc).toContainText("180 centimetre");
   });
 });

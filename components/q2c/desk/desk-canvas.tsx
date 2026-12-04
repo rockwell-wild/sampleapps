@@ -6,13 +6,20 @@ import * as THREE from "three";
 import { OrbitControls } from "@react-three/drei";
 import { LIGHT_COLOR, type DeskModel } from "@/lib/desk/model";
 import { levelOf, lightAt, step } from "@/lib/desk/light-curve";
+import { LEFT_WALL_X, ROOMS, TONE, WALL_Z, type SceneId } from "@/lib/desk/scenes";
 
 export type CameraPreset = "perspective" | "front" | "side" | "top";
 
 const TARGET: [number, number, number] = [0, 0.55, 0];
 
-function presetPosition(preset: CameraPreset, widthM: number): [number, number, number] {
-  const k = Math.max(1, widthM / 1.5);
+/**
+ * One fixed camera distance, sized for the widest desk, so choosing a wider top makes the desk wider
+ * on screen and leaves its height alone.
+ */
+const FIT = 1.2;
+
+function presetPosition(preset: CameraPreset): [number, number, number] {
+  const k = FIT;
   switch (preset) {
     case "front":
       return [0, 0.8, 3.4 * k];
@@ -25,16 +32,16 @@ function presetPosition(preset: CameraPreset, widthM: number): [number, number, 
   }
 }
 
-function CameraRig({ preset, widthM }: { preset: CameraPreset; widthM: number }) {
+function CameraRig({ preset }: { preset: CameraPreset }) {
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls) as { update?: () => void } | null;
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
-    camera.position.set(...presetPosition(preset, widthM));
+    camera.position.set(...presetPosition(preset));
     camera.lookAt(...TARGET);
     controls?.update?.();
     invalidate();
-  }, [preset, widthM, camera, controls, invalidate]);
+  }, [preset, camera, controls, invalidate]);
   return null;
 }
 
@@ -54,15 +61,18 @@ function Parts({ model }: { model: DeskModel }) {
           ) : (
             <cylinderGeometry args={[p.size[0], p.size[0], p.size[1], 24]} />
           )}
-          <meshStandardMaterial color={p.color} metalness={p.metalness} roughness={p.roughness} />
+          {p.unlit ? (
+            <meshBasicMaterial color={p.color} />
+          ) : (
+            <meshStandardMaterial color={p.color} metalness={p.metalness} roughness={p.roughness} />
+          )}
         </mesh>
       ))}
     </group>
   );
 }
 
-const DAY = new THREE.Color("#eef1f5");
-const MID = new THREE.Color("#3f4a5c"); // a cool blue-grey halfway, so the dimming never turns muddy
+// Each scene has its own day colour and a cool blue-grey halfway, so the dimming never turns muddy.
 const DUSK = new THREE.Color("#14181e");
 const AMBER = new THREE.Color("#ff9d4d");
 const WARM = new THREE.Color(LIGHT_COLOR);
@@ -100,6 +110,7 @@ function applyLight(
   scene: THREE.Scene,
   canvas: HTMLCanvasElement,
   level: number,
+  tone: { day: THREE.Color; mid: THREE.Color; dim: number },
   o: {
     ambient: React.RefObject<THREE.AmbientLight | null>;
     key: React.RefObject<THREE.DirectionalLight | null>;
@@ -111,12 +122,12 @@ function applyLight(
   },
 ) {
   const L = lightAt(level);
-  if (L.dusk < 0.5) BG.copy(DAY).lerp(MID, L.dusk * 2);
-  else BG.copy(MID).lerp(DUSK, (L.dusk - 0.5) * 2);
+  if (L.dusk < 0.5) BG.copy(tone.day).lerp(tone.mid, L.dusk * 2);
+  else BG.copy(tone.mid).lerp(DUSK, (L.dusk - 0.5) * 2);
   scene.background = BG;
-  if (o.ambient.current) o.ambient.current.intensity = L.ambient;
-  if (o.key.current) o.key.current.intensity = L.key;
-  if (o.fill.current) o.fill.current.intensity = L.fill;
+  if (o.ambient.current) o.ambient.current.intensity = L.ambient * tone.dim;
+  if (o.key.current) o.key.current.intensity = L.key * tone.dim;
+  if (o.fill.current) o.fill.current.intensity = L.fill * tone.dim;
   TINT.copy(AMBER).lerp(WARM, L.warmth);
   for (const pl of [o.p1.current, o.p2.current])
     if (pl) {
@@ -153,7 +164,21 @@ function applyLight(
  * (see lib/desk/light-curve.ts). It only ticks while the level is moving: the scene is otherwise idle
  * (frameloop="demand"), so there is no loop to burn battery.
  */
-function LightRig({ model, lit, reduced }: { model: DeskModel; lit: boolean; reduced: boolean }) {
+function LightRig({
+  model,
+  lit,
+  reduced,
+  scene: sceneId,
+}: {
+  model: DeskModel;
+  lit: boolean;
+  reduced: boolean;
+  scene: SceneId;
+}) {
+  const tone = useMemo(() => {
+    const t = TONE[sceneId];
+    return { day: new THREE.Color(t.day), mid: new THREE.Color(t.mid), dim: t.dim };
+  }, [sceneId]);
   const invalidate = useThree((st) => st.invalidate);
   const bar = model.parts.find((p) => p.id === "light-bar");
   const target: 0 | 1 = lit && bar ? 1 : 0;
@@ -172,12 +197,12 @@ function LightRig({ model, lit, reduced }: { model: DeskModel; lit: boolean; red
   useEffect(() => {
     rising.current = target === 1;
     invalidate();
-  }, [target, invalidate, model]);
+  }, [target, invalidate, model, sceneId]);
 
   useFrame(({ scene, gl }, dt) => {
     const next = step(raw.current, target, Math.min(dt, 0.05), reduced);
     raw.current = next;
-    applyLight(scene, gl.domElement, levelOf(next, rising.current), {
+    applyLight(scene, gl.domElement, levelOf(next, rising.current), tone, {
       ambient,
       key,
       fill,
@@ -212,7 +237,7 @@ function LightRig({ model, lit, reduced }: { model: DeskModel; lit: boolean; red
   const top = by - bar.size[1] / 2;
   const deskY = model.heightM;
   const wallH = top - deskY - 0.01;
-  const faceZ = bz - bar.size[2] / 2 - 0.0005; // just in front of the backboard's face
+  const faceZ = bz - bar.size[2] / 2 + 0.001; // just in front of the backboard's face, never behind it
   return (
     <>
       {lights}
@@ -262,6 +287,49 @@ function LightRig({ model, lit, reduced }: { model: DeskModel; lit: boolean; red
   );
 }
 
+/** A room built from a few boxes: floor, back wall, left wall and props. Lit like everything else. */
+function Room({ id }: { id: "office" | "bedroom" }) {
+  const r = ROOMS[id];
+  return (
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[12, 12]} />
+        <meshStandardMaterial color={r.floor} roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 1.6, WALL_Z - 0.01]} receiveShadow>
+        <planeGeometry args={[12, 3.2]} />
+        <meshStandardMaterial color={r.wall} roughness={1} />
+      </mesh>
+      <mesh position={[LEFT_WALL_X, 1.6, 2]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <planeGeometry args={[12, 3.2]} />
+        <meshStandardMaterial color={r.wall} roughness={1} />
+      </mesh>
+      {r.props.map((p) => (
+        <mesh
+          key={p.id}
+          name={`room-${p.id}`}
+          position={p.position as [number, number, number]}
+          castShadow
+          receiveShadow
+        >
+          {p.kind === "box" ? (
+            <boxGeometry args={p.size as [number, number, number]} />
+          ) : p.kind === "cylinder" ? (
+            <cylinderGeometry args={[p.size[0]!, p.size[0]!, p.size[1]!, 24]} />
+          ) : (
+            <sphereGeometry args={[p.size[0]!, 24, 16]} />
+          )}
+          {p.unlit ? (
+            <meshBasicMaterial color={p.color} />
+          ) : (
+            <meshStandardMaterial color={p.color} roughness={0.85} />
+          )}
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 /**
  * Procedural-geometry desk scene. No external model, texture or HDR files are loaded.
  * frameloop="demand": renders only when options, the camera preset, the orbit controls or the light
@@ -272,13 +340,16 @@ export default function DeskCanvas({
   preset,
   lightOn,
   reduced,
+  scene = "light",
 }: {
   /** Built with the light off: the canvas animates the light itself, so the bar never pops. */
   model: DeskModel;
   preset: CameraPreset;
   lightOn: boolean;
   reduced: boolean;
+  scene?: SceneId;
 }) {
+  const room = scene === "office" || scene === "bedroom" ? scene : null;
   return (
     <Canvas
       frameloop="demand"
@@ -288,18 +359,27 @@ export default function DeskCanvas({
         fov: 40,
         near: 0.1,
         far: 50,
-        position: presetPosition("perspective", model.widthM),
+        position: presetPosition("perspective"),
       }}
       gl={{ antialias: true, powerPreference: "low-power" }}
     >
       <color attach="background" args={["#eef1f5"]} />
       <Parts model={model} />
-      <LightRig model={model} lit={lightOn} reduced={reduced} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
-        <planeGeometry args={[12, 12]} />
-        <shadowMaterial opacity={0.22} />
-      </mesh>
-      <gridHelper name="grid" args={[8, 16, "#aab2bd", "#d3d9e0"]} position={[0, 0.001, 0]} />
+      <LightRig model={model} lit={lightOn} reduced={reduced} scene={scene} />
+      {room ? <Room id={room} /> : null}
+      {room ? null : (
+        <>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
+            <planeGeometry args={[12, 12]} />
+            <shadowMaterial opacity={scene === "dark" ? 0.5 : 0.22} />
+          </mesh>
+          <gridHelper
+            name="grid"
+            args={scene === "dark" ? [8, 16, "#3a424d", "#2a3038"] : [8, 16, "#aab2bd", "#d3d9e0"]}
+            position={[0, 0.001, 0]}
+          />
+        </>
+      )}
       <OrbitControls
         makeDefault
         target={TARGET}
@@ -309,7 +389,7 @@ export default function DeskCanvas({
         maxDistance={7}
         maxPolarAngle={Math.PI / 2 - 0.02}
       />
-      <CameraRig preset={preset} widthM={model.widthM} />
+      <CameraRig preset={preset} />
     </Canvas>
   );
 }

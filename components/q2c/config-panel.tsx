@@ -90,6 +90,14 @@ export function ConfigPanel({
                             );
                         }}
                       />
+                      {opt.swatch ? (
+                        <span
+                          aria-hidden
+                          data-testid="swatch"
+                          className="mt-0.5 size-5 shrink-0 rounded-full border border-black/20"
+                          style={{ backgroundColor: opt.swatch }}
+                        />
+                      ) : null}
                       <span className="flex-1">
                         <span className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
                           {opt.label}

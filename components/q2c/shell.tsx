@@ -41,14 +41,14 @@ const ApiPanel = dynamic(
 
 const NAV = [
   { href: "/quote-to-cash", label: "Overview", icon: LayoutDashboard, ready: true },
-  { href: "/quote-to-cash/tasks", label: "Tasks", icon: ListChecks, ready: true },
-  { href: "/quote-to-cash/obligations", label: "Obligations", icon: ClipboardCheck, ready: true },
   { href: "/quote-to-cash/accounts", label: "Accounts", icon: UserRound, ready: true },
-  { href: "/quote-to-cash/catalog", label: "Catalog", icon: Boxes, ready: true },
   { href: "/quote-to-cash/orders", label: "Orders", icon: ListOrdered, ready: true },
+  { href: "/quote-to-cash/catalog", label: "Catalog", icon: Boxes, ready: true },
   { href: "/quote-to-cash/contracts", label: "Contracts", icon: FileSignature, ready: true },
   { href: "/quote-to-cash/assets", label: "Assets", icon: PackageCheck, ready: true },
   { href: "/quote-to-cash/amendments", label: "Amendments", icon: Wrench, ready: true },
+  { href: "/quote-to-cash/obligations", label: "Obligations", icon: ClipboardCheck, ready: true },
+  { href: "/quote-to-cash/tasks", label: "Tasks", icon: ListChecks, ready: true },
   { href: "/quote-to-cash/bin", label: "Recycle bin", icon: Trash2, ready: true },
   { href: "/quote-to-cash/settings", label: "Settings", icon: SettingsIcon, ready: true },
 ] as const;

@@ -20,6 +20,15 @@ export interface DeskPart {
   roughness: number;
   /** Set on the light bar only: its colour while lit. The scene and the SVG both read it. */
   glow?: string;
+  /** Anti-glare screens: drawn flat, never lit by the backboard light or anything else. */
+  unlit?: boolean;
+}
+
+/** Things from the "Complete the setup" bundle that sit with the desk in the preview. */
+export interface DeskExtras {
+  /** Chair colour id (see FRAME_COLORS), or null for no chair. */
+  chair?: string | null;
+  mat?: boolean;
 }
 
 export interface DeskModel {
@@ -96,7 +105,10 @@ export const DEFAULT_DESK = {
 const list = (xs: string[]) =>
   xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`;
 
-export function buildDesk(selection: Selection, view: { lightOn?: boolean } = {}): DeskModel {
+export function buildDesk(
+  selection: Selection,
+  view: { lightOn?: boolean; extras?: DeskExtras } = {},
+): DeskModel {
   const sizeId: SizeId = has(SIZE_M, one(selection, "size"))
     ? (one(selection, "size") as SizeId)
     : DEFAULT_DESK.size;
@@ -147,14 +159,15 @@ export function buildDesk(selection: Selection, view: { lightOn?: boolean } = {}
   ];
 
   const dark = "#2a2f36";
+  const BOARD_H = 0.7;
   const underTop = h - topT;
 
   if (backboardId) {
     parts.push(
       part(
         "backboard",
-        [0, h + 0.22, backZ],
-        [w - 0.08, 0.44, 0.03],
+        [0, h + BOARD_H / 2, backZ],
+        [w - 0.08, BOARD_H, 0.03],
         BACKBOARD_COLORS[backboardId],
         0,
         0.9,
@@ -164,8 +177,9 @@ export function buildDesk(selection: Selection, view: { lightOn?: boolean } = {}
   if (hasLight) {
     const bar = part(
       "light-bar",
-      [0, h + 0.455, backZ + 0.03],
-      [(w - 0.08) * 0.8, 0.022, 0.03],
+      // On the board's front face, just under its top edge, so nothing shows from behind.
+      [0, h + BOARD_H - 0.04, backZ + 0.0225],
+      [(w - 0.08) * 0.8, 0.022, 0.015],
       lightOn ? LIGHT_COLOR : "#c3c8cf",
       0.1,
       lightOn ? 0.3 : 0.5,
@@ -193,9 +207,16 @@ export function buildDesk(selection: Selection, view: { lightOn?: boolean } = {}
             0.4,
           ),
         );
-      parts.push(
-        part(`monitor${n}`, [x, h + 0.34, armZ + 0.07], [0.62, 0.36, 0.025], "#0f1318", 0, 0.7),
+      const screen = part(
+        `monitor${n}`,
+        [x, h + 0.34, armZ + 0.07],
+        [0.62, 0.36, 0.025],
+        "#0f1318",
+        0,
+        0.7,
       );
+      screen.unlit = true;
+      parts.push(screen);
     });
     if (count === 1)
       parts.push(part("arm-beam", [0, h + 0.3, armZ + 0.02], [0.04, 0.025, 0.04], dark, 0.5, 0.4));
@@ -214,39 +235,51 @@ export function buildDesk(selection: Selection, view: { lightOn?: boolean } = {}
     );
   }
   if (features.includes("power")) {
-    // A flush power module on the top near the user's right hand: two sockets and a USB pair.
+    // A flush power module at the back of the top, off to the right, where cables drop to the tray.
     const x = w / 2 - 0.22;
+    const pz = -d / 2 + 0.12;
     parts.push(
-      part("power-module", [x, h + 0.008, d / 2 - 0.13], [0.2, 0.016, 0.09], "#14181d", 0.3, 0.5),
-      part(
-        "power-socket-1",
-        [x - 0.05, h + 0.018, d / 2 - 0.13],
-        [0.04, 0.006, 0.04],
-        "#e8ebef",
-        0,
-        0.4,
-      ),
-      part(
-        "power-socket-2",
-        [x + 0.01, h + 0.018, d / 2 - 0.13],
-        [0.04, 0.006, 0.04],
-        "#e8ebef",
-        0,
-        0.4,
-      ),
-      part(
-        "power-usb",
-        [x + 0.07, h + 0.018, d / 2 - 0.13],
-        [0.025, 0.006, 0.02],
-        "#4aa3ff",
-        0,
-        0.4,
-      ),
+      part("power-module", [x, h + 0.008, pz], [0.2, 0.016, 0.09], "#14181d", 0.3, 0.5),
+      part("power-socket-1", [x - 0.05, h + 0.018, pz], [0.04, 0.006, 0.04], "#e8ebef", 0, 0.4),
+      part("power-socket-2", [x + 0.01, h + 0.018, pz], [0.04, 0.006, 0.04], "#e8ebef", 0, 0.4),
+      part("power-usb", [x + 0.07, h + 0.018, pz], [0.025, 0.006, 0.02], "#4aa3ff", 0, 0.4),
     );
   }
   if (features.includes("drawer")) {
     parts.push(
       part("drawer", [w / 2 - 0.45, underTop - 0.11, 0.05], [0.4, 0.14, 0.5], "#4a515b", 0.2, 0.55),
+    );
+  }
+
+  const extrasIn = view.extras ?? {};
+  const chairColor =
+    extrasIn.chair != null && has(FRAME_COLORS, extrasIn.chair)
+      ? FRAME_COLORS[extrasIn.chair]
+      : extrasIn.chair != null
+        ? FRAME_COLORS.black
+        : null;
+  if (extrasIn.mat) {
+    parts.push(
+      part(
+        "desk-mat",
+        [0, h + 0.002, 0.06],
+        [Math.min(0.8, w - 0.3), 0.004, 0.36],
+        "#2b2f36",
+        0,
+        0.95,
+      ),
+    );
+  }
+  if (chairColor) {
+    const cz = d / 2 + 0.42;
+    parts.push(
+      part("chair-seat", [0, 0.52, cz], [0.5, 0.08, 0.5], chairColor, 0.1, 0.8),
+      part("chair-back", [0, 0.86, cz + 0.22], [0.48, 0.55, 0.07], chairColor, 0.1, 0.8),
+      part("chair-column", [0, 0.27, cz], [0.03, 0.42, 0.03], "#3a3f46", 0.6, 0.4, "cylinder"),
+      part("chair-base-1", [0, 0.04, cz], [0.62, 0.04, 0.06], "#3a3f46", 0.6, 0.4),
+      part("chair-base-2", [0, 0.04, cz], [0.06, 0.04, 0.62], "#3a3f46", 0.6, 0.4),
+      part("chair-arm-l", [-0.27, 0.68, cz], [0.05, 0.04, 0.34], "#3a3f46", 0.3, 0.6),
+      part("chair-arm-r", [0.27, 0.68, cz], [0.05, 0.04, 0.34], "#3a3f46", 0.3, 0.6),
     );
   }
 
@@ -256,6 +289,8 @@ export function buildDesk(selection: Selection, view: { lightOn?: boolean } = {}
     ...features.map((f) => FEATURE_LABEL[f]),
     backboardId ? `${backboardId} backboard` : "",
     hasLight ? `backboard light ${lightOn ? "on" : "off"}` : "",
+    chairColor ? "an office chair" : "",
+    extrasIn.mat ? "a desk mat" : "",
   ].filter(Boolean);
   return {
     widthM: w,
