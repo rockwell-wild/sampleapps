@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
 import { apiFetch } from "@/lib/api/client";
+import { TaskDetail } from "@/components/q2c/task-detail";
 import { useToasts } from "@/lib/q2c/toasts";
 import type { TaskItem } from "@/lib/tasks/types";
 
@@ -39,6 +40,7 @@ export function TasksView() {
   const [formError, setFormError] = useState<string | null>(null);
   const [options, setOptions] = useState<Option[]>([]);
   const [busy, setBusy] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(null);
   const push = useToasts((s) => s.push);
 
   const load = useCallback(
@@ -138,6 +140,7 @@ export function TasksView() {
                 note: t.note,
                 dueDate: t.dueDate,
                 link: t.link ? { kind: t.link.kind, id: t.link.id } : null,
+                assignee: t.assignee?.name ?? null,
               },
             });
           } catch {
@@ -216,7 +219,23 @@ export function TasksView() {
             <span className="mt-1 size-4 shrink-0" aria-hidden />
           )}
           <span className={t.status === "done" ? "text-muted-foreground line-through" : undefined}>
-            {t.title}
+            {t.source === "manual" ? (
+              <button
+                type="button"
+                className="text-left font-medium underline-offset-2 hover:underline"
+                onClick={() => setDetailId(t.id)}
+                aria-haspopup="dialog"
+              >
+                {t.title}
+              </button>
+            ) : (
+              t.title
+            )}
+            {t.assignee ? (
+              <span className="block text-xs font-normal text-muted-foreground">
+                Assigned to {t.assignee.name}
+              </span>
+            ) : null}
             {t.note ? (
               <span className="block text-xs font-normal text-muted-foreground">{t.note}</span>
             ) : null}
@@ -356,6 +375,22 @@ export function TasksView() {
           }}
         />
       ) : null}
+
+      <TaskDetail
+        task={tasks?.find((t) => t.id === detailId) ?? null}
+        onClose={() => setDetailId(null)}
+        onChanged={load}
+        onEdit={(t) => {
+          setDetailId(null);
+          void openDialog({
+            id: t.id,
+            title: t.title,
+            dueDate: t.dueDate ?? "",
+            note: t.note,
+            link: t.link ? `${t.link.kind}:${t.link.id}` : "",
+          });
+        }}
+      />
 
       <Dialog
         open={draft !== null}

@@ -16,10 +16,15 @@ import {
 } from "@/lib/data/records";
 import type { Order } from "@/lib/orders/types";
 import { deriveTasks } from "@/lib/tasks/derive";
+import { reminderEmail } from "@/lib/tasks/reminder";
+import { ASSIGNEE_NAMES, findAssignee } from "@/lib/tasks/roster";
 import {
   LINK_KINDS,
+  MAX_REMINDERS_PER_TASK,
   MAX_TASKS,
+  MAX_TASK_EVENTS,
   type LinkKind,
+  type TaskEvent,
   type ManualTask,
   type TaskItem,
   type TaskLink,
@@ -58,7 +63,18 @@ async function linkView(ctx: HandlerCtx, link: TaskLink | null): Promise<TaskIte
   return { ...link, label: rec.number ?? rec.name ?? link.id, href: HREF[link.kind](link.id) };
 }
 
+/** The customer account of a linked record (the record itself when it is an account). */
+async function accountOf(ctx: HandlerCtx, link: TaskLink | null): Promise<string | null> {
+  if (!link) return null;
+  if (link.kind === "account") return link.id;
+  const rec = await getRecord<{ accountId?: string }>(ctx, link.kind as Kind, link.id);
+  return rec?.accountId ?? null;
+}
+
+const person = (name: string | null | undefined) => findAssignee(name);
+
 async function view(ctx: HandlerCtx, t: ManualTask): Promise<TaskItem> {
+  const a = person(t.assignee);
   return {
     id: t.id,
     source: "manual",
@@ -67,8 +83,14 @@ async function view(ctx: HandlerCtx, t: ManualTask): Promise<TaskItem> {
     dueDate: t.dueDate,
     status: t.status,
     link: await linkView(ctx, t.link),
+    assignee: a ? { name: a.name, role: a.role, email: a.email } : null,
+    events: t.events ?? [],
+    accountId: await accountOf(ctx, t.link),
   };
 }
+
+const addEvent = (t: ManualTask, e: TaskEvent): TaskEvent[] =>
+  [...(t.events ?? []), e].slice(-MAX_TASK_EVENTS);
 
 export const listTasks = defineEndpoint({
   name: "tasks.list",
@@ -95,6 +117,7 @@ export const taskFields = {
   note: z.string().trim().max(500),
   dueDate: isoDate.nullable(),
   link: linkSchema.nullable(),
+  assignee: z.enum(ASSIGNEE_NAMES).nullable(),
 };
 
 export const createTask = defineEndpoint({
@@ -106,6 +129,7 @@ export const createTask = defineEndpoint({
     note: taskFields.note.optional(),
     dueDate: taskFields.dueDate.optional(),
     link: taskFields.link.optional(),
+    assignee: taskFields.assignee.optional(),
   }),
   async run(ctx, input) {
     const existing = await listRecords<ManualTask>(ctx, "task");
@@ -121,6 +145,10 @@ export const createTask = defineEndpoint({
       dueDate: input.dueDate ?? null,
       status: "open",
       link: input.link ?? null,
+      assignee: input.assignee ?? null,
+      events: input.assignee
+        ? [{ at: t, type: "assigned", title: `Assigned to ${input.assignee}` }]
+        : [],
       createdAt: t,
       updatedAt: t,
       completedAt: null,
@@ -140,6 +168,7 @@ export const patchTask = defineEndpoint({
       note: taskFields.note.optional(),
       dueDate: taskFields.dueDate.optional(),
       status: z.enum(["open", "done"]).optional(),
+      assignee: taskFields.assignee.optional(),
     })
     .refine((v) => Object.keys(v).length > 0, "Provide at least one field to change"),
   async run(ctx, input) {
@@ -151,6 +180,17 @@ export const patchTask = defineEndpoint({
       ...(input.title !== undefined ? { title: input.title } : {}),
       ...(input.note !== undefined ? { note: input.note } : {}),
       ...(input.dueDate !== undefined ? { dueDate: input.dueDate } : {}),
+      ...(input.assignee !== undefined && input.assignee !== (task.assignee ?? null)
+        ? {
+            assignee: input.assignee,
+            events: addEvent(task, {
+              at: t,
+              type: "assigned",
+              title: input.assignee ? `Assigned to ${input.assignee}` : "Unassigned",
+              detail: task.assignee ? `Was ${task.assignee}` : undefined,
+            }),
+          }
+        : {}),
       ...(input.status !== undefined
         ? { status: input.status, completedAt: input.status === "done" ? t : null }
         : {}),
@@ -158,6 +198,47 @@ export const patchTask = defineEndpoint({
     };
     await putRecord(ctx, "task", next, false);
     return json(await view(ctx, next));
+  },
+});
+
+/**
+ * POST /api/v1/tasks/:id/remind : remind the assignee. This is a demo: the email is composed and logged on
+ * the task, and returned so the UI can show it, but nothing leaves the server.
+ */
+export const remindTask = defineEndpoint({
+  name: "tasks.remind",
+  method: "POST",
+  path: "/api/v1/tasks/:id/remind",
+  input: z.strictObject({ message: z.string().trim().max(300).optional() }),
+  async run(ctx, input) {
+    const task = await getRecord<ManualTask>(ctx, "task", ctx.params.id!);
+    if (!task) throw notFound("Task");
+    const to = person(task.assignee);
+    if (!to)
+      throw new ApiError(409, "no_assignee", "Assign the task to someone before reminding them");
+    if (task.status === "done")
+      throw new ApiError(409, "task_done", "This task is done. Reopen it to send a reminder.");
+    const sent = (task.events ?? []).filter((e) => e.type === "reminded").length;
+    if (sent >= MAX_REMINDERS_PER_TASK)
+      throw new ApiError(
+        409,
+        "limit_reached",
+        `At most ${MAX_REMINDERS_PER_TASK} reminders per task in a demo session`,
+      );
+    const t = now();
+    const email = reminderEmail(task, to, input.message);
+    const next: ManualTask = {
+      ...task,
+      events: addEvent(task, {
+        at: t,
+        type: "reminded",
+        title: `Reminder to ${to.name}`,
+        detail: input.message || undefined,
+      }),
+      updatedAt: t,
+    };
+    await putRecord(ctx, "task", next, false);
+    return json({ task: await view(ctx, next), email, simulated: true });
   },
 });
 
