@@ -60,6 +60,10 @@ The Altis desk is the flagship product: it is listed first in the catalog and th
 
 Price and model update in the same React render because both derive from one `selection` state.
 
+**Rooms and backgrounds.** `lib/desk/scenes.ts` describes the Home office and Bedroom as data (boxes, cones, cylinders, spheres, with rotation) and a tone per scene (`TONE`) that feeds the lighting. Parts are laid out so no two faces are coplanar, and a unit test scans both rooms for that. `DeskExtras {chair, mat}` adds the chair and mat to the parts list when ticked in the bundle. Monitors are `unlit` so anti-glare screens do not pick up the light bar. The viewer's **Download image** renders one frame in `CaptureBridge` and saves the canvas as a PNG named for the scene and build.
+
+**Order visuals, deal health and sync.** `lib/desk/order-visual.ts` derives the desk picture for a quote or the customer view from the order lines (chair colour and mat found on the same order). `lib/orders/deal-health.ts` computes `currentOutcome` and `whatIf(bps)` with the thresholds shared with the contract approval rule (`lib/contracts/approval-rule.ts`: $100,000, a 10% line discount, an approved order discount, or any amendment; also exposed at `GET /api/v1/contracts/:id/approval`). `lib/integrations/mapping.ts` maps an order to an Opportunity and a sales order; `GET /api/v1/orders/:id/sync` previews and `POST` delivers to the demo webhook inbox through `deliverWebhook`.
+
 ## Contracts and the redline editor (`lib/contracts`, `lib/editor`, `components/q2c/contract`)
 
 **Generation.** `generateContractDoc` turns an account and order into one ProseMirror document: a Master Services Agreement built from the clause library (`lib/contracts/clauses.ts`, `{{variables}}` for payment terms, term length, governing law placeholder, limitation of liability) followed by an Order Form with a table of every line (configuration summary, term, ramp or uplift schedule, net price). Variables resolve strictly: a missing or empty one throws instead of printing a blank.

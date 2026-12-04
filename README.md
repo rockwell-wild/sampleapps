@@ -13,15 +13,31 @@ Each app has an **About this app** drawer with an architecture diagram, the stac
 
 Everything is fictional and each visitor gets their own session, so click freely. Reset to blank is in the top bar of Quote-to-Cash. Three paths, in order of how much they show:
 
-<!-- Screenshot or GIF: put it in docs/media/ and uncomment, e.g.
-![Price trace, redline, sign and amend in Quote-to-Cash](docs/media/quote-to-cash.gif)
-See docs/media/README.md for the files to add. -->
+![The golden path: account, proposal order, desk configurator with room scenes, deal health, customer view, CRM sync, contract](docs/media/golden-path.gif)
+
+<p>
+<img src="docs/media/desk-office.png" alt="Altis desk in the home office scene with chair, mat and itemized price" width="49%">
+<img src="docs/media/deal-health.png" alt="Deal health slider showing margin and the approval path" width="49%">
+<img src="docs/media/customer-view.png" alt="Customer view of the proposal with the desk picture" width="49%">
+<img src="docs/media/crm-sync.png" alt="CRM and ERP payload preview on an order" width="49%">
+</p>
+
+Regenerate these with `npm run media` (Playwright plus ffmpeg).
 
 1. **A price trace.** Open **Catalog** (`/quote-to-cash/catalog`), open the flagship **Altis Standing Desk**, start from a pre-built configuration (Starter, Home office, Studio, Executive) and change it: monitors, cable tray, built-in power, drawer, a backboard and its light (switch it on and off in the 3D view), colors. Then change the quantity and read the trace under the price, and take the recommended chair and desk mat as a bundle. _Proves:_ pricing is a pure, deterministic engine in exact integer math where every step (list, tier, promotion, rebate, discount) is shown as applied or skipped with the reason, and the rules engine explains why an option is unavailable.
 2. **Redline, then sign.** On an order with a line choose **Generate contract**, edit a clause so it appears as a tracked change, **Send for review**, approve, then **Sign contract** (draw or type). _Proves:_ a server-enforced state machine (Draft, In Review, Approved, Signed), reviewer links under their own names, and a signature that stores the hash of exactly what the signer saw and refuses if the document changed.
 3. **An amendment with proration.** Open a signed contract from **Contracts** (`/quote-to-cash/contracts`), choose **Start amendment**, change a quantity or upgrade an item, and read the prorated delta before signing. _Proves:_ mid-term changes are priced for the remaining term in the order's own currency, signing updates the assets, and the revision history is kept.
 
 The flow is order first: **Account**, start an order (a proposal, nothing configured yet), **Configure** products for that order, back to the order to **Price**, then generate a proposal (printable quote) or a contract (master agreement with order form, which creates the contract record). A contract needs approval before signing when it is $100,000 or more, any line is discounted 10% or more, a discount was approved on the order, or it is an amendment. Otherwise it can go to review or straight to signature. The one recommended next action is highlighted; turn that off under Settings, Guided path.
+
+Around that spine:
+
+- **Desk configurator.** Four builds, colour swatches, a backboard light preview, a Background picker (Light, Dark, Home office, Bedroom rooms built from the same parts data as the desk), chair and mat that appear in the scene when ticked, an itemized price under the total, and **Download image** for a PNG of the current view.
+- **Order rail.** While configuring for an order, a sticky bar shows its number, stage, lines and total with a link back.
+- **Deal health.** A what-if slider on the order: net, margin and the approval path at a discount, applied to every line only when you choose.
+- **Customer view.** `/orders/:id/proposal` is the proposal as the customer sees it, with the desk picture; **Accept and continue** creates the contract, **Request changes** creates a task. Per-session preview, not a public link.
+- **CRM and ERP sync.** `GET/POST /api/v1/orders/:id/sync` previews a Salesforce style Opportunity and a NetSuite style sales order, shows how a real integration would authenticate, and sends them to the demo webhook inbox.
+- **Assistant.** `build_desk_setup` adds a desk with the optional chair and mat in one batch and `check_deal_health` reads the margin and approval path. Neither signs, discounts or amends; those stay confirmation cards.
 
 Paths are relative to the live site, <https://sampleapps.vercel.app>, or to `http://localhost:3000` when running locally. The **Guided tour** at `/tour` walks the same ground in about seven minutes, and the assistant (top bar) calls the same API handlers the UI does, which the API panel shows live.
 
