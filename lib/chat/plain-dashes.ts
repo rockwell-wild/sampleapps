@@ -1,6 +1,6 @@
 /** The assistant never writes em dashes. The prompt says so; this makes it true even when the model slips. */
-const EM = /\s*—\s*/g;
-const EN = /–/g;
+const EM = /\s*\u2014\s*/g;
+const EN = /\u2013/g;
 
 export const plainDashes = (s: string) => s.replace(EM, ", ").replace(EN, "-");
 

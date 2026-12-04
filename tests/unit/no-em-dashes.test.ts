@@ -5,16 +5,16 @@ import { SYSTEM_PROMPT } from "@/lib/chat/system-prompt";
 
 describe("no em dashes", () => {
   it("rewrites em and en dashes in assistant text", () => {
-    expect(plainDashes("Done — next step")).toBe("Done, next step");
-    expect(plainDashes("a—b")).toBe("a, b");
-    expect(plainDashes("pages 2–3")).toBe("pages 2-3");
+    expect(plainDashes("Done \u2014 next step")).toBe("Done, next step");
+    expect(plainDashes("a\u2014b")).toBe("a, b");
+    expect(plainDashes("pages 2\u20133")).toBe("pages 2-3");
   });
 
   it("rewrites only text deltas in the stream", async () => {
     const out: Array<{ type: string; delta?: string }> = [];
     const src = new ReadableStream({
       start(c) {
-        c.enqueue({ type: "text-delta", id: "1", delta: "ok — fine" });
+        c.enqueue({ type: "text-delta", id: "1", delta: "ok \u2014 fine" });
         c.enqueue({ type: "finish" });
         c.close();
       },
@@ -42,7 +42,7 @@ describe("no em dashes", () => {
       );
     const bad = files.filter((f) => {
       try {
-        return execFileSync("grep", ["-lI", "—", f], { encoding: "utf8" }).length > 0;
+        return execFileSync("grep", ["-lI", "\u2014", f], { encoding: "utf8" }).length > 0;
       } catch {
         return false;
       }

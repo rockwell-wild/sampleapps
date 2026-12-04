@@ -1,3 +1,4 @@
+import "@/lib/zod-config";
 import { z } from "zod";
 
 /** Logical size of the drawing pad. Stored points are integers inside this box. */
