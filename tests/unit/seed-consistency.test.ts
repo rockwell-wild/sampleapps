@@ -149,4 +149,35 @@ describe("the generator", () => {
     expect(accountDomain("Meridian Global Holdings")).toBe("meridianglobal.example");
     expect(accountDomain("Asahigaoka Kogyo KK")).toBe("asahigaokakogyo.example");
   });
+
+  it("renaming an account moves a generated contact email, but keeps one the user typed", async () => {
+    const [a] = (await call(ep.listAccounts, "GET", "/api/v1/accounts")).body.data as any[];
+    const renamed = await call(
+      ep.patchAccount,
+      "PATCH",
+      `/api/v1/accounts/${a.id}`,
+      { name: "Willowmere Steelworks Ltd" },
+      { id: a.id },
+    );
+    const email = renamed.body.billingContact.email as string;
+    expect(email.endsWith("@willowmeresteelworks.example")).toBe(true);
+    expect(email.split("@")[0]).toBe(a.billingContact.email.split("@")[0]);
+
+    const typed = await call(
+      ep.patchAccount,
+      "PATCH",
+      `/api/v1/accounts/${a.id}`,
+      { billingContact: { email: "me@mine.example" } },
+      { id: a.id },
+    );
+    expect(typed.body.billingContact.email).toBe("me@mine.example");
+    const again = await call(
+      ep.patchAccount,
+      "PATCH",
+      `/api/v1/accounts/${a.id}`,
+      { name: "Another Name Inc" },
+      { id: a.id },
+    );
+    expect(again.body.billingContact.email).toBe("me@mine.example");
+  });
 });

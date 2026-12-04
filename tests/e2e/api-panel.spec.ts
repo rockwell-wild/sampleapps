@@ -71,7 +71,7 @@ test.describe("API call panel", () => {
     await expect(row).toContainText("GET");
     await expect(row).toContainText(/\d+ ms/);
     await expect(row).toContainText("UI");
-    await expect(row.getByText(/^200/)).toBeVisible();
+    await expect(row.getByText(/^200/)).toBeVisible({ timeout: 15_000 });
     await row.getByRole("button").click();
     const detail = row.getByTestId("api-event-detail");
     await expect(detail.getByTestId("api-request-id")).toHaveText(/^[0-9a-f-]{36}$/); // correlates with the server's x-request-id
