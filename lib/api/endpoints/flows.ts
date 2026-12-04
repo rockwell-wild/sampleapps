@@ -1,17 +1,22 @@
 import "server-only";
 import { z } from "zod";
+import type { ObjectDef } from "@/lib/objects/types";
+import type { HandlerCtx } from "@/lib/api/endpoint";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
 import { deleteRecord, getRecord, listRecords, newId, putRecord } from "@/lib/data/records";
 import { checkWebhookUrl } from "@/lib/obligations/webhooks";
 import { listRunLog, runTick, seedStarterFlows } from "@/lib/obligations/engine";
 import {
-  EVENTS,
+  ALL_EVENTS,
   MAX_FLOWS,
   OPS,
   fieldsFor,
   needsObligation,
   isObligationEvent,
+  isRecordEvent,
+  needsRecord,
+  recordFields,
   type Flow,
 } from "@/lib/obligations/flows";
 import { OBLIGATION_STATUSES, OBLIGATION_TYPES, OWNERS, PRIORITIES } from "@/lib/obligations/types";
@@ -33,6 +38,11 @@ const actionSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("set_status"), status: z.enum(OBLIGATION_STATUSES) }),
   z.strictObject({ type: z.literal("webhook"), url: z.string().trim().max(300).nullable() }),
   z.strictObject({
+    type: z.literal("set_field"),
+    field: z.string().trim().min(1).max(40),
+    value: z.string().max(200),
+  }),
+  z.strictObject({
     type: z.literal("create_task"),
     title: z.string().trim().min(1).max(120),
     dueOffsetDays: offset,
@@ -48,15 +58,51 @@ const conditionSchema = z.strictObject({
 const body = {
   name: z.string().trim().min(1).max(80),
   enabled: z.boolean(),
-  event: z.enum(EVENTS),
+  event: z.enum(ALL_EVENTS),
+  objectId: z
+    .string()
+    .regex(/^obj_[a-z0-9]{8}$/)
+    .nullable(),
   toStatus: z.enum(OBLIGATION_STATUSES).nullable(),
   conditions: z.array(conditionSchema).max(5),
   actions: z.array(actionSchema).min(1).max(5),
 };
 
 /** Checks that the pieces make sense together: fields belong to the event, actions can act on it. */
-function check(f: Pick<Flow, "event" | "toStatus" | "conditions" | "actions">) {
-  const allowed = new Set(fieldsFor(f.event).map((x) => x.id));
+async function check(
+  ctx: HandlerCtx,
+  f: Pick<Flow, "event" | "objectId" | "toStatus" | "conditions" | "actions">,
+) {
+  let extra: ReturnType<typeof recordFields> = [];
+  if (isRecordEvent(f.event)) {
+    const def = f.objectId ? await getRecord<ObjectDef>(ctx, "objdef", f.objectId) : null;
+    if (!def)
+      throw new ApiError(
+        422,
+        "invalid_trigger",
+        "A record trigger needs a custom object that exists",
+      );
+    extra = recordFields(def);
+    for (const a of f.actions)
+      if (a.type === "set_field") {
+        const field = def.fields.find((x) => x.id === a.field.replace(/^record\./, ""));
+        if (!field)
+          throw new ApiError(422, "invalid_action", `"${a.field}" is not a field of ${def.label}`);
+        if (
+          field.type === "picklist" &&
+          !field.options?.includes(a.value) &&
+          !a.value.includes("{")
+        )
+          throw new ApiError(
+            422,
+            "invalid_action",
+            `"${a.value}" is not a value of ${field.label}`,
+          );
+      }
+  } else if (f.objectId) {
+    throw new ApiError(422, "invalid_trigger", "Only record triggers belong to an object");
+  }
+  const allowed = new Set(fieldsFor(f.event, extra).map((x) => x.id));
   for (const c of f.conditions)
     if (!allowed.has(c.field))
       throw new ApiError(
@@ -78,8 +124,10 @@ function check(f: Pick<Flow, "event" | "toStatus" | "conditions" | "actions">) {
     throw new ApiError(
       422,
       "invalid_action",
-      "A contract trigger has no obligation to reassign or change. Use create obligation or create task.",
+      "This trigger has no obligation to reassign or change. Use create obligation, create task or set a field.",
     );
+  if (!isRecordEvent(f.event) && f.actions.some(needsRecord))
+    throw new ApiError(422, "invalid_action", "Setting a field needs a record trigger.");
 }
 
 const now = () => new Date().toISOString();
@@ -102,6 +150,7 @@ export const createFlow = defineEndpoint({
     ...body,
     enabled: body.enabled.optional(),
     toStatus: body.toStatus.optional(),
+    objectId: body.objectId.optional(),
   }),
   async run(ctx, input) {
     if ((await listRecords<Flow>(ctx, "flow")).length >= MAX_FLOWS)
@@ -112,10 +161,11 @@ export const createFlow = defineEndpoint({
       ...input,
       enabled: input.enabled ?? true,
       toStatus: input.toStatus ?? null,
+      objectId: input.objectId ?? null,
       createdAt: t,
       updatedAt: t,
     };
-    check(flow);
+    await check(ctx, flow);
     await putRecord(ctx, "flow", flow, true);
     return json(flow, 201);
   },
@@ -130,6 +180,7 @@ export const patchFlow = defineEndpoint({
       name: body.name.optional(),
       enabled: body.enabled.optional(),
       event: body.event.optional(),
+      objectId: body.objectId.optional(),
       toStatus: body.toStatus.optional(),
       conditions: body.conditions.optional(),
       actions: body.actions.optional(),
@@ -139,9 +190,11 @@ export const patchFlow = defineEndpoint({
     const flow = await getRecord<Flow>(ctx, "flow", ctx.params.id!);
     if (!flow) throw notFound("Flow");
     const next: Flow = { ...flow, ...input, updatedAt: now() };
+    if (input.event && !isRecordEvent(input.event) && input.objectId === undefined)
+      next.objectId = null;
     if (input.event && input.event !== "obligation_status_changed" && input.toStatus === undefined)
       next.toStatus = null;
-    check(next);
+    await check(ctx, next);
     await putRecord(ctx, "flow", next, false);
     return json(next);
   },
