@@ -41,6 +41,8 @@ The result lists violations and a per-option state. An unselected option is **di
 
 ## API
 
+`POST /api/v1/contracts/:id/renewal` (optional `upliftAnnualBps`, 0 to 2000) starts a renewal quote from an active master contract: `lib/orders/renewal.ts` turns its active, term based assets into lines at their current quantity and configuration, a draft order is stored with `renewsContractId`, and the cross-links in `/api/v1/related` are derived from that key. One open renewal per contract (`renewal_in_progress`), nothing to renew gives `nothing_to_renew`.
+
 `/api/v1/accounts` (list, create, get, `PATCH` with optional `rev` check, regenerate), `/api/v1/catalog/products`, `/api/v1/pricing/quote`, `/api/v1/orders` (+ lines, batch edits, `POST .../approval` for discounts above 20%; the printable quote is a page at `/quote-to-cash/orders/:id/quote`), `/api/v1/tasks` (manual tasks plus tasks derived from record state; a manual task can be assigned to someone on a small fictional roster, `lib/tasks/roster.ts`, and `POST /api/v1/tasks/:id/remind` records a reminder to the assignee: the email is composed, shown as a preview and logged on the task, and never sent. The task dialog also edits the linked record's customer contact through `PATCH /api/v1/accounts/:id`), `DELETE` on accounts, orders and contracts (soft delete into the recycle bin: `/api/v1/bin`, restore, delete forever, empty; signed records are protected). Records live per session in Redis with a sliding 24h TTL and a 200-record cap.
 
 ## 3D configurator (`lib/desk`, `components/q2c/desk`)

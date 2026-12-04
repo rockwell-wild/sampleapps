@@ -30,6 +30,8 @@ export interface Order {
   status: "draft" | "active";
   /** Set when the order's contract is signed. */
   contractId?: string | null;
+  /** Set on a renewal quote: the signed contract it renews. */
+  renewsContractId?: string;
   lines: OrderLine[];
   /** Discount approval history, oldest first. */
   approvals?: ApprovalEntry[];

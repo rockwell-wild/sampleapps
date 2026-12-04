@@ -5,7 +5,7 @@ import { StatusChip } from "@/components/ui/status-chip";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { FilePenLine, PenLine, Send, UserPlus } from "lucide-react";
+import { FilePenLine, PenLine, RefreshCw, Send, UserPlus } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { ActivityPanel } from "@/components/q2c/activity-panel";
 import { ObligationsPanel } from "@/components/q2c/obligations-panel";
@@ -24,6 +24,7 @@ import { useGuideProps } from "@/components/q2c/guide-cue";
 import { cn } from "@/lib/utils";
 import { formatWhen } from "./bubbles";
 import { AmendDialog } from "./amend-dialog";
+import { RenewDialog } from "./renew-dialog";
 import { AuditTrail, SignaturePanel } from "./signature-panels";
 import { ReviewDialog } from "./review-dialog";
 import { SignDialog } from "./sign-dialog";
@@ -90,6 +91,7 @@ export function ContractView({
   const [relatedKey, setRelatedKey] = useState(0);
   const [showSign, setShowSign] = useState(false);
   const [showAmend, setShowAmend] = useState(false);
+  const [showRenew, setShowRenew] = useState(false);
   const [showReview, setShowReview] = useState(false);
   const [rule, setRule] = useState<ApprovalRule | null>(null);
   const publish = useGuide((g) => g.publish);
@@ -302,6 +304,12 @@ export function ContractView({
                 Amend
               </Button>
             ) : null}
+            {contract.status === "active" && contract.kind === "master" ? (
+              <Button variant="outline" onClick={() => setShowRenew(true)}>
+                <RefreshCw aria-hidden className="size-4" />
+                Renew
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -445,6 +453,7 @@ export function ContractView({
           }}
         />
       ) : null}
+      {showRenew ? <RenewDialog contract={contract} onClose={() => setShowRenew(false)} /> : null}
       {showAmend ? <AmendDialog contract={contract} onClose={() => setShowAmend(false)} /> : null}
     </>
   );

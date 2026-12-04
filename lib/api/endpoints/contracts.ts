@@ -11,6 +11,11 @@ import {
 } from "@/lib/contracts/service";
 import { fireContractSigned } from "@/lib/obligations/engine";
 import { signatureMarkSchema } from "@/lib/contracts/signature-mark";
+import { MAX_LINES_PER_ORDER } from "@/lib/orders/types";
+import { buildLine, repriceLine } from "@/lib/orders/lines";
+import { renewalLines } from "@/lib/orders/renewal";
+import { MAX_UPLIFT_BPS } from "@/lib/pricing/types";
+import type { Asset } from "@/lib/assets/types";
 import { contractApproval } from "@/lib/contracts/approval-rule";
 import { canTransition, isEditable, nextStatuses } from "@/lib/contracts/state";
 import { TERM_IDS } from "@/lib/contracts/optional-terms";
@@ -347,6 +352,72 @@ export const getContractApproval = defineEndpoint({
     const order = await getRecord<Order>(ctx, "order", c.orderId);
     if (!order) throw notFound("Order");
     return json(contractApproval(c, order));
+  },
+});
+
+/**
+ * Start a renewal quote from an active master contract: a new draft order for the same account with
+ * one line per active term based asset, at its current quantity and configuration. An optional yearly
+ * uplift applies to products that have one (the catalog cap still limits it). One open renewal at a time.
+ */
+export const startRenewal = defineEndpoint({
+  name: "contracts.renew",
+  method: "POST",
+  path: "/api/v1/contracts/:id/renewal",
+  input: z.strictObject({
+    upliftAnnualBps: z.number().int().min(0).max(MAX_UPLIFT_BPS).optional(),
+  }),
+  async run(ctx, input) {
+    const c = await loadContract(ctx);
+    if (c.kind !== "master" || c.status !== "active")
+      throw new ApiError(409, "not_renewable", "Only an active master contract can be renewed");
+    const [orders, assets] = await Promise.all([
+      listRecords<Order>(ctx, "order"),
+      listRecords<Asset>(ctx, "asset"),
+    ]);
+    const open = orders.find((o) => o.renewsContractId === c.id && o.status === "draft");
+    if (open)
+      throw new ApiError(409, "renewal_in_progress", "A renewal quote is already open", {
+        orderId: open.id,
+      });
+    const contractAssets = assets.filter((a) => a.contractId === c.id && a.termMonths > 0);
+    const lines = renewalLines(contractAssets, input.upliftAnnualBps);
+    if (!lines.length)
+      throw new ApiError(
+        422,
+        "nothing_to_renew",
+        "This contract has no active subscription or term based items to renew",
+      );
+    if (lines.length > MAX_LINES_PER_ORDER)
+      throw new ApiError(409, "limit_reached", `At most ${MAX_LINES_PER_ORDER} lines per order`);
+    const account = await getRecord<Account>(ctx, "account", c.accountId);
+    if (!account) throw notFound("Account");
+    const t = new Date().toISOString();
+    let order: Order = {
+      id: newId("ord"),
+      number: `ORD-${String(orders.length + 1).padStart(4, "0")}`,
+      accountId: account.id,
+      currency: contractAssets[0]!.currency,
+      status: "draft",
+      renewsContractId: c.id,
+      lines: [],
+      rev: 1,
+      createdAt: t,
+      updatedAt: t,
+    };
+    const built = lines.map((l) => {
+      const line = buildLine(order, account, l.input, t);
+      if (!l.adjust) return line;
+      const r = repriceLine(order, line, { adjust: l.adjust });
+      if (!r.ok)
+        throw new ApiError(422, "invalid_configuration", "A renewal line could not be priced", {
+          errors: r.errors,
+        });
+      return r.line;
+    });
+    order = { ...order, lines: built };
+    await putRecord(ctx, "order", order, true);
+    return json(order, 201);
   },
 });
 
