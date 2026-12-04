@@ -99,3 +99,39 @@ test.describe("obligations everywhere", () => {
     await axe(page);
   });
 });
+
+test.describe("obligation detail", () => {
+  test("shows field history and lets you add a note, which goes away with the obligation", async ({
+    page,
+  }) => {
+    await start(page);
+    const ob = await (
+      await page.request.post("/api/v1/obligations", {
+        data: { title: "Provide DPA", type: "compliance" },
+      })
+    ).json();
+    await page.request.patch(`/api/v1/obligations/${ob.id}`, {
+      data: { status: "blocked", owner: "Legal" },
+    });
+    await page.goto("/quote-to-cash/obligations");
+    const row = page.getByTestId("obligations-table").getByRole("row", { name: /Provide DPA/ });
+    await row.getByRole("button", { name: /Details/ }).click();
+    const dlg = page.getByRole("dialog");
+    await expect(dlg.getByTestId("obligation-detail")).toBeVisible();
+    await dlg.getByText(/Field history/).click();
+    const hist = dlg.getByTestId("field-history");
+    await expect(hist.getByRole("row", { name: /Status.*Open.*Blocked/ })).toBeVisible();
+    await expect(hist.getByRole("row", { name: /Owner.*Legal/ })).toBeVisible();
+    await dlg.getByPlaceholder(/Add a note/).fill("Waiting on counsel");
+    await dlg.getByRole("button", { name: /add note/i }).click();
+    await expect(dlg.getByText("Waiting on counsel")).toBeVisible();
+    await axe(page);
+
+    await page.keyboard.press("Escape");
+    await page.request.delete(`/api/v1/obligations/${ob.id}`);
+    const notes = await (await page.request.get("/api/v1/export")).json();
+    expect(
+      notes.records.notes.filter((n: { recordId: string }) => n.recordId === ob.id),
+    ).toHaveLength(0);
+  });
+});

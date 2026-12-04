@@ -7,6 +7,7 @@ import { notFound } from "@/lib/api/errors";
 import type { Contract } from "@/lib/contracts/types";
 import { getRecord, listRecords } from "@/lib/data/records";
 import type { ActivityEvent, Note } from "@/lib/notes/types";
+import type { Obligation } from "@/lib/obligations/types";
 import type { Order } from "@/lib/orders/types";
 import type { ManualTask } from "@/lib/tasks/types";
 import { recordRef } from "./notes";
@@ -96,6 +97,27 @@ export const activityEndpoint = defineEndpoint({
     if (kind === "account") {
       for (const o of orders.filter((x) => x.accountId === id))
         ev.push(child(o.createdAt, `Order ${o.number} created`, `/quote-to-cash/orders/${o.id}`));
+    }
+    if (kind === "obligation") {
+      const o = rec as unknown as Obligation;
+      ev.length = 0;
+      ev.push({
+        at: o.createdAt,
+        type: "created",
+        title:
+          o.source === "contract"
+            ? "Generated when the contract was signed"
+            : o.source === "flow"
+              ? "Created by a flow"
+              : "Created",
+      });
+      if (o.completedAt)
+        ev.push({
+          at: o.completedAt,
+          type: "status",
+          title: o.status === "waived" ? "Waived" : "Completed",
+          detail: o.completionNote || undefined,
+        });
     }
     if (kind === "asset") {
       const a = rec as unknown as Asset;

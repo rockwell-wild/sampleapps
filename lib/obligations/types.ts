@@ -1,3 +1,4 @@
+import type { FieldChange } from "@/lib/history";
 import { LINK_KINDS, type LinkKind } from "@/lib/tasks/types";
 
 /** An obligation can hang off any of these records, or off nothing. */
@@ -84,6 +85,8 @@ export interface Obligation {
   createdAt: string;
   updatedAt: string;
   completedAt: string | null;
+  /** Field level change history, oldest first. */
+  history?: FieldChange[];
 }
 
 /** An obligation as shown: the stored fields, the derived flags and the linked record's label and URL. */

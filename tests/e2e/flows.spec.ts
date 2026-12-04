@@ -100,3 +100,38 @@ test.describe("obligation flows", () => {
     await expect(card).toHaveCount(0);
   });
 });
+
+test("a webhook action lands in the demo inbox with a signature, and real URLs are refused", async ({
+  page,
+}) => {
+  await page.goto("/quote-to-cash/account");
+  await expect(page.getByLabel("Company name")).not.toHaveValue("");
+  await page.goto("/quote-to-cash/obligations/flows");
+  await page.getByRole("button", { name: "New flow" }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel("Name").fill("Tell the inbox");
+  await dlg.getByLabel("When").selectOption("obligation_created");
+  await dlg.getByLabel("Action 1", { exact: true }).selectOption("webhook");
+  await expect(dlg.getByText(/WEBHOOK_ALLOWED_HOSTS/)).toBeVisible();
+  await dlg.getByRole("button", { name: "Add flow" }).click();
+  await expect(page.getByTestId("flow-list")).toContainText("send a webhook to the demo inbox");
+
+  await page.request.post("/api/v1/obligations", { data: { title: "Ping", type: "other" } });
+  await page.reload();
+  const item = page.getByTestId("webhook-list").getByRole("listitem").first();
+  await expect(item).toContainText("Tell the inbox");
+  await item.locator("summary").click();
+  await expect(item.getByText(/sha256=[0-9a-f]{64}/)).toBeVisible();
+  await expect(item.getByText(/"type": "obligation_created"/)).toBeVisible();
+  await axe(page);
+
+  const refused = await page.request.post("/api/v1/flows", {
+    data: {
+      name: "SSRF",
+      event: "obligation_created",
+      conditions: [],
+      actions: [{ type: "webhook", url: "https://169.254.169.254/" }],
+    },
+  });
+  expect(refused.status()).toBe(422);
+});

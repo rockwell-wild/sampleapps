@@ -9,6 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
 import { apiFetch } from "@/lib/api/client";
 import { formatWhen } from "@/components/q2c/contract/bubbles";
+import type { Delivery } from "@/lib/obligations/webhooks";
 import type { RunEntry } from "@/lib/obligations/engine";
 import {
   ACTION_LABEL,
@@ -58,6 +59,8 @@ const newAction = (type: FlowAction["type"]): FlowAction => {
       return { type, status: "in_progress" };
     case "create_task":
       return { type, title: "", dueOffsetDays: 3 };
+    case "webhook":
+      return { type, url: null };
   }
 };
 
@@ -86,6 +89,8 @@ const plain = (vs: readonly string[]) => vs.map((v) => [v, v] as const);
 export function FlowsView() {
   const [flows, setFlows] = useState<Flow[] | null>(null);
   const [log, setLog] = useState<RunEntry[]>([]);
+  const [hooks, setHooks] = useState<Delivery[]>([]);
+  const [hosts, setHosts] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -94,10 +99,15 @@ export function FlowsView() {
 
   const load = useCallback(
     () =>
-      apiFetch<{ data: Flow[]; log: RunEntry[] }>("/api/v1/flows")
-        .then((r) => {
+      Promise.all([
+        apiFetch<{ data: Flow[]; log: RunEntry[] }>("/api/v1/flows"),
+        apiFetch<{ data: Delivery[]; allowedHosts: string[] }>("/api/v1/webhooks"),
+      ])
+        .then(([r, w]) => {
           setFlows(r.data);
           setLog(r.log);
+          setHooks(w.data);
+          setHosts(w.allowedHosts);
           setError(null);
         })
         .catch((e) => setError(e instanceof Error ? e.message : "Failed to load flows")),
@@ -196,8 +206,8 @@ export function FlowsView() {
 
   const eventActions = (e: FlowEvent): FlowAction["type"][] =>
     isObligationEvent(e)
-      ? ["create_obligation", "set_owner", "set_priority", "set_status", "create_task"]
-      : ["create_obligation", "create_task"];
+      ? ["create_obligation", "set_owner", "set_priority", "set_status", "create_task", "webhook"]
+      : ["create_obligation", "create_task", "webhook"];
 
   return (
     <>
@@ -313,6 +323,47 @@ export function FlowsView() {
                     <li key={i}>{x}</li>
                   ))}
                 </ul>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <section aria-labelledby="hooks-h" className="mt-8">
+        <h2 id="hooks-h" className="text-lg font-semibold">
+          Webhook deliveries
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Each delivery is JSON with an HMAC SHA-256 signature over the timestamp and body, sent in{" "}
+          <code>X-Webhook-Signature-256</code>, so a receiver can verify where it came from.
+        </p>
+        {hooks.length === 0 ? (
+          <p className="mt-2 text-sm text-muted-foreground" data-testid="webhooks-empty">
+            Nothing sent yet. Add a webhook action to a flow.
+          </p>
+        ) : (
+          <ol className="mt-3 grid gap-2" data-testid="webhook-list">
+            {hooks.map((h) => (
+              <li key={h.id} className="rounded-lg border border-border p-3 text-sm">
+                <details>
+                  <summary className="cursor-pointer">
+                    <strong>{h.flowName}</strong>
+                    <span className="text-muted-foreground">
+                      {" "}
+                      to {h.target} · {h.outcome}
+                      {h.httpStatus ? ` (${h.httpStatus})` : h.error ? `: ${h.error}` : ""} ·{" "}
+                      {formatWhen(h.at)}
+                    </span>
+                  </summary>
+                  <pre className="mt-2 overflow-x-auto rounded bg-muted p-2 text-xs">
+                    {JSON.stringify(JSON.parse(h.body), null, 2)}
+                  </pre>
+                  <p className="mt-1 break-all text-xs text-muted-foreground">
+                    X-Webhook-Timestamp: {h.timestamp}
+                    <br />
+                    X-Webhook-Signature-256: sha256={h.signature}
+                  </p>
+                </details>
               </li>
             ))}
           </ol>
@@ -580,6 +631,40 @@ export function FlowsView() {
                         onChange={(e) => setAct(i, { dueOffsetDays: Number(e.target.value) })}
                       />
                       days from today
+                    </div>
+                  ) : null}
+                  {a.type === "webhook" ? (
+                    <div className="grid gap-2">
+                      <Select
+                        aria-label={`Action ${i + 1} destination`}
+                        value={a.url === null ? "inbox" : "url"}
+                        onChange={(e) =>
+                          setAct(i, { url: e.target.value === "inbox" ? null : "https://" })
+                        }
+                      >
+                        <option value="inbox">Demo inbox (shown below)</option>
+                        {hosts.length ? <option value="url">An allowed https URL</option> : null}
+                      </Select>
+                      {a.url !== null ? (
+                        <>
+                          <Input
+                            aria-label={`Action ${i + 1} URL`}
+                            type="url"
+                            maxLength={300}
+                            value={a.url}
+                            onChange={(e) => setAct(i, { url: e.target.value })}
+                          />
+                          <p className="text-xs text-muted-foreground">
+                            Allowed hosts: {hosts.join(", ")}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">
+                          Real URLs are off unless the deployment lists hosts in
+                          WEBHOOK_ALLOWED_HOSTS, so a visitor cannot aim the server at an internal
+                          address.
+                        </p>
+                      )}
                     </div>
                   ) : null}
                   {a.type === "set_owner" ? (

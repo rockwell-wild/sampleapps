@@ -26,6 +26,7 @@ import {
   patchObligationRecord,
   type ObligationPatch,
 } from "@/lib/obligations/service";
+import { deliverWebhook } from "@/lib/obligations/webhooks";
 import { dueInfo, isClosed, type Obligation } from "@/lib/obligations/types";
 
 export interface RunEntry {
@@ -107,6 +108,7 @@ async function execute(
   a: FlowAction,
   st: State,
   depth: number,
+  flow: { id: string; name: string },
 ): Promise<string> {
   const tokens: Record<string, string> =
     ev.type === "contract_signed"
@@ -130,6 +132,35 @@ async function execute(
     });
     await fire(ctx, { type: "obligation_created", obligation: created }, st, depth + 1);
     return `Created ${created.number}: ${created.title}`;
+  }
+
+  if (a.type === "webhook") {
+    const data =
+      ev.type === "contract_signed"
+        ? {
+            contract: {
+              id: ev.contract.id,
+              number: ev.contract.number,
+              kind: ev.contract.kind,
+              accountId: ev.contract.accountId,
+            },
+            account: ev.account?.name ?? null,
+            termEnd: ev.termEnd,
+          }
+        : {
+            obligation: {
+              id: ev.obligation.id,
+              number: ev.obligation.number,
+              title: ev.obligation.title,
+              type: ev.obligation.type,
+              status: ev.obligation.status,
+              priority: ev.obligation.priority,
+              owner: ev.obligation.owner,
+              dueDate: ev.obligation.dueDate,
+              link: ev.obligation.link,
+            },
+          };
+    return deliverWebhook(ctx, { url: a.url, flow, event: ev.type, data });
   }
 
   if (a.type === "create_task") {
@@ -159,7 +190,7 @@ async function execute(
       : a.type === "set_priority"
         ? { priority: a.priority }
         : { status: a.status };
-  const next = await patchObligationRecord(ctx, current, patch);
+  const next = await patchObligationRecord({ ...ctx, actor: "Flow" }, current, patch);
   if (patch.status && patch.status !== current.status && depth < MAX_DEPTH)
     await fire(ctx, { type: "obligation_status_changed", obligation: next }, st, depth + 1);
   return `${current.number}: ${describeAction(a)}`;
@@ -190,7 +221,7 @@ async function fire(ctx: HandlerCtx, ev: Ev, st: State, depth: number): Promise<
     const results: string[] = [];
     for (const a of f.actions) {
       try {
-        results.push(await execute(ctx, ev, a, st, depth));
+        results.push(await execute(ctx, ev, a, st, depth, { id: f.id, name: f.name }));
       } catch (e) {
         results.push(`Failed: ${e instanceof Error ? e.message : "unknown error"}`);
       }

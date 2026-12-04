@@ -1,7 +1,9 @@
-import { LINK_KINDS, type LinkKind } from "@/lib/tasks/types";
+import { LINK_KINDS } from "@/lib/tasks/types";
 
 export { LINK_KINDS };
-export type NoteKind = LinkKind;
+/** Notes can go on any linkable record, and on obligations. */
+export const NOTE_KINDS = [...LINK_KINDS, "obligation"] as const;
+export type NoteKind = (typeof NOTE_KINDS)[number];
 
 /** A free-text note on a record. Stored per session. */
 export interface Note {

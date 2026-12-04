@@ -241,15 +241,16 @@ A privacy-first family tree app. **Everything runs in the browser.** There is no
 
 ## Environment variables
 
-| Variable                                                 | Used by                     | Notes                                                 |
-| -------------------------------------------------------- | --------------------------- | ----------------------------------------------------- |
-| `SESSION_SECRET`                                         | session cookie, proxy       | Required in production. 32+ random characters.        |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`     | store, rate limits, budgets | Required in production unless `ALLOW_MEMORY_STORE=1`. |
-| `GROQ_API_KEY`                                           | `/api/chat` only            | Server only, never logged or sent to the client.      |
-| `CHAT_ENABLED`                                           | chat kill switch            | `false` disables the assistant.                       |
-| `CHAT_DAILY_TOKEN_BUDGET`                                | chat cost cap               | Default 150,000 tokens per UTC day.                   |
-| `ALLOW_MEMORY_STORE`                                     | local and CI                | Never set in production.                              |
-| `RATE_LIMIT_MULTIPLIER`, `ALLOW_CHAT_MOCK`, `CHAT_BOTID` | test server only            | Ignored when `VERCEL` is set.                         |
+| Variable                                                 | Used by                     | Notes                                                                               |
+| -------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------- |
+| `SESSION_SECRET`                                         | session cookie, proxy       | Required in production. 32+ random characters.                                      |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`     | store, rate limits, budgets | Required in production unless `ALLOW_MEMORY_STORE=1`.                               |
+| `GROQ_API_KEY`                                           | `/api/chat` only            | Server only, never logged or sent to the client.                                    |
+| `WEBHOOK_ALLOWED_HOSTS`                                  | flow webhook actions        | Optional. Comma separated https hosts a flow may call. Empty means demo inbox only. |
+| `CHAT_ENABLED`                                           | chat kill switch            | `false` disables the assistant.                                                     |
+| `CHAT_DAILY_TOKEN_BUDGET`                                | chat cost cap               | Default 150,000 tokens per UTC day.                                                 |
+| `ALLOW_MEMORY_STORE`                                     | local and CI                | Never set in production.                                                            |
+| `RATE_LIMIT_MULTIPLIER`, `ALLOW_CHAT_MOCK`, `CHAT_BOTID` | test server only            | Ignored when `VERCEL` is set.                                                       |
 
 ## Deploy checklist
 

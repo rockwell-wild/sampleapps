@@ -96,7 +96,7 @@ export async function putRecord<T extends { id: string }>(
         kind as TrackedKind,
         before,
         rec,
-        ctx.source === "chatbot" ? "Assistant" : "You",
+        ctx.actor ?? (ctx.source === "chatbot" ? "Assistant" : "You"),
         new Date().toISOString(),
       );
       (rec as { history?: FieldChange[] }).history = changes.length
