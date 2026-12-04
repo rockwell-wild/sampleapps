@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { Box, Download, Lightbulb } from "lucide-react";
+import { exportDesk, type ModelFormat } from "@/lib/desk/export-model";
 import { Button } from "@/components/ui/button";
 import { buildDesk, type DeskExtras } from "@/lib/desk/model";
 import { SCENES, type SceneId } from "@/lib/desk/scenes";
@@ -77,6 +78,28 @@ export function DeskViewer({
     capture.current = fn;
   }, []);
   const [saveError, setSaveError] = useState(false);
+  const [exporting, setExporting] = useState<ModelFormat | null>(null);
+
+  /** Saves the desk as a 3D file: .glb for most tools and Android, .usdz for AR on iPhone and iPad. */
+  async function exportModel(format: ModelFormat) {
+    setExporting(format);
+    try {
+      const blob = await exportDesk(model, format);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `altis-desk.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setSaveError(false);
+    } catch {
+      setSaveError(true);
+    } finally {
+      setExporting(null);
+    }
+  }
 
   /** Saves what is on screen right now: the current angle, background and light. */
   function download() {
@@ -200,9 +223,22 @@ export function DeskViewer({
               <Download aria-hidden className="size-4" />
               Download image
             </Button>
+            {(["glb", "usdz"] as const).map((f) => (
+              <Button
+                key={f}
+                variant="outline"
+                size="sm"
+                disabled={exporting !== null}
+                onClick={() => void exportModel(f)}
+                data-testid={`download-${f}`}
+              >
+                <Box aria-hidden className="size-4" />
+                {f === "glb" ? "3D model (.glb)" : "AR file (.usdz)"}
+              </Button>
+            ))}
             {saveError ? (
               <span role="alert" className="text-xs text-danger">
-                Could not save the image. Try again in a moment.
+                Could not save the file. Try again in a moment.
               </span>
             ) : null}
             <span className="text-xs text-muted-foreground">Drag to orbit, scroll to zoom.</span>

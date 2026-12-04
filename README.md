@@ -32,7 +32,7 @@ The flow is order first: **Account**, start an order (a proposal, nothing config
 
 Around that spine:
 
-- **Desk configurator.** Four builds, colour swatches, a backboard light preview, a Background picker (Light, Dark, Home office, Bedroom rooms built from the same parts data as the desk), chair and mat that appear in the scene when ticked, an itemized price under the total, and **Download image** for a PNG of the current view.
+- **Desk configurator.** Four builds, colour swatches, a backboard light preview, a Background picker (Light, Dark, Home office, Bedroom rooms built from the same parts data as the desk), chair and mat that appear in the scene when ticked, an itemized price under the total, **Download image** for a PNG of the current view, and **3D model (.glb)** and **AR file (.usdz)** exports of the configured desk (the USDZ opens in AR on iPhone and iPad).
 - **Every list sorts, filters and groups.** Click a header to sort; Filters narrows by any column with a handful of values (on top of search and the status chips); Group by collapses rows under a header with counts. For example, on Assets choose Active, then group by Account. Views, including grouping and filters, can be saved. The catalog has the same controls for its cards.
 - **Order rail.** While configuring for an order, a sticky bar shows its number, stage, lines and total with a link back.
 - **Deal health.** A what-if slider on the order: net, margin and the approval path at a discount, applied to every line only when you choose.
