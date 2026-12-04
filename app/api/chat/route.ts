@@ -1,5 +1,6 @@
 import {
   convertToModelMessages,
+  type InferUIMessageChunk,
   createUIMessageStream,
   createUIMessageStreamResponse,
   isStepCount,
@@ -10,6 +11,7 @@ import { selectTools } from "@/lib/chat/tool-select";
 import { countMessage } from "@/lib/api/endpoints/chat";
 import { CHAT } from "@/lib/chat/config";
 import { admit, Refusal } from "@/lib/chat/guard";
+import { plainDashesStream } from "@/lib/chat/plain-dashes";
 import { loadHistory, saveHistory, trimHistory } from "@/lib/chat/history";
 import { getChatModel } from "@/lib/chat/model";
 import { SYSTEM_PROMPT } from "@/lib/chat/system-prompt";
@@ -154,7 +156,11 @@ export async function POST(req: Request): Promise<Response> {
             await settle();
           },
         });
-        writer.merge(toUIMessageStream({ stream: result.stream, onError: friendly }));
+        const ui: ReadableStream<InferUIMessageChunk<ChatUIMessage>> = toUIMessageStream({
+          stream: result.stream,
+          onError: friendly,
+        });
+        writer.merge(ui.pipeThrough(plainDashesStream<InferUIMessageChunk<ChatUIMessage>>()));
       },
     });
 
