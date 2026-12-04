@@ -7,7 +7,11 @@ import "server-only";
 export const CHAT = {
   /** Groq's tool-use table lists this as tool-calling capable; cost/quality choice documented in the README. */
   defaultModel: "openai/gpt-oss-120b",
-  maxOutputTokens: 800,
+  /**
+   * Per step, reasoning included: gpt-oss spends reasoning tokens from this same allowance, so 800 left
+   * a tool-heavy final step with nothing to write the answer with (finishReason "length").
+   */
+  maxOutputTokens: 2000,
   maxToolCallsPerTurn: 8,
   maxMessageChars: 2000,
   /** Messages sent to the model (older ones stay stored but are not replayed). */
@@ -39,6 +43,14 @@ export const dailyBudget = (): number => {
 };
 
 export const modelId = (): string => process.env.GROQ_MODEL?.trim() || CHAT.defaultModel;
+
+/**
+ * Provider options for the chat model. The gpt-oss models are reasoning models: "low" effort keeps their
+ * reasoning short so the answer fits in maxOutputTokens. `reasoning_effort` is only sent to them, because
+ * other Groq models (for example Llama) reject the parameter, and GROQ_MODEL may name any of them.
+ */
+export const chatProviderOptions = (id: string = modelId()) =>
+  id.includes("gpt-oss") ? { groq: { reasoningEffort: "low" as const } } : undefined;
 
 export const groqKeyConfigured = (): boolean => Boolean(process.env.GROQ_API_KEY);
 

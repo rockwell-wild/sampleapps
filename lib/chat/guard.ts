@@ -9,6 +9,7 @@ import { resolveSession } from "@/lib/session/server";
 import { getStore, NotConfiguredError, type Store } from "@/lib/store";
 import { botIdEnforced, CHAT, chatEnabled, groqKeyConfigured, mockModelEnabled } from "./config";
 import { reserve, type Reservation } from "./budget";
+import { pageContextSchema, type PageContext } from "./context";
 
 export const chatBodySchema = z.strictObject({
   message: z
@@ -16,6 +17,8 @@ export const chatBodySchema = z.strictObject({
     .trim()
     .min(1, "Type a message")
     .max(CHAT.maxMessageChars, `At most ${CHAT.maxMessageChars} characters`),
+  /** Where the visitor is. Optional and strictly validated: see `pageContextSchema`. */
+  context: pageContextSchema.optional(),
 });
 
 export interface Admitted {
@@ -24,6 +27,7 @@ export interface Admitted {
   sid: string;
   store: Store;
   message: string;
+  context: PageContext | undefined;
   reservation: Extract<Reservation, { ok: true }>;
 }
 
@@ -83,6 +87,7 @@ export async function admit(req: Request, requestId: string): Promise<Admitted> 
 
   // Validate before spending any chat quota on junk.
   let message: string;
+  let context: PageContext | undefined;
   try {
     const text = await readBodyLimited(req, BODY_LIMITS.chat);
     if (text === null) throw new Refusal(422, "validation_failed", "Type a message");
@@ -94,6 +99,7 @@ export async function admit(req: Request, requestId: string): Promise<Admitted> 
         parsed.error.issues[0]?.message ?? "Invalid message",
       );
     message = parsed.data.message;
+    context = parsed.data.context;
   } catch (e) {
     if (e instanceof Refusal) throw e;
     if (e instanceof ApiError) throw new Refusal(e.status, e.code, e.message);
@@ -124,5 +130,5 @@ export async function admit(req: Request, requestId: string): Promise<Admitted> 
       { reason: reservation.reason },
     );
   }
-  return { requestId, ip, sid: session.sid, store, message, reservation };
+  return { requestId, ip, sid: session.sid, store, message, context, reservation };
 }

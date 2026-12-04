@@ -43,6 +43,108 @@ export const orderView = (o: Order) => ({
   netTotal: formatMoney(orderNet(o), o.currency),
 });
 
+const bpsPct = (bps: number) => `${(bps / 100).toFixed(2).replace(/\.?0+$/, "")}%`;
+
+/** How wide the "why" text of each trace step may be, richest first. `null` drops it. */
+const WHY_WIDTHS: Array<number | null> = [160, 100, 60, 30, null];
+
+/** A line with its stored qty, term and net, plus (optionally) the stored price trace. */
+function lineDetail(o: Order, l: Order["lines"][number], trace: number | null | false) {
+  const p = l.pricing;
+  const base = {
+    lineId: l.id,
+    product: clip(l.productName, 80),
+    sku: l.sku,
+    qty: l.qty,
+    termMonths: l.termMonths,
+    list: formatMoney(p.grossListMinor, o.currency),
+    net: formatMoney(p.netTotalMinor, o.currency),
+    ...(p.rebateMinor ? { effectiveNet: formatMoney(p.effectiveNetTotalMinor, o.currency) } : {}),
+    ...(l.adjust?.discountBps
+      ? {
+          negotiatedDiscount: bpsPct(l.adjust.discountBps),
+          ...(l.adjust.discountReason ? { discountReason: clip(l.adjust.discountReason, 80) } : {}),
+        }
+      : {}),
+  };
+  if (trace === false) return base;
+  return {
+    ...base,
+    trace: p.steps.map((s) => ({
+      step: clip(s.label, 60),
+      applied: s.applied,
+      change: formatMoney(s.deltaMinor, o.currency),
+      running: formatMoney(s.runningMinor, o.currency),
+      ...(trace === null || (!s.applied && trace < 60) ? {} : { why: clip(s.reason, trace) }),
+    })),
+    ...(p.warnings.length ? { warnings: p.warnings.slice(0, 3).map((w) => clip(w, 120)) } : {}),
+  };
+}
+
+/**
+ * An order for the model to EXPLAIN: every line with its stored qty, term and net, and the stored price
+ * trace for the lines asked about (all of them for a small order). The whole result is kept under `budget`
+ * characters, so it always fits the tool-result cap: the trace text is shortened step by step, then
+ * traces of further lines are left out (the model can ask for one by lineId), then lines are cut.
+ */
+export function orderDetailView(
+  o: Order,
+  opts: { lineId?: string; product?: string; budget?: number } = {},
+) {
+  const budget = opts.budget ?? CHAT.maxToolOutputChars;
+  const needle = opts.product?.trim().toLowerCase();
+  const picked = o.lines.filter((l) =>
+    opts.lineId
+      ? l.id === opts.lineId
+      : needle
+        ? `${l.productName} ${l.sku}`.toLowerCase().includes(needle)
+        : true,
+  );
+  const head = {
+    id: o.id,
+    number: o.number,
+    status: o.status,
+    accountId: o.accountId,
+    currency: o.currency,
+    netTotal: formatMoney(orderNet(o), o.currency),
+  };
+  const size = (v: unknown) => JSON.stringify(v).length;
+  const note = "Some traces were left out to fit. Call get_order again with lineId for one line.";
+
+  // With an explicit pick, prefer shorter "why" text over dropping a picked line; without one, a trace
+  // for every line or none at all.
+  const explicit = Boolean(opts.lineId || needle);
+  const counts = explicit
+    ? Array.from({ length: picked.length }, (_, k) => picked.length - k)
+    : [picked.length];
+  for (const n of counts) {
+    for (const width of WHY_WIDTHS) {
+      const traced = new Set(picked.slice(0, n).map((l) => l.id));
+      const view = {
+        ...head,
+        lines: o.lines.map((l) => lineDetail(o, l, traced.has(l.id) ? width : false)),
+        ...(n < picked.length ? { note } : {}),
+      };
+      if (n > 0 && size(view) <= budget) return view;
+    }
+  }
+  // No trace fits: the summary of every line, then as many lines as fit.
+  const lines: ReturnType<typeof lineDetail>[] = [];
+  for (const l of o.lines) {
+    const next = [...lines, lineDetail(o, l, false)];
+    if (size({ ...head, lines: next, note }) > budget) break;
+    lines.push(next[next.length - 1]!);
+  }
+  return {
+    ...head,
+    lines,
+    note:
+      lines.length < o.lines.length
+        ? `Showing ${lines.length} of ${o.lines.length} lines. Use lineId or product to pick one.`
+        : note,
+  };
+}
+
 export const contractView = (c: Omit<Contract, "doc"> & { doc?: unknown }) => ({
   id: c.id,
   number: c.number,
