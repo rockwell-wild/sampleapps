@@ -153,8 +153,9 @@ export function generateAccountFields(
   opts: { country?: AccountFields["address"]["country"]; name?: string } = {},
 ): AccountFields {
   const rng = createRng(`account:${seed}`);
-  const picked = rng.pick(["US", "US", "US", "GB", "DE"] as const);
-  const country = opts.country ?? picked;
+  // New accounts default to the US (USD). The draw is kept so every later value stays the same as before.
+  rng.pick(["US", "US", "US", "GB", "DE"] as const);
+  const country = opts.country ?? "US";
   const generatedName = `${rng.pick(PREFIX)} ${rng.pick(MIDDLE)} ${rng.pick(SUFFIX[country])}`;
   const name = opts.name ?? generatedName;
   const place = rng.pick(PLACES[country]);

@@ -7,6 +7,7 @@ import { Plus } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { deleteMany } from "@/components/q2c/bulk-delete";
 import { DataList, type BulkAction, type Column } from "@/components/q2c/data-list";
+import { currencyFirstKey } from "@/lib/accounts/order";
 import { Button } from "@/components/ui/button";
 import type { Account } from "@/lib/accounts/schema";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
@@ -118,7 +119,13 @@ export function AccountsList() {
       text: (a) => (a.customerType === "new" ? "New" : "Existing"),
       cell: (a) => (a.customerType === "new" ? "New" : "Existing"),
     },
-    { id: "currency", header: "Currency", sort: (a) => a.currency, cell: (a) => a.currency },
+    {
+      id: "currency",
+      header: "Currency",
+      sort: currencyFirstKey,
+      text: (a) => a.currency,
+      cell: (a) => a.currency,
+    },
     {
       id: "orders",
       header: "Orders",
@@ -200,7 +207,7 @@ export function AccountsList() {
           testId="accounts-table"
           exportName="accounts"
           bulk={bulk}
-          defaultSort={{ id: "name", dir: "asc" }}
+          defaultSort={{ id: "currency", dir: "asc" }}
           filter={{
             label: "Filter by customer type",
             get: (a) => a.customerType,
