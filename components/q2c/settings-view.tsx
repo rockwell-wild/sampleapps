@@ -220,6 +220,17 @@ export function SettingsView() {
           </div>
         </Card>
         <Card
+          title="Guidance"
+          hint="Most people follow the highlighted path. Turn it off to explore freely."
+        >
+          <Toggle
+            label="Guided path"
+            hint="Highlights the one recommended next action, and the next step in the flow bar."
+            checked={s.guidedPath}
+            onChange={(guidedPath) => updateSettings({ guidedPath })}
+          />
+        </Card>
+        <Card
           title="Panels"
           hint="Hide what you do not need. Both come back when you turn them on."
         >

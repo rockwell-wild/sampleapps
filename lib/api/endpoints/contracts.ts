@@ -11,6 +11,7 @@ import {
 } from "@/lib/contracts/service";
 import { fireContractSigned } from "@/lib/obligations/engine";
 import { signatureMarkSchema } from "@/lib/contracts/signature-mark";
+import { contractApproval } from "@/lib/contracts/approval-rule";
 import { canTransition, isEditable, nextStatuses } from "@/lib/contracts/state";
 import { TERM_IDS } from "@/lib/contracts/optional-terms";
 import { approvalState, canGenerateContract } from "@/lib/orders/approval";
@@ -278,7 +279,20 @@ export const transitionContract = defineEndpoint({
       ? (c.reviewers ?? []).find((r) => r.id === input.reviewerId)
       : undefined;
     if (input.reviewerId && !reviewer) throw notFound("Reviewer not found");
-    if (!canTransition(c.status, to)) {
+    // A draft may go straight to approved, but only when the approval rule says it is not required.
+    let skippedApproval: string | null = null;
+    if (c.status === "draft" && to === "approved") {
+      const order = await getRecord<Order>(ctx, "order", c.orderId);
+      const rule = order ? contractApproval(c, order) : { required: true, reasons: [] };
+      if (rule.required)
+        throw new ApiError(
+          409,
+          "approval_required",
+          rule.reasons[0] ?? "This contract needs to go through review before it is approved.",
+          { reasons: rule.reasons },
+        );
+      skippedApproval = "Approval not required for this contract";
+    } else if (!canTransition(c.status, to)) {
       throw new ApiError(409, "invalid_transition", `Cannot move from ${c.status} to ${to}`, {
         allowed: nextStatuses(c.status),
       });
@@ -306,12 +320,33 @@ export const transitionContract = defineEndpoint({
             )
           : c.reviewers,
       history: [...c.history, { at: t, from: c.status, to, by }],
-      audit: [...c.audit, auditEvent("status_changed", `${c.status} to ${to}`, by, t)],
+      audit: [
+        ...c.audit,
+        auditEvent(
+          "status_changed",
+          `${c.status} to ${to}${skippedApproval ? ` (${skippedApproval})` : ""}`,
+          by,
+          t,
+        ),
+      ],
       rev: c.rev + 1,
       updatedAt: t,
     };
     await putRecord(ctx, "contract", next, false);
     return json(next);
+  },
+});
+
+/** Whether this contract must be reviewed and approved before signing, and why. */
+export const getContractApproval = defineEndpoint({
+  name: "contracts.approval",
+  method: "GET",
+  path: "/api/v1/contracts/:id/approval",
+  async run(ctx) {
+    const c = await loadContract(ctx);
+    const order = await getRecord<Order>(ctx, "order", c.orderId);
+    if (!order) throw notFound("Order");
+    return json(contractApproval(c, order));
   },
 });
 

@@ -333,7 +333,6 @@ describe("state machine", () => {
   it("walks draft > in_review > approved and records history", async () => {
     const { order } = await orderWithLines();
     const c = (await newContract(order.id)).body;
-    expect((await transition(c.id, "approved")).body.error.code).toBe("invalid_transition");
     expect((await transition(c.id, "in_review")).body.status).toBe("in_review");
     expect((await transition(c.id, "draft")).body.status).toBe("draft");
     await transition(c.id, "in_review");
@@ -347,6 +346,67 @@ describe("state machine", () => {
       "approved",
     ]);
     expect((await transition(c.id, "in_review")).body.status).toBe("in_review"); // reopen
+  });
+
+  it("lets a standard draft go straight to approved, and says so in the audit log", async () => {
+    const { order } = await orderWithLines();
+    const c = (await newContract(order.id)).body;
+    const approved = await transition(c.id, "approved");
+    expect(approved.status).toBe(200);
+    expect(approved.body.status).toBe("approved");
+    expect(approved.body.history.map((h: any) => h.to)).toEqual(["draft", "approved"]);
+    expect(approved.body.audit.at(-1).detail).toMatch(/Approval not required/);
+  });
+
+  it("requires review first when the approval rule says so, with the reasons", async () => {
+    const { order } = await orderWithLines();
+    const lineId = (
+      await call(ep.getOrder, "GET", `/api/v1/orders/${order.id}`, undefined, { id: order.id })
+    ).body.lines[0].id;
+    await call(
+      ep.adjustOrderLine,
+      "PATCH",
+      `/api/v1/orders/${order.id}/lines/${lineId}`,
+      { discountBps: 1200 },
+      { id: order.id, lineId },
+    );
+    const c = (await newContract(order.id)).body;
+    const rule = await call(
+      ep.getContractApproval,
+      "GET",
+      `/api/v1/contracts/${c.id}/approval`,
+      undefined,
+      {
+        id: c.id,
+      },
+    );
+    expect(rule.body.required).toBe(true);
+    expect(rule.body.reasons[0]).toMatch(/discount of 10% or more/);
+
+    const refused = await transition(c.id, "approved");
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe("approval_required");
+    expect(refused.body.error.details.reasons).toEqual(rule.body.reasons);
+    expect((await get(c.id)).status).toBe("draft");
+
+    // the path that always works: review, then approve
+    expect((await transition(c.id, "in_review")).body.status).toBe("in_review");
+    expect((await transition(c.id, "approved")).body.status).toBe("approved");
+  });
+
+  it("reports a standard contract as not needing approval", async () => {
+    const { order } = await orderWithLines();
+    const c = (await newContract(order.id)).body;
+    const rule = await call(
+      ep.getContractApproval,
+      "GET",
+      `/api/v1/contracts/${c.id}/approval`,
+      undefined,
+      {
+        id: c.id,
+      },
+    );
+    expect(rule.body).toEqual({ required: false, reasons: [] });
   });
 
   it("cannot reach signed or active through the generic transition", async () => {

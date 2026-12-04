@@ -26,6 +26,9 @@ import { ApiClientError, apiFetch } from "@/lib/api/client";
 import type { Contract } from "@/lib/contracts/types";
 import { FileSignature } from "lucide-react";
 import { canGenerateContract } from "@/lib/orders/approval";
+import { orderStage, STAGE_LABEL } from "@/lib/orders/stage";
+import { useGuide } from "@/lib/q2c/guide";
+import { useGuideProps } from "@/components/q2c/guide-cue";
 import { formatBps, formatMoney } from "@/lib/money";
 import type { Order } from "@/lib/orders/types";
 import { useQtcUi } from "@/lib/q2c/store";
@@ -77,6 +80,13 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   }, [orderId]);
 
   const [terms, setTerms] = useState<string[]>([]);
+  const stage = order ? orderStage(order) : null;
+  const publish = useGuide((g) => g.publish);
+  useEffect(() => {
+    if (order) publish({ orderId: order.id, orderNumber: order.number, stage });
+  }, [order, stage, publish]);
+  const addGuide = useGuideProps(stage === "proposal");
+  const generateGuide = useGuideProps(stage === "pricing");
 
   async function generateContract() {
     setGenerating(true);
@@ -204,7 +214,16 @@ export function OrderDetail({ orderId }: { orderId: string }) {
       />
       <RecordHeader
         title={order.number}
-        status={<StatusChip status={order.status === "draft" ? "Draft" : "Active"} />}
+        status={
+          <>
+            <StatusChip status={order.status === "draft" ? "Draft" : "Active"} />
+            {stage ? (
+              <Badge data-testid="order-stage" data-stage={stage}>
+                {STAGE_LABEL[stage]}
+              </Badge>
+            ) : null}
+          </>
+        }
         meta={
           account ? (
             <>
@@ -220,8 +239,8 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         }
         actions={
           <>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/quote-to-cash/catalog">
+            <Button asChild variant="outline" size="sm" {...addGuide}>
+              <Link href={`/quote-to-cash/catalog?order=${order.id}`}>
                 <Plus aria-hidden className="size-4" /> Add products
               </Link>
             </Button>
@@ -268,9 +287,20 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               Lines
             </h2>
             {order.lines.length === 0 ? (
-              <p className="text-muted-foreground">
-                No lines yet. Pick a product in the catalog and choose &ldquo;Add to order&rdquo;.
-              </p>
+              <div
+                className="rounded-2xl border border-dashed border-border bg-card p-6"
+                data-testid="proposal-empty"
+              >
+                <p className="font-medium">This order is a proposal. Nothing is configured yet.</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Choose products and configure them, then come back here to price and review.
+                </p>
+                <Button asChild size="lg" className="mt-4" {...addGuide}>
+                  <Link href={`/quote-to-cash/catalog?order=${order.id}`}>
+                    <Plus aria-hidden className="size-4" /> Choose products
+                  </Link>
+                </Button>
+              </div>
             ) : order.lines.length > 20 ? (
               <div
                 className="rounded-2xl border border-border bg-card p-5"
@@ -505,12 +535,26 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               <Button
                 size="lg"
                 className="mt-3 w-full"
+                {...generateGuide}
                 onClick={generateContract}
                 disabled={generating || order.lines.length === 0 || !canGenerateContract(order)}
               >
                 <FileSignature aria-hidden className="size-4" />
                 {generating ? "Generating…" : "Generate contract"}
               </Button>
+              {order.lines.length ? (
+                <Button asChild variant="outline" className="mt-2 w-full">
+                  <Link href={`/quote-to-cash/orders/${order.id}/quote`}>
+                    <FileText aria-hidden className="size-4" /> Preview as a proposal
+                  </Link>
+                </Button>
+              ) : null}
+              {order.lines.length ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  A proposal is a printable quote and creates no record. A contract is the master
+                  agreement with an order form, and creates the contract record.
+                </p>
+              ) : null}
               {order.lines.length ? (
                 <div className="mt-4">
                   <TermsPicker order={order} value={terms} onChange={setTerms} />

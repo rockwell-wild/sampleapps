@@ -15,6 +15,8 @@ import { getProduct } from "@/lib/catalog";
 import { apiFetch } from "@/lib/api/client";
 import { CATEGORIES, type Category, type ProductKind } from "@/lib/catalog/types";
 import { formatMoney } from "@/lib/money";
+import { useGuide } from "@/lib/q2c/guide";
+import { orderStage } from "@/lib/orders/stage";
 import { cn } from "@/lib/utils";
 
 export interface CatalogSummary {
@@ -42,7 +44,31 @@ const KIND_LABEL: Record<ProductKind, string> = {
  * The product list arrives with the page (server rendered), so tiles are visible immediately. Search and
  * category filters call the catalog API (debounced), so the API panel shows real traffic.
  */
-export function CatalogView({ products }: { products: CatalogSummary[] }) {
+export function CatalogView({
+  products,
+  orderId,
+}: {
+  products: CatalogSummary[];
+  /** Set when the user came from an order: products are configured for it. */
+  orderId?: string;
+}) {
+  const suffix = orderId ? `?order=${orderId}` : "";
+  const [forOrder, setForOrder] = useState<Order | null>(null);
+  const publish = useGuide((g) => g.publish);
+  useEffect(() => {
+    if (!orderId) return;
+    let off = false;
+    apiFetch<Order>(`/api/v1/orders/${orderId}`)
+      .then((o) => {
+        if (off) return;
+        setForOrder(o);
+        publish({ orderId: o.id, orderNumber: o.number, stage: orderStage(o) });
+      })
+      .catch(() => {});
+    return () => {
+      off = true;
+    };
+  }, [orderId, publish]);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<Category | "">("");
   const [items, setItems] = useState<CatalogSummary[]>(products);
@@ -137,6 +163,17 @@ export function CatalogView({ products }: { products: CatalogSummary[] }) {
     <>
       <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Catalog" }]} />
       <h1 className="text-2xl font-semibold tracking-tight">Catalog</h1>
+      {forOrder ? (
+        <p
+          className="mt-2 rounded-lg border border-border bg-muted px-3 py-2 text-sm"
+          data-testid="catalog-for-order"
+        >
+          Configuring for <strong>{forOrder.number}</strong>. Items you add go to that order.{" "}
+          <Link href={`/quote-to-cash/orders/${forOrder.id}`} className="text-link underline">
+            Back to the order
+          </Link>
+        </p>
+      ) : null}
       <p className="mt-1 text-sm text-muted-foreground">
         {items.length} product{items.length === 1 ? "" : "s"}. Select a product to configure and
         price it. List prices shown in USD per unit.
@@ -260,7 +297,7 @@ export function CatalogView({ products }: { products: CatalogSummary[] }) {
               <h2 className="mt-3 text-lg font-semibold">
                 {/* The link's ::after covers the whole tile, so clicking anywhere opens the product. */}
                 <Link
-                  href={`/quote-to-cash/catalog/${p.id}`}
+                  href={`/quote-to-cash/catalog/${p.id}${suffix}`}
                   className="outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']"
                 >
                   {p.name}

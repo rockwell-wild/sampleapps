@@ -31,6 +31,7 @@ export function WorkspaceBundle({
   currency,
   account,
   mainValid,
+  orderId,
 }: {
   product: Product;
   selection: Selection;
@@ -39,6 +40,8 @@ export function WorkspaceBundle({
   account: Account | null;
   /** Whether the main product's current configuration can be added. */
   mainValid: boolean;
+  /** The order the user is configuring for, when they came from one. */
+  orderId?: string;
 }) {
   const bps = product.bundleDiscountBps ?? 0;
   const customerType = account?.customerType ?? "existing";
@@ -93,10 +96,14 @@ export function WorkspaceBundle({
     setBusy(true);
     setMessage(undefined);
     try {
-      const { data: orders } = await apiFetch<{ data: Order[] }>("/api/v1/orders");
-      let order = [...orders]
-        .reverse()
-        .find((o) => o.accountId === account.id && o.status === "draft");
+      let order: Order | undefined;
+      if (orderId) order = await apiFetch<Order>(`/api/v1/orders/${orderId}`);
+      else {
+        const { data: orders } = await apiFetch<{ data: Order[] }>("/api/v1/orders");
+        order = [...orders]
+          .reverse()
+          .find((o) => o.accountId === account.id && o.status === "draft");
+      }
       order ??= await apiFetch<Order>("/api/v1/orders", {
         method: "POST",
         body: { accountId: account.id },
@@ -255,7 +262,8 @@ export function WorkspaceBundle({
             >
               <p className="font-semibold text-success">{message.text}</p>
               <Link href={message.href} className={buttonVariants({ className: "mt-3" })}>
-                Go to order <ArrowRight aria-hidden className="size-4" />
+                {orderId ? "Back to the order for pricing" : "Go to order"}{" "}
+                <ArrowRight aria-hidden className="size-4" />
               </Link>
             </div>
           ) : (
