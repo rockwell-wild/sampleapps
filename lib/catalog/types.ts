@@ -75,7 +75,7 @@ export interface Product {
   uplift?: Uplift;
   config?: ConfigModel;
   defaultSelection?: Selection;
-  /** Name of the procedural 3D viewer (milestone 3). */
+  /** Name of the procedural 3D viewer. */
   viewer?: "desk";
   samples?: Sample[];
 }
