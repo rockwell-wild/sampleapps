@@ -164,8 +164,7 @@ export async function seedDealHistory(
       ctx,
       `won:${d.name}`,
       {
-        ...generateAccountFields(`won:${d.name}`, { country: d.country }),
-        name: d.name,
+        ...generateAccountFields(`won:${d.name}`, { country: d.country, name: d.name }),
         customerType: "existing" as const,
       },
       start,
@@ -202,8 +201,7 @@ export async function seedDealHistory(
       ctx,
       `pipe:${p.name}`,
       {
-        ...generateAccountFields(`pipe:${p.name}`, { country: "US" }),
-        name: p.name,
+        ...generateAccountFields(`pipe:${p.name}`, { country: "US", name: p.name }),
         customerType: "new" as const,
       },
       start,
