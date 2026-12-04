@@ -12,6 +12,7 @@ import { countMessage, messagesLeft } from "@/lib/api/endpoints/chat";
 import { CHAT, chatProviderOptions, modelId } from "@/lib/chat/config";
 import { contextLine } from "@/lib/chat/context";
 import { admit, Refusal } from "@/lib/chat/guard";
+import { plainDashesStream } from "@/lib/chat/plain-dashes";
 import { loadHistory, saveHistory, trimHistory } from "@/lib/chat/history";
 import { getChatModel } from "@/lib/chat/model";
 import { SYSTEM_PROMPT } from "@/lib/chat/system-prompt";
@@ -186,11 +187,13 @@ export async function POST(req: Request): Promise<Response> {
           onError: friendly,
         });
         writer.merge(
-          ui.pipeThrough(
-            ensureAnswerText<InferUIMessageChunk<ChatUIMessage>>(({ finishReason }) =>
-              console.warn("[chat] turn ended without text", { requestId, finishReason, steps }),
-            ),
-          ),
+          ui
+            .pipeThrough(
+              ensureAnswerText<InferUIMessageChunk<ChatUIMessage>>(({ finishReason }) =>
+                console.warn("[chat] turn ended without text", { requestId, finishReason, steps }),
+              ),
+            )
+            .pipeThrough(plainDashesStream<InferUIMessageChunk<ChatUIMessage>>()),
         );
       },
     });
