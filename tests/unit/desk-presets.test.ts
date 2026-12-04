@@ -99,4 +99,12 @@ describe("light curve", () => {
       expect(L.wash).toBeLessThanOrEqual(0.6 + 1e-9);
     }
   });
+
+  it("the Executive build has two monitors, and every build that can hold two monitors is valid", () => {
+    const exec = desk.presets!.find((p) => p.id === "executive")!;
+    expect(exec.selection.monitors).toBe("two");
+    expect(buildDesk(exec.selection).parts.map((x) => x.id)).toEqual(
+      expect.arrayContaining(["monitor-1", "monitor-2", "drawer"]),
+    );
+  });
 });

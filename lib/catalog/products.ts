@@ -348,12 +348,12 @@ export const PRODUCTS: Product[] = [
       {
         id: "executive",
         label: "Executive",
-        description: "180 cm walnut with a drawer, power and a sage backboard.",
+        description: "180 cm walnut, two monitors, drawer, power and a sage backboard.",
         selection: {
           size: "w180",
           top: "walnut",
           frame: "black",
-          monitors: "one",
+          monitors: "two",
           features: ["cable_tray", "power", "drawer"],
           backboard: "sage",
           light: "none",
@@ -586,26 +586,6 @@ export const PRODUCTS: Product[] = [
         },
       ],
     },
-    samples: [
-      {
-        id: "walnut_wide",
-        label: "Walnut 180 cm, two monitors, backboard and light",
-        description: "The flagship build: every option adder on a one-time hardware line.",
-        input: {
-          qty: 12,
-          termMonths: 0,
-          selection: {
-            size: "w180",
-            top: "walnut",
-            frame: "black",
-            monitors: "two",
-            features: ["cable_tray", "power"],
-            backboard: "slate",
-            light: "led",
-          },
-        },
-      },
-    ],
   },
   {
     id: "tidewell-growth",

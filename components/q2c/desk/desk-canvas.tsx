@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { OrbitControls } from "@react-three/drei";
 import { LIGHT_COLOR, type DeskModel } from "@/lib/desk/model";
 import { levelOf, lightAt, step } from "@/lib/desk/light-curve";
-import { LEFT_WALL_X, ROOMS, TONE, WALL_Z, type SceneId } from "@/lib/desk/scenes";
+import { BACK_WALL, LEFT_WALL_X, ROOMS, TONE, WALL_Z, type SceneId } from "@/lib/desk/scenes";
 
 export type CameraPreset = "perspective" | "front" | "side" | "top";
 
@@ -314,12 +314,12 @@ function Room({ id }: { id: "office" | "bedroom" }) {
         <planeGeometry args={[12, 12]} />
         <meshStandardMaterial color={r.floor} roughness={0.9} />
       </mesh>
-      <mesh position={[0, 1.6, WALL_Z - 0.01]} receiveShadow>
-        <planeGeometry args={[12, 3.2]} />
+      <mesh position={[(BACK_WALL.x0 + BACK_WALL.x1) / 2, 1.6, WALL_Z - 0.01]} receiveShadow>
+        <planeGeometry args={[BACK_WALL.x1 - BACK_WALL.x0, 3.2]} />
         <meshStandardMaterial color={r.wall} roughness={1} />
       </mesh>
       <mesh position={[LEFT_WALL_X, 1.6, 2]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
-        <planeGeometry args={[12, 3.2]} />
+        <planeGeometry args={[10, 3.2]} />
         <meshStandardMaterial color={r.wall} roughness={1} />
       </mesh>
       {r.props.map((p) => (
@@ -327,6 +327,8 @@ function Room({ id }: { id: "office" | "bedroom" }) {
           key={p.id}
           name={`room-${p.id}`}
           position={p.position as [number, number, number]}
+          rotation={p.rotation as [number, number, number] | undefined}
+          scale={p.scale as [number, number, number] | undefined}
           castShadow
           receiveShadow
         >
@@ -334,6 +336,8 @@ function Room({ id }: { id: "office" | "bedroom" }) {
             <boxGeometry args={p.size as [number, number, number]} />
           ) : p.kind === "cylinder" ? (
             <cylinderGeometry args={[p.size[0]!, p.size[0]!, p.size[1]!, 24]} />
+          ) : p.kind === "cone" ? (
+            <cylinderGeometry args={[p.size[0]!, p.size[1]!, p.size[2]!, 16]} />
           ) : (
             <sphereGeometry args={[p.size[0]!, 24, 16]} />
           )}
