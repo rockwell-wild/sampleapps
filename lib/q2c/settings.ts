@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { SETTINGS_KEY } from "./theme-bootstrap";
 
 export interface Settings {
   theme: "system" | "light" | "dark";
@@ -12,7 +13,7 @@ export interface Settings {
   apiPanel: boolean;
 }
 
-export const SETTINGS_KEY = "q2c:settings";
+export { SETTINGS_KEY };
 export const DEFAULT_SETTINGS: Settings = {
   theme: "system",
   density: "comfortable",
@@ -82,6 +83,3 @@ function subscribe(cb: () => void) {
 export function useSettings(): Settings {
   return useSyncExternalStore(subscribe, getSettings, () => DEFAULT_SETTINGS);
 }
-
-/** Runs before first paint so a chosen theme does not flash. Keep in sync with `SETTINGS_KEY`. */
-export const THEME_BOOTSTRAP = `try{var s=JSON.parse(localStorage.getItem("${SETTINGS_KEY}")||"{}");if(s.theme==="light"||s.theme==="dark")document.documentElement.dataset.theme=s.theme}catch(e){}`;

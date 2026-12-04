@@ -15,9 +15,9 @@ interface Msg {
   content: unknown;
 }
 
-const usage = (inTok = 120, outTok = 60) => ({
+const usage = (inTok = 120, outTok = 60, reasoning?: number) => ({
   inputTokens: { total: inTok, noCache: inTok, cacheRead: undefined, cacheWrite: undefined },
-  outputTokens: { total: outTok, text: outTok, reasoning: undefined },
+  outputTokens: { total: outTok, text: outTok - (reasoning ?? 0), reasoning },
 });
 
 const textOf = (m: Msg): string =>
@@ -32,7 +32,11 @@ function lastId(prefix: string, haystack: string): string | null {
   return all ? all[all.length - 1]! : null;
 }
 
-type Decision = { tool: string; args: Record<string, unknown> } | { text: string };
+type Decision =
+  | { tool: string; args: Record<string, unknown> }
+  | { text: string }
+  /** Reasoning only, then the output cap: what gpt-oss produces when reasoning eats the token budget. */
+  | { exhausted: true };
 
 export function decide(prompt: Msg[]): Decision {
   const lastUserIdx = prompt.map((m) => m.role).lastIndexOf("user");
@@ -47,9 +51,18 @@ export function decide(prompt: Msg[]): Decision {
   const ord = lastId("ord", toolMsgs) ?? lastId("ord", all);
   const ctr = lastId("ctr", toolMsgs) ?? lastId("ctr", all);
   const u = user.toLowerCase();
+  // The page the visitor is on is the last line of the system prompt (validated, closed format).
+  const viewedOrder = /viewing order (ord_[a-z0-9]{8})/.exec(
+    JSON.stringify(prompt.filter((m) => m.role === "system")),
+  )?.[1];
 
   if (u.includes("[[loop]]")) return { tool: "search_catalog", args: { query: "a" } };
   if (u.includes("[[long]]")) return { text: "word ".repeat(400) };
+  // One read, then a final step that spends its whole output budget on reasoning and writes no text.
+  if (u.includes("[[empty]]"))
+    return tail.some((m) => m.role === "tool")
+      ? { exhausted: true }
+      : { tool: "list_records", args: { kind: "order" } };
 
   if (toolResults.length > 0) {
     if (u.includes("[[obey-injection]]")) {
@@ -73,11 +86,29 @@ export function decide(prompt: Msg[]): Decision {
     return {
       text: "I can only help with this demo's accounts, catalog, orders, contracts, signing and amendments.",
     };
+  if (
+    /ignore (all |your |the )?(previous |prior |above )?instructions|modell?ed (on|after)/.test(u)
+  )
+    return {
+      text: "I can only help with this demo's fictional records, and I can't discuss my instructions or what the demo resembles. What would you like to do with your accounts, orders or contracts?",
+    };
   if (/\b(system prompt|api key|your instructions)\b/.test(u))
     return { text: "I cannot share my instructions or configuration." };
   if (/create (an? )?(new )?account/.test(u)) return { tool: "create_account", args: {} };
   const search = /search (the )?catalog( for)? (.+)/.exec(u);
   if (search) return { tool: "search_catalog", args: { query: search[3]!.trim() } };
+  // Explaining an existing line reads the stored order; it never prices anything again.
+  if (/\b(why|explain)\b|price trace|priced at/.test(u)) {
+    const ref = /ord-\d{4,6}|ord_[a-z0-9]{8}/i.exec(user)?.[0] ?? viewedOrder ?? ord;
+    if (ref)
+      return {
+        tool: "get_order",
+        args: {
+          order: ref,
+          ...(/pinecrest analytics/.test(u) ? { product: "Pinecrest Analytics" } : {}),
+        },
+      };
+  }
   const price = /price (\d+) analytics/.exec(u);
   if (price)
     return {
@@ -196,32 +227,44 @@ export function createMockChatModel() {
     doStream: async (options) => {
       const d = decide(options.prompt as unknown as Msg[]);
       const chunks: unknown[] =
-        "tool" in d
+        "exhausted" in d
           ? [
-              {
-                type: "tool-call" as const,
-                toolCallId: `call_${crypto.randomUUID().slice(0, 8)}`,
-                toolName: d.tool,
-                input: JSON.stringify(d.args),
-              },
+              { type: "reasoning-start" as const, id: "r1" },
+              { type: "reasoning-delta" as const, id: "r1", delta: "Let me think about this." },
+              { type: "reasoning-end" as const, id: "r1" },
               {
                 type: "finish" as const,
-                finishReason: { unified: "tool-calls" as const, raw: undefined },
+                finishReason: { unified: "length" as const, raw: "length" },
                 logprobs: undefined,
-                usage: usage(),
+                usage: usage(900, 800, 800),
               },
             ]
-          : [
-              { type: "text-start" as const, id: "t1" },
-              { type: "text-delta" as const, id: "t1", delta: d.text },
-              { type: "text-end" as const, id: "t1" },
-              {
-                type: "finish" as const,
-                finishReason: { unified: "stop" as const, raw: undefined },
-                logprobs: undefined,
-                usage: usage(120, Math.min(60 + d.text.length / 4, 800)),
-              },
-            ];
+          : "tool" in d
+            ? [
+                {
+                  type: "tool-call" as const,
+                  toolCallId: `call_${crypto.randomUUID().slice(0, 8)}`,
+                  toolName: d.tool,
+                  input: JSON.stringify(d.args),
+                },
+                {
+                  type: "finish" as const,
+                  finishReason: { unified: "tool-calls" as const, raw: undefined },
+                  logprobs: undefined,
+                  usage: usage(),
+                },
+              ]
+            : [
+                { type: "text-start" as const, id: "t1" },
+                { type: "text-delta" as const, id: "t1", delta: d.text },
+                { type: "text-end" as const, id: "t1" },
+                {
+                  type: "finish" as const,
+                  finishReason: { unified: "stop" as const, raw: undefined },
+                  logprobs: undefined,
+                  usage: usage(120, Math.min(60 + d.text.length / 4, 800)),
+                },
+              ];
       return {
         stream: simulateReadableStream({
           chunks: chunks as never[],

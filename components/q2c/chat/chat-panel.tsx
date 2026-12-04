@@ -2,11 +2,13 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
+import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Send, Square, Trash2, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api/client";
 import { useApiLog } from "@/lib/api/log-store";
+import { contextFromPath } from "@/lib/chat/context";
 import { explainChatError, type ChatErrorInfo } from "@/lib/chat/explain";
 import type {
   ChatCard,
@@ -96,16 +98,29 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
   const [input, setInput] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // The drawer stays mounted while the visitor navigates; the page is read when a message is sent.
+  const pathname = usePathname();
 
   const transport = useMemo(
     () =>
       new DefaultChatTransport<ChatUIMessage>({
         api: "/api/chat",
-        // Only the new message goes to the server; the conversation lives there, so it cannot be forged.
-        prepareSendMessagesRequest: ({ messages }) => {
+        // Only the new message and the page the visitor is on go to the server; the conversation lives
+        // there, so it cannot be forged.
+        prepareSendMessagesRequest: ({ messages, body }) => {
           const last = messages[messages.length - 1];
           const text = last?.parts.map((p) => (p.type === "text" ? p.text : "")).join("") ?? "";
-          return { body: { message: text } };
+          const context = (body as { context?: unknown } | undefined)?.context;
+          return { body: { message: text, ...(context ? { context } : {}) } };
+        },
+        // The server counts a message when it accepts it and says how many are left in a header, so the
+        // counter is right even when the stream is cut short, fails or is stopped.
+        fetch: async (input, init) => {
+          const res = await fetch(input, init);
+          const left = Number(res.headers.get("x-chat-messages-left"));
+          if (res.headers.has("x-chat-messages-left") && Number.isFinite(left))
+            setStatus((s) => (s ? { ...s, messagesLeft: left } : s));
+          return res;
         },
       }),
     [],
@@ -169,9 +184,10 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, chatStatus]);
 
-  // After each turn, refresh the remaining-message count and budget state.
+  // After each turn, refresh the remaining-message count and budget state. A turn that failed still
+  // used a message, so "error" refreshes too, not only "ready".
   useEffect(() => {
-    if (chatStatus !== "ready") return;
+    if (chatStatus !== "ready" && chatStatus !== "error") return;
     let cancelled = false;
     apiFetch<ChatStatus>("/api/v1/chat/status")
       .then((s) => !cancelled && setStatus(s))
@@ -210,7 +226,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
     setError(null);
     setTurnLimit(null);
     setInput("");
-    void sendMessage({ text: t });
+    void sendMessage({ text: t }, { body: { context: contextFromPath(pathname ?? "/") } });
   }
 
   async function clear() {

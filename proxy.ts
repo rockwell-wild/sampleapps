@@ -6,9 +6,12 @@ import {
   signSessionId,
   verifySessionCookie,
 } from "@/lib/session/sign";
+import { appCsp, cspHeaderName, themeScriptSource } from "@/lib/csp";
 
 /**
- * Runs for /api/* and /quote-to-cash/*. Never for /family-tree (that app sets no cookies).
+ * Runs for /api/*, /quote-to-cash/* and /api-panel. Never for /family-tree (that app sets no cookies).
+ * - Sets the nonce-based Content-Security-Policy on the dynamic pages (the request copy is what lets Next
+ *   put the nonce on its own scripts, so those pages must render per request).
  * - Stamps a request id header.
  * - Verifies or mints the anonymous, HMAC-signed session cookie.
  * - Forwards a freshly minted id to the handler via `x-sid-new` (always overwritten here,
@@ -20,6 +23,18 @@ export async function proxy(req: NextRequest) {
   const requestId = req.headers.get("x-request-id") ?? crypto.randomUUID();
   requestHeaders.set("x-request-id", requestId);
 
+  const path = req.nextUrl.pathname;
+  const isPage = !path.startsWith("/api/");
+  // Only the app itself has a session; the pop-out API panel page just needs the policy.
+  const hasSession = path.startsWith("/api/") || path.startsWith("/quote-to-cash");
+  let csp: string | null = null;
+  if (isPage) {
+    const nonce = btoa(crypto.randomUUID());
+    csp = appCsp(nonce, await themeScriptSource());
+    requestHeaders.set("x-nonce", nonce);
+    requestHeaders.set(cspHeaderName(), csp);
+  }
+
   const secret =
     process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 32
       ? process.env.SESSION_SECRET
@@ -28,7 +43,7 @@ export async function proxy(req: NextRequest) {
         : "dev-only-session-secret-not-for-production-use";
 
   let setCookie: string | null = null;
-  if (secret) {
+  if (secret && hasSession) {
     const existing = await verifySessionCookie(req.cookies.get(SESSION_COOKIE)?.value, secret);
     if (!existing) {
       const id = newSessionId();
@@ -49,6 +64,7 @@ export async function proxy(req: NextRequest) {
 
   const res = NextResponse.next({ request: { headers: requestHeaders } });
   res.headers.set("x-request-id", requestId);
+  if (csp) res.headers.set(cspHeaderName(), csp);
   if (setCookie) {
     res.cookies.set(SESSION_COOKIE, setCookie, {
       httpOnly: true,
@@ -62,5 +78,11 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/api/:path*", "/quote-to-cash/:path*", "/quote-to-cash"],
+  // Share-card images are fetched by link-preview bots: no session and no sample data for them.
+  matcher: [
+    "/api/:path*",
+    "/quote-to-cash/((?!opengraph-image).*)",
+    "/quote-to-cash",
+    "/api-panel",
+  ],
 };

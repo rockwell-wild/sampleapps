@@ -3,13 +3,14 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { SiteFooter } from "@/components/site-footer";
 import { SkipLink } from "@/components/skip-link";
-import { THEME_BOOTSTRAP } from "@/lib/q2c/settings";
+import { SITE_DESCRIPTION, SITE_NAME, shareMeta, siteUrl } from "@/lib/site";
+import { THEME_BOOTSTRAP } from "@/lib/q2c/theme-bootstrap";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Sample Apps", template: "%s | Sample Apps" },
-  description:
-    "Working sample apps for a solutions engineering portfolio: quote-to-cash and a privacy-first family tree. All data is fictional.",
+  metadataBase: siteUrl(),
+  title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
+  ...shareMeta({ title: SITE_NAME, description: SITE_DESCRIPTION, path: "/" }),
 };
 
 export const viewport: Viewport = {

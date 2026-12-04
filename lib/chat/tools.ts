@@ -28,7 +28,7 @@ import {
   suggestEdit,
   transitionContract,
 } from "@/lib/api/endpoints/contracts";
-import { createOrder, addOrderLine, listOrders } from "@/lib/api/endpoints/orders";
+import { createOrder, addOrderLine, getOrder, listOrders } from "@/lib/api/endpoints/orders";
 import { describePlan, planDiscount } from "@/lib/orders/discount-plan";
 import { assertDraft } from "@/lib/orders/lines";
 import {
@@ -73,6 +73,7 @@ import {
   contractCard,
   contractView,
   orderCard,
+  orderDetailView,
   orderView,
   quoteCard,
   quoteView,
@@ -241,7 +242,7 @@ export function buildTools(rc: RunCtx, counter: Counter) {
 
     price_line: tool({
       description:
-        "Price a product line (quantity, term, optional configuration) with the full explainable price trace. Does not change anything.",
+        "Hypothetical what-if pricing only: price a product at a quantity and term the visitor gave, with the full explainable price trace. Does not change anything and does NOT read an existing order line: to explain an existing line or price, use get_order.",
       inputSchema: lineInputSchema.extend({ accountId: asId.account.optional() }),
       execute: guarded(async (i: z.infer<typeof lineInputSchema> & { accountId?: string }) =>
         call<import("@/lib/pricing/types").PricedLine>(quoteLine, i, {}, (r) => ({
@@ -743,6 +744,47 @@ export function buildTools(rc: RunCtx, counter: Counter) {
           });
         },
       ),
+    }),
+
+    get_order: tool({
+      description:
+        "Read one order by id (ord_xxxxxxxx) or number (ORD-0004): every line with its stored quantity, term and net price, and the stored price trace (each pricing step, whether it applied and why). Use this to explain an existing line or price. Pass lineId or product to focus on one line of a large order. Read-only.",
+      inputSchema: z.strictObject({
+        order: z
+          .string()
+          .regex(/^(ord_[a-z0-9]{8}|ORD-\d{4,6})$/i, "Expected ord_xxxxxxxx or ORD-0001"),
+        lineId: z
+          .string()
+          .regex(/^[a-z]{3}_[a-z0-9]{8}$/)
+          .optional(),
+        product: z.string().trim().min(1).max(60).optional(),
+      }),
+      execute: guarded(async (i: { order: string; lineId?: string; product?: string }) => {
+        let orderId = i.order.toLowerCase();
+        if (!orderId.startsWith("ord_")) {
+          // A visible order number: find its id through the same list handler the UI uses.
+          const r = await runEndpoint(rc, listOrders, undefined, {});
+          if (isError(r)) return err(r.status, "lookup_failed", "Could not look up that order.");
+          const found = (r.body as { data: Order[] }).data.find(
+            (o) => o.number.toLowerCase() === i.order.toLowerCase(),
+          );
+          if (!found) return err(404, "not_found", "No order with that number");
+          orderId = found.id;
+        }
+        return call<Order>(getOrder, undefined, { id: orderId }, (o) => {
+          const card = orderCard(o);
+          // Everything the model receives (data, card and wrapper) stays under the tool-result cap.
+          const overhead = JSON.stringify({ ok: true, status: 200, card, data: null }).length;
+          return {
+            data: orderDetailView(o, {
+              lineId: i.lineId,
+              product: i.product,
+              budget: CHAT.maxToolOutputChars - overhead,
+            }),
+            card,
+          };
+        });
+      }),
     }),
 
     list_records: tool({
