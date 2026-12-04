@@ -40,7 +40,7 @@ const append = (events: ApiLogEvent[], e: ApiLogEvent): ApiLogEvent[] => {
 
 /**
  * Ring buffer of API events. The fetch wrapper pushes UI calls; the chat stream pushes chatbot
- * tool calls (milestone 7); other windows (the pop-out panel) are fed over a BroadcastChannel.
+ * assistant tool calls; other windows (the pop-out panel) are fed over a BroadcastChannel.
  */
 export const useApiLog = create<ApiLogState>((set, get) => ({
   events: [],

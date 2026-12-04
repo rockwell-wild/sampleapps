@@ -1,0 +1,230 @@
+# Architecture
+
+The deep dive behind the [README](../README.md): how each part is built, what it guarantees and what is simplified. Each app also has an **About this app** drawer in the UI with an architecture diagram.
+
+## Overview
+
+One Next.js App Router project on Vercel. `proxy.ts` mints a signed anonymous session cookie for `/api/*` and `/quote-to-cash/*` only. Every `/api/v1/*` route is an `defineEndpoint` handler (`lib/api/endpoint.ts`) that applies per-IP and per-session rate limits, a body size limit and strict zod validation, then runs against a Redis or in-memory store. The assistant calls the same handlers in-process. The Family Tree has no server component at all (see its section). `lib/about/content.ts` holds the About content and diagrams; `lib/about/tour.ts` the tour steps.
+
+## Foundations (`proxy.ts`, `lib/api`, `lib/store`)
+
+- `proxy.ts` stamps `x-request-id` and mints an HMAC-signed anonymous session cookie for `/api/*` and `/quote-to-cash/*` (never `/family-tree`).
+- `lib/api/endpoint.ts`: `defineEndpoint` + `toRoute`. Every API route gets per-IP and per-session rate limits, body-size limits, strict zod validation, and structured errors. `invoke` runs the same handler in-process (used by the chatbot later) and emits the same log event.
+- `lib/api/client.ts`: the single UI fetch wrapper; records every call in the API log store for the developer panel.
+- `lib/store`: Upstash Redis or in-memory. `lib/rate-limit`: Upstash sliding window or in-memory, centralized policies in `policies.ts`.
+- `lib/rng`: seeded deterministic RNG.
+
+## Pricing engine (`lib/pricing`)
+
+Pure and deterministic: no I/O, no clock (`asOf` is injected), no floats. Money is integer minor units, percentages are integer basis points, rounding is half away from zero via exact BigInt math (`lib/money`).
+
+Pipeline, each step recorded in the trace (applied or skipped, with a reason):
+
+`list` > option adders > `ramp` or `uplift` > `volume` tier > `promotions` > **net** > `rebate` > effective net
+
+- **Volume tiers** are "all units": the qualifying tier discounts the whole line, based on committed quantity.
+- **Promotions** are date-windowed (inclusive) with eligibility (min qty, min term, customer type) and compound sequentially on the running total. Ineligible promotions appear in the trace with the reason.
+- **Rebates** are post-sale: net is unchanged, the effective net is shown. The threshold is inclusive and the rebate applies to the whole net (a cliff, covered by tests).
+- **Ramp** (quantity or price per contract year) and **uplift** (percent per renewal, cumulative cap) produce a yearly schedule; net is allocated across years with largest remainder so the parts sum exactly.
+- Margin is reported at every step against total cost.
+- Catalog prices are USD and converted to the account currency at fixed demo rates (`DEMO_FX_BPS`).
+
+The same `priceLine` runs in the browser for instant feedback and on the server (`POST /api/v1/pricing/quote`, order lines) as the authoritative price.
+
+## Rules engine (`lib/rules`)
+
+Configurations are declarative JSON (zod-validated), evaluated by a pure function `evaluate(model, selection, qty)`.
+
+Rule types: `requires`, `excludes`, `requiredIf`, `qty` (min/max, optionally conditional), `group` (min/max of a set, optionally conditional), `includes` (auto-select and waive price). Conditions combine `opt`, `all`, `any`, `not`.
+
+The result lists violations and a per-option state. An unselected option is **disabled** when selecting it would introduce a new `requires`, `excludes` or group-max violation, and the state carries the human-readable reasons shown in the UI.
+
+## API
+
+`/api/v1/accounts` (list, create, get, `PATCH` with optional `rev` check, regenerate), `/api/v1/catalog/products`, `/api/v1/pricing/quote`, `/api/v1/orders` (+ lines, batch edits, `POST .../approval` for discounts above 20%; the printable quote is a page at `/quote-to-cash/orders/:id/quote`), `/api/v1/tasks` (manual tasks plus tasks derived from record state), `DELETE` on accounts, orders and contracts (soft delete into the recycle bin: `/api/v1/bin`, restore, delete forever, empty; signed records are protected). Records live per session in Redis with a sliding 24h TTL and a 200-record cap.
+
+## 3D configurator (`lib/desk`, `components/q2c/desk`)
+
+The Altis desk uses the same rules engine and pricing engine as every other product. `buildDesk(selection)` is a pure function that turns the selection into a parts list (boxes and cylinders, in metres). Two renderers consume it:
+
+- `desk-canvas.tsx`: React Three Fiber and drei, procedural geometry only (no model, texture or HDR files, no external requests). `frameloop="demand"`, so it renders only when an option, camera preset or orbit gesture changes. There is no auto-rotation.
+- `desk-static.tsx`: an SVG front elevation drawn from the same parts, so the two views cannot disagree.
+
+`desk-viewer.tsx` picks the renderer. The three.js bundle is lazy-loaded (`React.lazy`) and only fetched on the desk page, and only when the 3D view is shown. The static view is used while the bundle loads, when WebGL is unavailable or the scene fails, and by default under `prefers-reduced-motion` (with an "Show interactive 3D view" opt-in). The canvas is `aria-hidden`; assistive tech gets a live text description, and camera angles are keyboard-operable buttons.
+
+Price and model update in the same React render because both derive from one `selection` state.
+
+## Contracts and the redline editor (`lib/contracts`, `lib/editor`, `components/q2c/contract`)
+
+**Generation.** `generateContractDoc` turns an account and order into one ProseMirror document: a Master Services Agreement built from the clause library (`lib/contracts/clauses.ts`, `{{variables}}` for payment terms, term length, governing law placeholder, limitation of liability) followed by an Order Form with a table of every line (configuration summary, term, ramp or uplift schedule, net price). Variables resolve strictly: a missing or empty one throws instead of printing a blank.
+
+**State machine** (`lib/contracts/state.ts`): Draft > In Review > Approved > Signed > Active. Draft and In Review are editable. Approval is refused while tracked changes are pending. Approved is read-only (reopen to edit). Signed and Active are reached only by signing, after which editing is locked for good. The server enforces all of this, not just the UI.
+
+**Editor.** Raw ProseMirror with `@handlewithcare/prosemirror-suggest-changes` (MIT, pinned to an exact version) for tracked insertions, deletions and formatting changes, including block-level changes (split or join paragraphs, rows, list items). The library's marks carry only an id, so `lib/editor/changes.ts` adds attribution: a custom id generator records who and when in a side table that is saved with the contract and pruned to live changes. Comments are a separate `comment` mark whose thread lives in the contract record. Redlines render as underlined insertions and struck deletions; hover shows `author, time`. Sidebar cards are aligned to the changed text and re-laid out when any card changes height.
+
+**Headless edits.** The same schema and change logic run on the server without a DOM (`suggestReplace`, `resolveChange`), which is how the assistant applies "a text edit as a tracked suggestion" through `POST /api/v1/contracts/:id/suggestions`. Attribution is `Assistant` there and `You` for UI edits.
+
+**Versions.** Every save is a new version with an immutable snapshot (stored as its own record so a contract never grows unbounded). A no-op save creates nothing. The diff compares the accepted-view text of any two versions, word by word.
+
+**Safety.** The schema has no link or image nodes, so a document cannot carry URLs or remote content. Server-side `parseDoc` rejects anything outside the schema, saves are capped at 256 KB and 20 versions, and `rev` checks prevent lost updates.
+
+**Intentionally simplified.** One reviewer identity ("You"), no real-time collaboration, no table-structure tracking beyond what the library provides, and the diff is plain text (no formatting diff).
+
+## Signing, assets and amendments (`lib/signing`, `lib/assets`, `lib/amendments`)
+
+**Click to sign.** Only an Approved contract with no pending tracked changes can be signed. The modal shows the typed-name signature, an explicit consent checkbox, the timestamp, and an audit block: a fictional IP (always an RFC 5737 documentation address), a fictional user agent, and the **SHA-256 of the canonical JSON of the final document** (`lib/hash.ts`: sorted keys, so equal documents always hash the same). The browser computes the hash for display; the server recomputes it and refuses the signature (409 `hash_mismatch`) if it differs, so a signer can only sign what they saw. Nothing about the visitor's device is recorded. On signature the contract becomes Active (history records Signed then Active), the order becomes Active, and one asset per line is created with a snapshot of the configuration and the full price trace. The document is locked from then on, enforced on the server.
+
+**Audit trail.** Every contract keeps an ordered audit log: creation, each saved version, suggestions, accepted or rejected changes, status changes, signature and activation.
+
+**Assets** are "what has been sold": product, configuration snapshot, quantity, term start and end, full-term net price, status, and a revision history of every amendment that touched them.
+
+**Amendments** start from an active contract and come in two modes, both reviewed and signed with the same flow as any contract:
+
+- _Contract terms_: the amendment contract starts as an exact copy of the signed document, so every edit is a redline against it. The signed original never changes.
+- _Line items_: add, remove, change quantity, upgrade configuration, with co-term. The pure engine `computeDelta` prices each change and returns a delta grouped as added, removed and changed.
+
+Proration rules (all integer math, rounded half away from zero, days not months):
+
+- remove, change quantity or upgrade a recurring asset: `(new full-term net - old full-term net) x remainingDays / termDays`, so only the unexpired part of the term is charged or credited;
+- add with co-term: the 12-month net of the new item `x remainingDays / 365`, ending with the latest recurring end date on the contract;
+- add without co-term: the full new-term net;
+- hardware is never prorated: it can be added or increased, not removed.
+
+The amendment document is generated from the delta, then reviewed, approved and signed. On signature the plan produced alongside the delta is applied to the ledger (no repricing), and the amendment links to its parent contract.
+
+**Sample history.** The first time the Account page creates your account it also seeds a prior customer: an Active contract that started five months ago with a platform subscription, analytics seats, a renewal-uplift license and hardware, all with assets. Amendments on it show real proration without any setup. Reset demo clears everything and reseeds.
+
+**Related records** link Account, Orders, Contracts, Assets and Amendments in every direction (`GET /api/v1/related`).
+
+**Known simplification.** Signing writes several records in sequence rather than in one transaction (the contract record is written last). Production would use a Redis `MULTI` transaction.
+
+## API call panel (`lib/api/log-*`, `components/q2c/api-panel`)
+
+A developer panel that shows every API call as it happens: method, path, status (with a word, not just a colour), total latency, server handler time, source (UI or Chatbot), and request and response JSON with syntax highlighting. Each call has "Copy as cURL".
+
+**How calls get into the log**
+
+- UI calls all go through one fetch wrapper (`apiFetch`). It stamps a client request id, which the server echoes back in `x-request-id` (the logged id is the server's, so server and client logs correlate), and reads the server handler time from the `Server-Timing` response header.
+- Server-initiated calls (the assistant's tools) run the same handlers in-process through `invoke()`, which returns the same event shape. The chat stream hands those events to the browser, which pushes them into the log with `source: "chatbot"`. Nothing special is needed on the panel side.
+- Bodies over 64 KB are replaced by a small marker with a preview, and the log is a 300-entry ring buffer.
+
+**Controls.** Starts minimized to a tab with a call counter. Dock bottom or right, resize by dragging or with the keyboard (the handle is a focusable `separator`: arrows, Shift for big steps, Home and End), filter by source, status class and path, clear, minimize. The page reserves space for the docked panel so it never covers content. Dock and size are remembered in `localStorage`; the calls themselves are never stored.
+
+**Pop-out.** "Pop out" opens `/api-panel` with `window.open`. The two windows stay in sync over a same-origin `BroadcastChannel` (`q2c-api-log`): the pop-out asks for a snapshot on open, then every event streams live, and Clear works in both directions. Every message is validated with zod and bodies are re-clipped on receipt. If the browser blocks the pop-up, the panel stays docked and says why. Closing the pop-out re-docks the panel.
+
+**Float on top.** Where `documentPictureInPicture` exists (Chromium), a second button renders the panel into a Document Picture-in-Picture window that stays above other windows. It is feature-detected, so other browsers simply do not see the button. The PiP window shares the page's JavaScript context, so it needs no channel; the app's styles are copied into it.
+
+**Copy as cURL** builds a runnable command with the method, URL, headers and body, single-quote-escaped. The session cookie is `httpOnly` and unreadable by script, so it is a placeholder to fill in.
+
+## Assistant (`app/api/chat`, `lib/chat`, `components/q2c/chat`)
+
+A tool-calling chatbot built with the Vercel AI SDK (v7) and the direct `@ai-sdk/groq` provider, authenticated with `GROQ_API_KEY`. The key is read in one server-only function (`lib/chat/model.ts`), never logged, never sent to the browser, and never included in a response.
+
+**Model.** `GROQ_MODEL`, default `openai/gpt-oss-120b`: Groq lists it as supporting local tool calling, and it has the best quality per cost among the tool-capable models below. The gpt-oss models do not do parallel tool calls, which suits the 8-call cap. Any other tool-capable Groq model works by changing the env var. Prices (USD per 1M tokens, taken from Groq's pricing page on 2026-12-03; they live in `lib/chat/model-prices.ts`, re-check them before relying on a dollar figure):
+
+| Model                      | Input  | Output | Cached input |
+| -------------------------- | ------ | ------ | ------------ |
+| Llama 3.1 8B Instant       | $0.05  | $0.08  |              |
+| GPT-OSS 20B                | $0.075 | $0.30  | $0.0375      |
+| GPT-OSS Safeguard 20B      | $0.075 | $0.30  |              |
+| **GPT-OSS 120B** (default) | $0.15  | $0.60  | $0.075       |
+| Llama 3.3 70B Versatile    | $0.59  | $0.79  |              |
+| Qwen 3.6 27B               | $0.60  | $3.00  |              |
+
+The defaults are sized for Groq's free plan on the default model (30 requests/min, 1,000 requests/day, 8,000 tokens/min, 200,000 tokens/day per the [Groq rate limits](https://console.groq.com/docs/rate-limits); check your own limits page). The 150,000-token daily budget leaves headroom under the 200,000 daily cap. The per-minute cap is Groq's and cannot be enforced here: a busy minute returns a 429, which the chat explains to the visitor. To keep multi-step turns under that per-minute cap, each request sends only the tools that fit the conversation (`lib/chat/tool-select.ts`: keywords in the last two messages plus recently used tools, all tools when there is no signal), which cuts the tool schemas from about 3,000 tokens to roughly 700 to 1,200 per step, and tool results replayed to the model are trimmed to 3,500 characters. If you move to a paid tier, raise `CHAT_DAILY_TOKEN_BUDGET`.
+
+The caps are in tokens, so cost is bounded whatever the price. Worst case, billing every token at the dearer rate: the default 150,000-token daily budget costs at most $0.09 a day on GPT-OSS 120B (about $2.70 over 30 days), $0.12 on Llama 3.3 70B and $0.45 on Qwen 3.6 27B; one turn at the 16,000-token cap is at most about $0.01 on the default model. Real spend is lower because input tokens are cheaper than output tokens.
+
+**Tools** map one-to-one to the handlers the UI uses (`runEndpoint` calls the same `defineEndpoint` handlers in-process, with the same validation, and reports each call to the API panel as a chatbot call): create and update account, create order, search catalog, configure product (rules), price line, add line, generate contract, read contract, suggest a contract edit (a tracked change attributed to "Assistant"), accept or reject a change, send for signature, sign, amend contract terms, amend line items, list and search records, list related records. After a change, the result is shown inline as a record card with an Open link; contract edits include a mini redline preview.
+
+**Confirmation is enforced by the server, not by the prompt.** `sign_contract`, `amend_contract` and `amend_lines` never execute. They validate, store a _pending action_ (10 minute expiry) and return a confirmation card. Only the user's click on that card calls `POST /api/v1/chat/actions/:id`, which executes the action through the real handlers. The model has no tool that can confirm. A signature records the document hash the user was shown and refuses (`hash_mismatch`) if the document changed since.
+
+**Prompt injection.** Record text (account names, contract text, tool results) is data. The system prompt says so, tool results label contract text as untrusted, text is bounded and stripped of control characters, and documents never go to the model as JSON. Beyond that, the guarantees do not depend on the model behaving: a test uses a scripted model that _obeys_ an instruction hidden in contract text and shows the server still only creates a pending confirmation.
+
+**Abuse and cost controls** (all fail closed; see `lib/chat/guard.ts`):
+
+| Control                   | Value                                                                     |
+| ------------------------- | ------------------------------------------------------------------------- |
+| Kill switch               | `CHAT_ENABLED=false`                                                      |
+| Bot check                 | Vercel BotID (`checkBotId`), Basic mode (free on all plans). Errors deny. |
+| Input                     | strict zod, 2,000 characters, 8 KB body, only the new message is accepted |
+| Per IP                    | 10 messages per hour, 40 per day                                          |
+| Per session               | 30 messages per 24 hours                                                  |
+| Per turn                  | max 8 tool calls, 800 output tokens, 16,000 tokens, 45 second timeout     |
+| Context sent to the model | last 12 messages (more are stored, 40 and 200 KB max)                     |
+| Global daily token budget | `CHAT_DAILY_TOKEN_BUDGET`, default 150,000 per UTC day                    |
+| Per-IP daily token budget | 40,000                                                                    |
+
+The token budgets are enforced by atomic reservation: 12,000 tokens are reserved with `INCRBY` before a turn (rolled back if over the cap) and settled to real usage afterwards, also when the client disconnects. If Redis is unavailable the request is refused. Visitors see plain explanations for every limit, not generic errors, and a provider 429 becomes "The assistant is busy" without leaking provider text.
+
+**Server-held conversation.** The browser sends only the new message. History lives in Redis keyed by the session, so a visitor cannot forge assistant turns or tool results. It is restored when you reload.
+
+**No prompt logging.** The route logs only metadata (request id, token count, tool-call count). The SDK's default error logging is replaced so provider text is not logged either.
+
+**BotID setup.** The client script is loaded only when the assistant is first opened, and only in Vercel builds (`NEXT_PUBLIC_BOTID`, set in `next.config.ts`). Off Vercel the script path does not exist, so initializing it would stop the chat request from ever being sent. The test-server opt-out (`CHAT_BOTID=off`) and the scripted model (`ALLOW_CHAT_MOCK=1`) are ignored whenever `VERCEL` is set.
+
+**Testing without a real model.** `lib/chat/mock-model.ts` is a deterministic, rule-based stand-in (test servers only) with adversarial modes: it can obey injected instructions, loop on tool calls forever, and write long answers. The suite runs the real route, tools and handlers against it, plus a controllable model that checks exactly what is sent to the provider (`maxOutputTokens`, system prompt, tools, windowed history) and how provider failures are reported.
+
+## Family Tree Builder (`lib/family`, `components/family`, `app/family-tree`)
+
+A privacy-first family tree app. **Everything runs in the browser.** There is no API route, no server storage, no account and no session cookie for this app. The page is served with a Content-Security-Policy (`next.config.ts`) that limits it to its own origin (`connect-src 'self'`, no framing, no cross-origin form posts), and the Playwright suite records every request while a visitor types a marker string and asserts it never appears in any URL, body or header, that no cookie is set, and that nothing is written to `localStorage`. The tree is saved to IndexedDB on the visitor's device (`lib/family/storage.ts`). "Clear all my data" closes the connection and deletes the database; the test checks the database is gone. The only analytics are the site-wide page-view scripts, which see the path (no user content is ever put in a URL).
+
+**Data model** (`lib/family/types.ts`, GEDCOM-shaped, validated by zod on load, import and export): people plus _families_. A family has up to two partners, a kind (married, partner, unknown), an `ended` flag and children, each with a pedigree (birth, adopted, foster, step). Remarriage, half-siblings, adoption, single parents, childless couples and same-sex couples all fall out of this without special cases. Dates and places are free text ("about 1850", "between 1920 and 1925"); `lib/family/dates.ts` only extracts a year and an "approximate" flag for ordering and checks, and never rejects input.
+
+**Sample family** (`lib/family/sample.ts`): 26 invented people over five generations with invented surnames, clearly labeled as sample data. It includes a remarriage, half-siblings, two adoptions, a step-child, a single parent, a childless couple and a same-sex couple, and is checked in tests to produce no validation warnings.
+
+**Validation is advice, not a gate** (`lib/family/validate.ts`): parent/child loops, child not younger than a parent, parent younger than 12 at the birth, born after a parent's death (one year of slack), death before birth, more than two birth parents. Edits that create these are applied and listed in the Checks tab.
+
+**Relationship finder** (`lib/family/relationship.ts`): finds the closest common ancestors of two people and names the relationship from the two distances: direct line (parent, great-grandmother), siblings and half-siblings, aunts and nephews (neutral wording when sex is unknown), and cousins with removal ("second cousin once removed"). Partners, ex-partners, derived step relations and one-hop in-laws are handled; anything else reports no connection. All traversals use visited sets, so cyclic data terminates.
+
+**Layout decision.** Evaluated three options:
+
+| Option                         | Verdict                                                                                                                                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| elkjs                          | General layered graph layout. Powerful but heavy (about 1 MB), asynchronous, and does not know about couples, so marriages and remarriage need hand-built couple nodes and constraints.    |
+| d3-hierarchy with couple nodes | Small and fast, but it needs a strict tree. Multiple marriages, half-siblings and pedigree collapse (cousin marriages) break the model.                                                    |
+| `relatives-tree` (chosen, MIT) | Purpose-built for family structures: couples side by side, multiple marriages, half and adopted siblings, same-sex couples, about 7 ms for a few dozen people. Rendering stays ours (SVG). |
+
+`relatives-tree` has sharp edges, found with a spike and a 300-tree fuzz test (all three view modes from every person): it never returns on parent loops, partner rings, partners who are each other's ancestors or siblings, and it throws for some inputs when the focus is the wife in a couple with children. `lib/family/layout.ts` therefore (1) cuts parent loops with a DFS and reports them, (2) drops partner links that would make a ring or an ancestor/sibling pair, (3) makes all relations symmetric and keeps only people reachable from the focus, (4) retries with the partner as layout root when the library throws, and (5) uses a simple always-terminating generation grid (`fallbackLayout`) whenever the data is not a clean family structure. The UI says when the simplified layout is used. Collapsing a branch and the ancestor and descendant views are done by filtering the people passed to the library.
+
+**Interaction.** Pan (drag), pinch and wheel zoom, zoom buttons, fit. Cards are real keyboard targets (roving tabindex): arrow keys move between people spatially, Enter opens details, F centers the tree, C collapses or expands descendants. The People tab is a plain accessible list alternative to the diagram. Search covers name, places, dates and notes and ignores case and accents.
+
+**GEDCOM 5.5.1 and JSON** (`lib/family/gedcom.ts`, `lib/family/files.ts`). Import reads names (including GIVN/SURN), sex, birth and death date and place, notes (CONT/CONC), family links with PEDI (adopted, foster), marriage date and place, and divorce. **Nothing is dropped silently:** every other tag is counted by path and listed in the import dialog (for example `INDI.OCCU (3)`, `OBJE`), as are unreadable lines, dangling references and values that had to be shortened. Header, trailer and submitter records carry no family data and are not reported. Import is limited to 5 MB, 1,000 people and 1,500 families and always asks before replacing the current tree; Undo restores it. Export writes valid GEDCOM 5.5.1 (lines under 255 characters, CONC/CONT for long notes) and the app's own JSON; both round-trip in tests. Photos exist only in the JSON export, because GEDCOM media links would reference files that are not part of the export.
+
+**Research layer** (`lib/family/audit.ts`, `privacy.ts`, `sample-sourced.ts`, `components/family/sources-panel.tsx`), ported from a sourced-tree template. Birth, death, marriage and notes can each carry a confidence tier (confirmed, probable, possible, unverified) and cite a source from a per-tree catalog (primary or secondary). The audit is advice, in the Checks tab and before any export (you can still export): a source that is not in the catalog, `confirmed` backed only by a secondary source, a tier with no source, a living person with a death date. People can have a dated research log. **Living people**: the flag hides dates, places, notes, photo and log on screen (tree, search, timeline, print, PNG) and leaves them out of JSON and GEDCOM (names only, `RESN privacy`); the full record stays in the browser until the flag is removed. GEDCOM carries tiers as `SOUR`/`QUAY` (3 to 0), source records as level-0 `SOUR` with `TITL` and `_KIND`, the log as `_LOG`; a tier without a source is `_TIER`. The "Sourced sample" is a fictional 17-person family that follows these rules.
+
+**Export for print.** PNG (canvas, 2x) and Print / PDF use a separate static, light-themed SVG (`lib/family/render.ts`) with literal colors and escaped text, so the output does not depend on the theme or CSS variables. Print uses the browser's print dialog ("Save as PDF").
+
+**Photos** are optional, resized in the browser to a small JPEG data URL (type and size checked, at most 200,000 characters), and stored only with the tree.
+
+**Known limits.** One tree at a time, no merge on import, names with multiple alternates are not modeled, up to 1,000 people, and very large trees are shown around the focus person rather than all at once.
+
+## Tour, About drawers, accessibility and performance
+
+**Tour** (`/tour`, `components/tour`): a stepper over data in `lib/about/tour.ts`. Each step explains what to notice and links into the real app. Moving between steps moves focus to the step heading. Edit the data file to change the tour.
+
+**About drawers** (`components/about`): a native modal `<dialog>` as a side drawer (focus trap, Escape, focus return for free). The architecture diagrams are plain SVG generated from data (`ArchitectureDiagram`), themed with the same CSS variables, with a text equivalent under each figure. No Mermaid runtime is shipped; the diagram is data, so it costs no client JavaScript on pages that do not open it.
+
+**Accessibility**: skip link, landmarks, visible focus, keyboard operation everywhere (including the tree and the redline editor), `prefers-reduced-motion` respected, and axe (WCAG 2.2 AA tags) runs in light and dark mode on the landing page, tour, Quote-to-Cash pages, API panel, assistant, Family Tree tabs and both About drawers.
+
+**Performance** (Lighthouse 12, production build served locally, performance score, mobile emulation with throttling / desktop preset): landing 96 / 100, tour 97 / 100, Family Tree 92 / 100, Quote-to-Cash account 90 / 100. Accessibility is 100 on all of them. The Family Tree starts from the sample tree so the server-rendered page matches a first visit (no layout shift), and the timeline is loaded only when opened. The account page reserves space for the account list so nothing jumps when it loads (CLS 0). Numbers vary by machine; re-run with `npx lighthouse http://localhost:3000 [--preset=desktop]` against `npm run build && npm start`.
+
+## Environment variables
+
+| Variable                                                 | Used by                     | Notes                                                                               |
+| -------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------- |
+| `SESSION_SECRET`                                         | session cookie, proxy       | Required in production. 32+ random characters.                                      |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`     | store, rate limits, budgets | Required in production unless `ALLOW_MEMORY_STORE=1`.                               |
+| `GROQ_API_KEY`                                           | `/api/chat` only            | Server only, never logged or sent to the client.                                    |
+| `WEBHOOK_ALLOWED_HOSTS`                                  | flow webhook actions        | Optional. Comma separated https hosts a flow may call. Empty means demo inbox only. |
+| `CHAT_ENABLED`                                           | chat kill switch            | `false` disables the assistant.                                                     |
+| `CHAT_DAILY_TOKEN_BUDGET`                                | chat cost cap               | Default 150,000 tokens per UTC day.                                                 |
+| `ALLOW_MEMORY_STORE`                                     | local and CI                | Never set in production.                                                            |
+| `RATE_LIMIT_MULTIPLIER`, `ALLOW_CHAT_MOCK`, `CHAT_BOTID` | test server only            | Ignored when `VERCEL` is set.                                                       |
+
+## Deploy checklist
+
+1. Import the repo in Vercel (framework preset Next.js, `vercel.json` pins it).
+2. Add Upstash Redis from the Marketplace, and set `SESSION_SECRET` and `GROQ_API_KEY`.
+3. Optional: a Vercel WAF rate-limit rule on `/api/chat` as a second layer.
+4. Check the preview: tour, a quote-to-cash run, one assistant message, the family tree.

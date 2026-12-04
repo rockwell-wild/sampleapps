@@ -1,5 +1,5 @@
 /**
- * Groq text model prices in USD per 1M tokens, as supplied by the project owner from Groq's pricing
+ * Groq text model prices in USD per 1M tokens, taken from Groq's pricing
  * page on 2026-12-03. Used only to explain what the token budgets cost; the hard caps themselves are in
  * tokens, so a wrong or stale price can never let spending run past a cap. Re-check before relying on it.
  */

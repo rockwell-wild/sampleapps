@@ -2,7 +2,7 @@ import type { ContractStatus } from "./types";
 
 /**
  * Contract state machine: Draft > In Review > Approved > Signed > Active.
- * Signed and Active are reached only through signing (milestone 5), never by a generic transition.
+ * Signed and Active are reached only through signing, never by a generic transition.
  */
 const MANUAL: Record<ContractStatus, ContractStatus[]> = {
   draft: ["in_review"],
