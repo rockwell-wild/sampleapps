@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { netsuiteSalesOrder, salesforceOpportunity } from "@/lib/integrations/mapping";
+import { crmOpportunity, erpSalesOrder } from "@/lib/integrations/mapping";
 import { priceProductById } from "@/lib/pricing";
 import type { Account } from "@/lib/accounts/schema";
 import type { Order, OrderLine } from "@/lib/orders/types";
@@ -39,7 +39,7 @@ const base = { order, account, today: "2026-12-04" };
 
 describe("CRM and ERP mapping", () => {
   it("maps an order to an opportunity keyed by the order id", () => {
-    const o = salesforceOpportunity(base);
+    const o = crmOpportunity(base);
     expect(o.externalId).toBe("ord_aaaaaaaa");
     expect(o.record.Name).toBe("Harbor Peak Group - ORD-0007");
     expect(o.record.StageName).toBe("Proposal/Price Quote");
@@ -50,24 +50,24 @@ describe("CRM and ERP mapping", () => {
   });
 
   it("the stage follows the contract, and only a signed deal is booked in the ERP", () => {
-    expect(salesforceOpportunity({ ...base, contractStatus: "in_review" }).record.StageName).toBe(
+    expect(crmOpportunity({ ...base, contractStatus: "in_review" }).record.StageName).toBe(
       "Negotiation/Review",
     );
-    expect(salesforceOpportunity({ ...base, contractStatus: "active" }).record.StageName).toBe(
+    expect(crmOpportunity({ ...base, contractStatus: "active" }).record.StageName).toBe(
       "Closed Won",
     );
-    expect(netsuiteSalesOrder(base).body.orderStatus.refName).toBe("Pending Approval");
-    expect(netsuiteSalesOrder({ ...base, contractStatus: "signed" }).body.orderStatus.refName).toBe(
+    expect(erpSalesOrder(base).body.orderStatus.refName).toBe("Pending Approval");
+    expect(erpSalesOrder({ ...base, contractStatus: "signed" }).body.orderStatus.refName).toBe(
       "Pending Fulfillment",
     );
   });
 
   it("uses whole units for yen and major units elsewhere", () => {
     const jpy = { ...order, currency: "JPY" } as Order;
-    const o = salesforceOpportunity({ ...base, order: jpy });
+    const o = crmOpportunity({ ...base, order: jpy });
     expect(o.record.Amount).toBe(priced.netTotalMinor);
     expect(o.record.CurrencyIsoCode).toBe("JPY");
-    const n = netsuiteSalesOrder(base);
+    const n = erpSalesOrder(base);
     expect(n.body.item.items[0]!.amount).toBe(priced.netTotalMinor / 100);
     expect(n.body.entity.externalId).toBe("acc_aaaaaaaa");
   });
