@@ -19,6 +19,7 @@ const ep = {
   ...(await import("@/lib/api/endpoints/activity")),
   ...(await import("@/lib/api/endpoints/notes")),
   ...(await import("@/lib/api/endpoints/related")),
+  ...(await import("@/lib/api/endpoints/contracts")),
 };
 const { __resetMemoryLimiter } = await import("@/lib/rate-limit");
 const { newSessionId, signSessionId } = await import("@/lib/session/sign");
@@ -248,5 +249,57 @@ describe("run as and enforcement", () => {
     );
     expect(out.result.status).toBe(403);
     expect(out.event.status).toBe(403);
+  });
+});
+
+describe("contract approval needs order:approve when the approval rule flags the contract", () => {
+  const tr = (id: string, to: string) =>
+    call(ep.transitionContract, "POST", `/api/v1/contracts/${id}/transition`, { to }, { id });
+  async function dealAsRep(line: { productId: string; qty: number; termMonths: number }) {
+    await runAs("rep");
+    const account = (await call(ep.createAccount, "POST", "/api/v1/accounts", {})).body;
+    const order = (await call(ep.createOrder, "POST", "/api/v1/orders", { accountId: account.id }))
+      .body;
+    await call(ep.addOrderLine, "POST", `/api/v1/orders/${order.id}/lines`, line, {
+      id: order.id,
+    });
+    const c = await call(ep.createContract, "POST", "/api/v1/contracts", { orderId: order.id });
+    expect(c.status).toBe(201);
+    return c.body;
+  }
+  const BIG = { productId: "pinecrest-analytics", qty: 2000, termMonths: 36 };
+  const SMALL = { productId: "pinecrest-analytics", qty: 10, termMonths: 12 };
+
+  it("a rep sends a flagged contract for approval but cannot approve it; a manager can", async () => {
+    const c = await dealAsRep(BIG);
+    const rule = await call(
+      ep.getContractApproval,
+      "GET",
+      `/api/v1/contracts/${c.id}/approval`,
+      undefined,
+      { id: c.id },
+    );
+    expect(rule.body.required).toBe(true);
+
+    expect((await tr(c.id, "in_review")).status).toBe(200);
+    const refused = await tr(c.id, "approved");
+    expect(refused.status).toBe(403);
+    expect(refused.body.error.details.permission).toBe("order:approve");
+    expect(refused.body.error.message).toMatch(
+      /Sales Rep is not allowed to approve discounts and contracts/,
+    );
+    const still = await call(ep.getContract, "GET", `/api/v1/contracts/${c.id}`, undefined, {
+      id: c.id,
+    });
+    expect(still.body.status).toBe("in_review");
+
+    await runAs("manager");
+    expect((await tr(c.id, "approved")).status).toBe(200);
+  });
+
+  it("a rep approves a contract the rule does not flag", async () => {
+    const c = await dealAsRep(SMALL);
+    expect((await tr(c.id, "in_review")).status).toBe(200);
+    expect((await tr(c.id, "approved")).status).toBe(200);
   });
 });
