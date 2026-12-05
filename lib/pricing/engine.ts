@@ -285,6 +285,8 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
     }
   }
 
+  const scheduledList = running;
+
   /* ------------------------------ volume tier ----------------------------- */
   if (product.volumeTiers?.length) {
     const tiers = [...product.volumeTiers].sort((a, b) => a.minQty - b.minQty);
@@ -529,6 +531,7 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
     termMonths,
     selection: evaluation?.normalized,
     grossListMinor: grossList,
+    scheduledListMinor: scheduledList,
     netTotalMinor: net,
     rebateMinor: rebate,
     effectiveNetTotalMinor: effective,

@@ -50,6 +50,7 @@ import { deepestDiscountBps, discountSummary, exceedsLimit } from "@/lib/orders/
 import { type PriceAdjust } from "@/lib/pricing/types";
 import { useToasts } from "@/lib/q2c/toasts";
 import { cn } from "@/lib/utils";
+import { listOf } from "@/lib/pricing/list";
 
 const ROW_H = 40;
 const OVERSCAN = 8;
@@ -183,7 +184,7 @@ function sortValue(l: OrderLine, n: number, k: SortKey): number | string {
     case "term":
       return l.termMonths;
     case "list":
-      return l.pricing.grossListMinor;
+      return listOf(l.pricing);
     case "disc":
       return deepestDiscountBps(l);
     case "net":
@@ -394,7 +395,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
     const cost = lines.reduce((a, l) => a + l.pricing.costTotalMinor, 0);
     return {
       count: lines.length,
-      list: lines.reduce((a, l) => a + l.pricing.grossListMinor, 0),
+      list: lines.reduce((a, l) => a + listOf(l.pricing), 0),
       net,
       margin: net > 0 ? Math.round(((net - cost) / net) * 10_000) : null,
       approvals: lines.filter(needsApproval).length,
@@ -410,7 +411,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
         key,
         label,
         count: ls.length,
-        list: ls.reduce((a, l) => a + l.pricing.grossListMinor, 0),
+        list: ls.reduce((a, l) => a + listOf(l.pricing), 0),
         net,
         margin: net > 0 ? Math.round(((net - cost) / net) * 10_000) : null,
       };
@@ -800,7 +801,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
         l.productName,
         l.qty,
         l.termMonths,
-        l.pricing.grossListMinor / 100,
+        listOf(l.pricing) / 100,
         l.adjust?.periodDiscountBps?.some((b) => b > 0) ? discText(l) : discPct(l),
         l.pricing.netTotalMinor / 100,
         l.pricing.marginBps === null ? "" : l.pricing.marginBps / 100,
@@ -1365,8 +1366,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
                               </span>
                             </span>
                           );
-                        else if (c.id === "list")
-                          content = formatMoney(l.pricing.grossListMinor, cur);
+                        else if (c.id === "list") content = formatMoney(listOf(l.pricing), cur);
                         else if (c.id === "net")
                           content = <strong>{formatMoney(l.pricing.netTotalMinor, cur)}</strong>;
                         else if (c.id === "margin") content = formatBps(l.pricing.marginBps);
