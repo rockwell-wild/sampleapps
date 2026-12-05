@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { Box, Download, Lightbulb } from "lucide-react";
-import { exportDesk, type ModelFormat } from "@/lib/desk/export-model";
+import type { ModelFormat } from "@/lib/desk/export-model";
 import { Button } from "@/components/ui/button";
 import { buildDesk, type DeskExtras } from "@/lib/desk/model";
 import { SCENES, type SceneId } from "@/lib/desk/scenes";
@@ -88,6 +88,8 @@ export function DeskViewer({
   async function exportModel(format: ModelFormat) {
     setExporting(format);
     try {
+      // three.js comes with the exporter, on click: a static import put it on every product page.
+      const { exportDesk } = await import("@/lib/desk/export-model");
       const blob = await exportDesk(model, format);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
