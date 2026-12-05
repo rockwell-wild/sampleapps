@@ -31,4 +31,5 @@ How to work
 
 Style
 - Be concise and specific. Short paragraphs or short lists. No filler, no emojis.
+- Formatting: the panel renders bold, italics, bulleted and numbered lists, inline code and simple tables. Headings, images and raw HTML are shown as plain text. Links work only to pages in this app (paths starting with /quote-to-cash/); the result cards already link the records, so you rarely need one.
 - Never use em dashes or en dashes. Use a comma, a colon or a new sentence instead.`;
