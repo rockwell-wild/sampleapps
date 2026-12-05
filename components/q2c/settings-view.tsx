@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { Download, Globe, Handshake, RotateCcw, Table2 } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
+import { DevicesCard } from "@/components/q2c/workspace/devices-card";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api/client";
 import { updateSettings, useSettings, type Settings } from "@/lib/q2c/settings";
@@ -120,6 +121,8 @@ export function SettingsView() {
   const router = useRouter();
   const [loading, setLoading] = useState<"portfolio" | "large-order" | "deals" | null>(null);
   const [sampleError, setSampleError] = useState<string | null>(null);
+  const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
 
   async function exportAll() {
     setBusy(true);
@@ -167,6 +170,24 @@ export function SettingsView() {
     } catch (e) {
       setSampleError(e instanceof Error ? e.message : "Could not load the example");
       setLoading(null);
+    }
+  }
+
+  async function resetAll() {
+    if (
+      !window.confirm(
+        "Reset to blank? This deletes every record in your session, including the example data. Other visitors are not affected.",
+      )
+    )
+      return;
+    setResetting(true);
+    setResetError(null);
+    try {
+      await apiFetch("/api/v1/session/reset", { method: "POST" });
+      router.push("/quote-to-cash/accounts");
+    } catch (e) {
+      setResetError(e instanceof Error ? e.message : "Reset failed");
+      setResetting(false);
     }
   }
 
@@ -317,6 +338,34 @@ export function SettingsView() {
             {error ? (
               <p role="alert" className="mt-2 text-sm text-danger">
                 {error}
+              </p>
+            ) : null}
+          </div>
+        </Card>
+        <Card
+          title="Devices"
+          hint="Open the same records and notes on your phone and laptop, or demo two people at once. Each device keeps its own Run as, so one can be a rep and the other a manager."
+        >
+          <DevicesCard />
+        </Card>
+        <Card
+          title="Reset to blank"
+          hint="Deletes every record in your session, including the example data, and starts empty. Other visitors are not affected. Export first if you want a copy."
+        >
+          <div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void resetAll()}
+              disabled={resetting}
+              data-testid="reset-blank"
+            >
+              <RotateCcw aria-hidden className="size-4" />
+              Reset to blank
+            </Button>
+            {resetError ? (
+              <p role="alert" className="mt-2 text-sm text-danger">
+                {resetError}
               </p>
             ) : null}
           </div>

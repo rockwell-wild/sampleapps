@@ -119,7 +119,7 @@ export const decideChatAction = defineEndpoint({
     await updatePending(ctx.store, ctx.sid, { ...a, status: "confirmed" });
     const events: ApiLogEvent[] = [];
     const result = await executePending(
-      { sid: ctx.sid, ip: ctx.ip, store: ctx.store, emit: (e) => events.push(e) },
+      { sid: ctx.sid, did: ctx.did, ip: ctx.ip, store: ctx.store, emit: (e) => events.push(e) },
       a,
     );
     const next: PendingAction = result.ok

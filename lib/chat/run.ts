@@ -7,6 +7,7 @@ import type { z } from "zod";
 /** Everything a chat turn needs to call the same handlers the UI uses. */
 export interface RunCtx {
   sid: string;
+  did?: string;
   ip: string;
   store: Store;
   /** Receives one log event per handler call, streamed to the browser for the API panel. */
@@ -19,6 +20,7 @@ export const hctx = (
 ): Omit<HandlerCtx, "source"> => ({
   requestId: crypto.randomUUID(),
   sid: rc.sid,
+  did: rc.did,
   ip: rc.ip,
   store: rc.store,
   params,

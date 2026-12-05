@@ -166,6 +166,16 @@ A permission is `<resource>:<action>` (resources: accounts, orders, contracts, a
 
 **Bundle weight.** Measured on a production build (raw JS per route, headless Chromium): every page shares about 480KB (React, Next, a small client). Recharts is a 439KB chunk, so column, line and donut charts load it through `next/dynamic` (`plot-chart.tsx`, `ssr: false`) after the page is usable; bars, funnels, gauges and metrics are plain HTML and need none of it. That took the report builder from 1,279KB to 795KB on first load. The 3D desk (three.js, about 550KB) loads only on the configurator, and the AI SDK and ProseMirror only on the assistant and contract pages.
 
+## Shared workspace across devices (`lib/workspace`, `lib/api/endpoints/workspace.ts`, `components/q2c/workspace`)
+
+A workspace is a session id, and data is keyed by it, so two browsers normally have two workspaces. Sharing puts a second browser on the first one's `sid`:
+
+- **Join code.** `POST /api/v1/workspace/share` stores a 6 character code (`ws:join:{code}` to the sid, 10 minute TTL). `POST /api/v1/workspace/join` redeems it once (per-IP limit of 10 per 10 minutes, `workspaceJoin`) and answers with a `Set-Cookie` for the same signed `sid`. `HandlerResult.cookies` carries that header; no other endpoint sets cookies. Joining is a button press on `/quote-to-cash/join` (a link only prefills the code), so a link preview cannot spend it. `POST /api/v1/workspace/leave` mints a fresh sid for the browser.
+- **Per-device Run as.** `proxy.ts` mints a non-secret `did` cookie per browser (`x-did-new` forwards it on the first request, like `x-sid-new`). `ctx.did` reaches handlers, the assistant (`RunCtx.did`) and `loadAccess`, which reads the record `access_{did}`. Permission sets stay shared, because they are workspace setup.
+- **Live updates by polling.** The app asks `GET /api/v1/workspace` once on load and polls every 4 seconds only while the workspace is shared and the tab is visible. Each device writes a random token into `s:{sid}:revs` after any successful write (HTTP or assistant); the poll returns the joined tokens of the OTHER devices, so a device refreshes when someone else changed something and never for its own writes. If the visitor is typing, the refresh waits. Presence (`s:{sid}:peers`, 20 second window) feeds the "also here" strip. The poll has its own budget (`workspacePoll`, 40 per minute per device) and plain `fetch`, so it neither eats the session budget nor floods the API panel. Polling beats SSE or WebSockets here because the deployment is serverless.
+- **Reset to blank** keeps the workspace shared and bumps the token, so the other devices see it go blank.
+- The join code grants full access to the workspace for its single use. This is a demo with fictional data and no sign-in, so that is the intended trade; the code is short lived and the strip tells everyone the workspace is shared.
+
 ## Assistant (`app/api/chat`, `lib/chat`, `components/q2c/chat`)
 
 A tool-calling chatbot built with the Vercel AI SDK (v7) and the direct `@ai-sdk/groq` provider, authenticated with `GROQ_API_KEY`. The key is read in one server-only function (`lib/chat/model.ts`), never logged, never sent to the browser, and never included in a response.

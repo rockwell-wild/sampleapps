@@ -205,6 +205,7 @@ test.describe("order flow", () => {
 
     // Reset to blank wipes the session and leaves it empty
     page.once("dialog", (d) => void d.accept());
+    await page.goto("/quote-to-cash/settings");
     await page.getByRole("button", { name: "Reset to blank" }).click();
     await page.waitForURL(/\/quote-to-cash\/accounts$/);
     await expect(page.getByTestId("accounts-empty")).toBeVisible();

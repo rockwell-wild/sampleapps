@@ -17,6 +17,8 @@ import {
 import { RULES } from "./rules";
 
 export const ACCESS_ID = "access";
+/** Run as belongs to a device, so two devices on one workspace can be different people. */
+export const accessIdFor = (ctx: { did?: string }) => (ctx.did ? `access_${ctx.did}` : ACCESS_ID);
 export type StoredAccess = AccessState & { id: string; createdAt: string };
 export type StoredPermset = PermissionSet & { createdAt: string };
 
@@ -28,7 +30,7 @@ export interface Loaded {
 
 /** Reads who this session is currently running as. A session that never chose is a System Administrator. */
 export async function loadAccess(ctx: HandlerCtx): Promise<Loaded> {
-  const stored = await getRecord<StoredAccess>(ctx, "access", ACCESS_ID);
+  const stored = await getRecord<StoredAccess>(ctx, "access", accessIdFor(ctx));
   const sets = await listRecords<StoredPermset>(ctx, "permset");
   const state: AccessState = stored
     ? {

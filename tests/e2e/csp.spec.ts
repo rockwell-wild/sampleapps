@@ -44,6 +44,7 @@ const PAGES = [
   "/quote-to-cash/obligations",
   "/quote-to-cash/bin",
   "/quote-to-cash/settings",
+  "/quote-to-cash/join",
   "/quote-to-cash/reports",
   "/quote-to-cash/admin",
   "/quote-to-cash/admin/access",

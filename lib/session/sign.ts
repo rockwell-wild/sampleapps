@@ -4,6 +4,9 @@
  */
 
 export const SESSION_COOKIE = "sid";
+/** Per-browser id. Not secret and not a credential: it only says which device a choice (Run as) belongs to. */
+export const DEVICE_COOKIE = "did";
+export const DEVICE_ID_RE = /^[A-Za-z0-9_-]{22}$/;
 export const SESSION_TTL_SECONDS = 60 * 60 * 24;
 
 const enc = new TextEncoder();
