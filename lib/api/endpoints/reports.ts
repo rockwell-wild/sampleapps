@@ -6,6 +6,8 @@ import { deleteRecord, getRecord, listRecords, newId, putRecord } from "@/lib/da
 import { allSources, buildRows, sourceMeta } from "@/lib/reports/catalog";
 import { measureMeta } from "@/lib/reports/engine";
 import { runReport } from "@/lib/reports/engine";
+import { need, loadAccess } from "@/lib/access/enforce";
+import { sourceResource } from "@/lib/access/model";
 import { loadReportData } from "@/lib/reports/load";
 import { STANDARD_REPORTS, isStandardId } from "@/lib/reports/standard";
 import {
@@ -96,21 +98,26 @@ export const reportSources = defineEndpoint({
   async run(ctx) {
     const defs = await objects(ctx);
     const data = await loadReportData(ctx);
-    const sources = allSources(defs).map((s) => {
-      const rows = buildRows(s.id, data);
-      // Values the builder can offer as choices: text fields with a short, closed list.
-      const options: Record<string, string[]> = {};
-      for (const f of s.fields) {
-        if (f.kind !== "text") continue;
-        const vals = [
-          ...new Set(
-            rows.map((r) => r[f.id]).filter((v): v is string => typeof v === "string" && v !== ""),
-          ),
-        ];
-        if (vals.length > 0 && vals.length <= 30) options[f.id] = vals.sort();
-      }
-      return { ...s, options, records: rows.length };
-    });
+    const allowed = (await loadAccess(ctx)).permissions;
+    const sources = allSources(defs)
+      .filter((s) => allowed.has(`${sourceResource(s.id)}:read`))
+      .map((s) => {
+        const rows = buildRows(s.id, data);
+        // Values the builder can offer as choices: text fields with a short, closed list.
+        const options: Record<string, string[]> = {};
+        for (const f of s.fields) {
+          if (f.kind !== "text") continue;
+          const vals = [
+            ...new Set(
+              rows
+                .map((r) => r[f.id])
+                .filter((v): v is string => typeof v === "string" && v !== ""),
+            ),
+          ];
+          if (vals.length > 0 && vals.length <= 30) options[f.id] = vals.sort();
+        }
+        return { ...s, options, records: rows.length };
+      });
     return json({ data: sources });
   },
 });
@@ -229,6 +236,7 @@ export const deleteReport = defineEndpoint({
 async function runDef(ctx: HandlerCtx, def: ReportDef, extra?: Parameters<typeof runReport>[4]) {
   const defs = await objects(ctx);
   const meta = check(def, defs);
+  await need(ctx, `${sourceResource(def.source)}:read`);
   const data = await loadReportData(ctx);
   return runReport(def, meta, buildRows(def.source, data), today(), extra);
 }

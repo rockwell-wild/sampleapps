@@ -28,6 +28,8 @@ export const KINDS = [
   "navcfg",
   "report",
   "dashboard",
+  "access",
+  "permset",
 ] as const;
 export type Kind = (typeof KINDS)[number];
 

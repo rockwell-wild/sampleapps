@@ -14,6 +14,7 @@ import {
 } from "@/lib/orders/approval";
 import { assertDraft, buildLine, repriceLine } from "@/lib/orders/lines";
 import { smartPrice, solveTarget, toWonDeal, type SmartEvidence } from "@/lib/orders/price-plan";
+import { need } from "@/lib/access/enforce";
 import { adjustSchema, lineInputSchema } from "./schemas";
 
 const now = () => new Date().toISOString();
@@ -271,6 +272,8 @@ export const decideOrderApproval = defineEndpoint({
     comment: z.string().trim().max(APPROVAL_COMMENT_MAX).optional(),
   }),
   async run(ctx, input) {
+    // Anyone who can edit the order may ask for approval; deciding takes the approve permission.
+    await need(ctx, input.action === "request" ? "order:edit" : "order:approve");
     const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
     if (!order) throw notFound("Order");
     await assertDraft(ctx, order);

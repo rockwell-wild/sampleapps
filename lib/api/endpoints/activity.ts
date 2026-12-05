@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Amendment } from "@/lib/amendments/types";
 import type { Asset } from "@/lib/assets/types";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
+import { need } from "@/lib/access/enforce";
 import { notFound } from "@/lib/api/errors";
 import type { Contract } from "@/lib/contracts/types";
 import { getRecord, listRecords } from "@/lib/data/records";
@@ -40,6 +41,7 @@ export const activityEndpoint = defineEndpoint({
   path: "/api/v1/activity",
   input: z.strictObject(recordRef),
   async run(ctx, { kind, id }) {
+    await need(ctx, `${kind}:read`);
     const rec = await getRecord<Base & Record<string, unknown>>(ctx, kind, id);
     if (!rec) throw notFound("Record");
 

@@ -4,6 +4,7 @@ import { consume, type LimitResult } from "@/lib/rate-limit";
 import { BODY_LIMITS, type PolicyName } from "@/lib/rate-limit/policies";
 import { getStore, NotConfiguredError, type Store } from "@/lib/store";
 import { resolveSession } from "@/lib/session/server";
+import { authorize } from "@/lib/access/enforce";
 import { ensureBootstrapped } from "@/lib/seed/bootstrap";
 import { ApiError } from "./errors";
 import {
@@ -216,6 +217,7 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
         params,
       };
       if (def.name !== "session.reset") await ensureBootstrapped(ctx);
+      await authorize(ctx, def.name);
       const result = await def.run(ctx, input as never);
       return respond(result.status, result.body);
     } catch (err) {
@@ -273,7 +275,9 @@ export async function invoke<S extends z.ZodType | undefined, O>(
       }
       input = parsed.data;
     }
-    result = await def.run({ ...ctx, source: "chatbot" }, input as never);
+    const full = { ...ctx, source: "chatbot" as const };
+    await authorize(full, def.name);
+    result = await def.run(full, input as never);
   } catch (err) {
     const e = err instanceof ApiError ? err : new ApiError(500, "internal_error", "Internal error");
     result = {
