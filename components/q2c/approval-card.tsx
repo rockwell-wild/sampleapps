@@ -47,7 +47,8 @@ export function ApprovalCard({
   /** True when a contract was generated from the order (decisions are refused then). */
   locked?: boolean;
 }) {
-  const { can, why, whyNotEdit } = useAccess();
+  const { why, whyNotEdit } = useAccess();
+  const requestBlocked = whyNotEdit("order", order.ownerId);
   const state = approvalState(order);
   const lines = approvalLines(order);
   const [comment, setComment] = useState("");
@@ -130,8 +131,8 @@ export function ApprovalCard({
                 <Button
                   size="sm"
                   onClick={() => void act("approve")}
-                  disabled={busy || !can("order:approve")}
-                  title={why("order:approve")}
+                  disabled={busy}
+                  blockedReason={why("order:approve")}
                 >
                   Approve
                 </Button>
@@ -139,8 +140,8 @@ export function ApprovalCard({
                   size="sm"
                   variant="outline"
                   onClick={() => void act("reject")}
-                  disabled={busy || !can("order:approve")}
-                  title={why("order:approve")}
+                  disabled={busy}
+                  blockedReason={why("order:approve")}
                 >
                   Reject
                 </Button>
@@ -150,16 +151,15 @@ export function ApprovalCard({
                 <Button
                   size="sm"
                   onClick={() => void act("request")}
-                  disabled={busy || Boolean(whyNotEdit("order", order.ownerId))}
-                  aria-describedby={
-                    whyNotEdit("order", order.ownerId) ? "request-blocked" : undefined
-                  }
+                  disabled={busy}
+                  blockedReason={requestBlocked}
+                  aria-describedby={requestBlocked ? "request-blocked" : undefined}
                 >
                   Request approval
                 </Button>
-                {whyNotEdit("order", order.ownerId) ? (
+                {requestBlocked ? (
                   <p id="request-blocked" className="w-full text-sm text-muted-foreground">
-                    {whyNotEdit("order", order.ownerId)}
+                    {requestBlocked}
                   </p>
                 ) : null}
               </>

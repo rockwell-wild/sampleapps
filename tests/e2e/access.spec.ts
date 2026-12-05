@@ -106,7 +106,13 @@ test("buttons a profile may not use are disabled with the reason", async ({ page
   await runAs(page, "Dana Whitfield, Read Only");
   const add = page.getByRole("button", { name: "New account" });
   await expect(add).toBeDisabled();
-  await expect(add).toHaveAttribute("title", /Read Only is not allowed to create accounts/);
+  // The reason is reachable: the button keeps focus and describes itself (review finding P2-13).
+  await expect(add).toHaveAccessibleDescription(/Read Only is not allowed to create accounts/);
+  await add.focus();
+  await expect(add).toBeFocused();
+  await expect(page.getByRole("tooltip")).toHaveText(/Read Only is not allowed to create accounts/);
+  await add.click({ force: true });
+  await expect(page).toHaveURL(/\/quote-to-cash\/accounts$/);
   await runAs(page, "Jordan Reyes, System Administrator");
   await expect(page.getByRole("button", { name: "New account" })).toBeEnabled();
 });
@@ -160,7 +166,8 @@ test("a rep sends a large contract for approval; Approve is disabled with the re
   await expect(page.locator("#approve-blocked")).toContainText(
     "Sales Rep is not allowed to approve discounts and contracts.",
   );
-  await expect(approve).toHaveAttribute("aria-describedby", "approve-blocked");
+  await expect(approve).toHaveAttribute("aria-describedby", /(^| )approve-blocked( |$)/);
+  await expect(approve).toHaveAccessibleDescription(/Sales Rep is not allowed to approve/);
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(r.violations.map((v) => v.id)).toEqual([]);
   const refused = await page.request.post(`/api/v1/contracts/${c.id}/transition`, {

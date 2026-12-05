@@ -184,11 +184,7 @@ export function AccountsList() {
             Fictional customers. Open one to see its record, orders and history.
           </p>
         </div>
-        <Button
-          onClick={() => void create()}
-          disabled={busy || !can("account:create")}
-          title={why("account:create")}
-        >
+        <Button onClick={() => void create()} disabled={busy} blockedReason={why("account:create")}>
           <Plus aria-hidden className="size-4" /> New account
         </Button>
       </div>
