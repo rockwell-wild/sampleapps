@@ -76,6 +76,7 @@ export async function applyAmendment(
           termStart: plan.termStart,
           termEnd: plan.termEnd,
           customerType: account.customerType,
+          priceAsOf: plan.termStart,
           origin: { type: "amendment", id: amendment.id },
         });
         asset.revisions.push({
