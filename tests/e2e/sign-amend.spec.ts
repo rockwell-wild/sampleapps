@@ -58,6 +58,12 @@ async function signWith(page: Page, name = "Pat Example") {
   await dialog.getByLabel(/I have read this document/).check();
   await dialog.getByRole("button", { name: "Sign contract" }).click();
   await expect(page.getByTestId("signature-panel")).toBeVisible();
+  // Focus is not lost to the page when the dialog and the Sign button go (review finding P2-15).
+  await expect(page.getByRole("heading", { name: "Signature" })).toBeFocused();
+  await expect(page.getByTestId("signed-notice")).toHaveText(
+    `Signed by ${name}. The contract is now active.`,
+  );
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
 }
 
 test.describe("click to sign", () => {

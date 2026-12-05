@@ -94,6 +94,11 @@ export function ContractView({
   const [busy, setBusy] = useState(false);
   const [relatedKey, setRelatedKey] = useState(0);
   const [showSign, setShowSign] = useState(false);
+  // After signing, the dialog and the Sign button are gone: move focus to the signature and say so.
+  const [justSigned, setJustSigned] = useState<string | null>(null);
+  useEffect(() => {
+    if (justSigned) document.getElementById("sig-h")?.focus();
+  }, [justSigned]);
   const [showAmend, setShowAmend] = useState(false);
   const [showRenew, setShowRenew] = useState(false);
   const [showReview, setShowReview] = useState(false);
@@ -370,6 +375,12 @@ export function ContractView({
             {actionError}
           </p>
         ) : null}
+        {justSigned && contract.signature ? (
+          <p className="text-muted-foreground" data-testid="signed-notice">
+            Signed by {justSigned}. The contract is now{" "}
+            {STATUS_LABEL[contract.status].toLowerCase()}.
+          </p>
+        ) : null}
         {dirty && (contract.status === "draft" || contract.status === "in_review") ? (
           <p className="text-muted-foreground">Save a version before changing status.</p>
         ) : null}
@@ -486,6 +497,7 @@ export function ContractView({
             setContract(c);
             setRelatedKey((k) => k + 1);
             setShowSign(false);
+            setJustSigned(c.signature?.name ?? "the signer");
           }}
         />
       ) : null}
