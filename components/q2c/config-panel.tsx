@@ -3,7 +3,7 @@
 import { Info, Lock } from "lucide-react";
 import { formatMoney, type Currency } from "@/lib/money";
 import type { ConfigModel, EvalResult, Selection } from "@/lib/rules";
-import { ref } from "@/lib/rules";
+import { ref } from "@/lib/rules/evaluate";
 import { cn } from "@/lib/utils";
 
 interface Props {

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { Select } from "@/components/ui/field";
 import { apiFetch } from "@/lib/api/client";
 import type { Contract, ContractVersion } from "@/lib/contracts/types";
-import { docText, parseDoc } from "@/lib/editor/changes";
 import { diffLinesOfText, diffStats, summarizeDiff, type DiffRow } from "@/lib/editor/diff";
 import { formatWhen } from "./bubbles";
 
@@ -27,6 +26,8 @@ export function VersionHistory({ contract }: { contract: Contract }) {
       const key = `${contract.id}:${n}`;
       if (cache.current[key] === undefined) {
         const v = await apiFetch<ContractVersion>(`/api/v1/contracts/${contract.id}/versions/${n}`);
+        // ProseMirror loads when a version is compared, not with the contract page.
+        const { docText, parseDoc } = await import("@/lib/editor/changes");
         cache.current[key] = docText(parseDoc(v.doc), "final");
       }
       return cache.current[key]!;

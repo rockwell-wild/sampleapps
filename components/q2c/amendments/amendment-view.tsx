@@ -24,7 +24,8 @@ import { getProduct, localizeProduct, PRODUCTS } from "@/lib/catalog";
 import type { Contract } from "@/lib/contracts/types";
 import { addDays, maxDate, minDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { evaluate, type Selection } from "@/lib/rules";
+import { evaluate } from "@/lib/rules/evaluate";
+import type { Selection } from "@/lib/rules";
 
 function DeltaTable({
   title,

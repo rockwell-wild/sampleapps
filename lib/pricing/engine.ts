@@ -1,7 +1,8 @@
 import type { Product } from "@/lib/catalog/types";
 import { effectiveDiscountBps, stackBps } from "./discount";
 import { allocate, BPS, formatMoney, marginBps, mulDiv, pct, type Currency } from "@/lib/money";
-import { evaluate, pricedOptions, type Selection } from "@/lib/rules";
+import { evaluate, pricedOptions } from "@/lib/rules/evaluate";
+import type { Selection } from "@/lib/rules";
 import {
   APPROVAL_DISCOUNT_BPS,
   MAX_MANUAL_DISCOUNT_BPS,
