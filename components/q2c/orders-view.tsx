@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "@/components/q2c/access/use-access";
 import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -14,6 +15,7 @@ import type { Order } from "@/lib/orders/types";
 export const orderTotal = (o: Order) => o.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
 
 export function OrdersView() {
+  const { can } = useAccess();
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const names = useAccountNames();
@@ -160,7 +162,7 @@ export function OrdersView() {
           caption="Orders in this demo session"
           testId="orders-table"
           exportName="orders"
-          bulk={bulk}
+          bulk={can("order:delete") ? bulk : undefined}
           defaultSort={{ id: "currency", dir: "asc" }}
           filter={{
             label: "Filter by status",

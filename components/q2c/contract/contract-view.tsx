@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "@/components/q2c/access/use-access";
 import { RecordHeader } from "@/components/q2c/record-layout";
 import { StatusChip } from "@/components/ui/status-chip";
 import dynamic from "next/dynamic";
@@ -81,6 +82,7 @@ export function ContractView({
   /** Set when the page was opened from a reviewer invite link. */
   reviewerId?: string | null;
 }) {
+  const { can, why } = useAccess();
   const [contract, setContract] = useState<Contract | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
@@ -241,8 +243,8 @@ export function ContractView({
             {contract.status === "draft" ? (
               <Button
                 onClick={() => setShowReview(true)}
-                disabled={busy || dirty}
-                title={saveFirst}
+                disabled={busy || dirty || !can("contract:edit")}
+                title={why("contract:edit") ?? saveFirst}
                 {...reviewGuide}
               >
                 <Send aria-hidden className="size-4" />
@@ -253,8 +255,8 @@ export function ContractView({
               <Button
                 variant="outline"
                 onClick={() => void signNow()}
-                disabled={busy || dirty}
-                title={saveFirst}
+                disabled={busy || dirty || !can("contract:edit")}
+                title={why("contract:edit") ?? saveFirst}
               >
                 <PenLine aria-hidden className="size-4" />
                 Send for signature

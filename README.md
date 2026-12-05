@@ -3,7 +3,7 @@
 Public portfolio of working sample apps. **All data is fictional.** Not affiliated with any employer or vendor.
 
 - `/` landing page with a card per app
-- `/tour` guided tour: the main path of each app in about 7 minutes
+- `/tour` guided tour: the main path of each app in under 10 minutes
 - `/quote-to-cash` quote-to-cash demo: pricing and rules engines, 3D configurator, contract redlines, signing, amendments, API panel, assistant
 - `/family-tree` privacy-first family tree, fully client-side
 
@@ -49,7 +49,7 @@ Around that spine:
 - **Assistant.** `build_desk_setup` adds a desk with the optional chair and mat in one batch and `check_deal_health` reads the margin and approval path. Neither signs, discounts or amends; those stay confirmation cards.
 - **Assistant on reports and objects.** Ask for "closed won by industry" or "orders by stage as a matrix" and the assistant builds the report from a compact spec (source, groupings, measures, filters), runs it through the same validation and engine as the builder, shows the totals and top groups, and saves it or pins it to a dashboard on request. It can also create a custom object and add records to it. Neither path creates anything outside the per-session caps.
 
-Paths are relative to the live site, <https://sampleapps.vercel.app>, or to `http://localhost:3000` when running locally. The **Guided tour** at `/tour` walks the same ground in about seven minutes, and the assistant (top bar) calls the same API handlers the UI does, which the API panel shows live.
+Paths are relative to the live site, <https://sampleapps.vercel.app>, or to `http://localhost:3000` when running locally. The **Guided tour** at `/tour` walks the same ground in under ten minutes, and the assistant (top bar) calls the same API handlers the UI does, which the API panel shows live.
 
 ## Local setup
 

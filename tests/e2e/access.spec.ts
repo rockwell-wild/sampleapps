@@ -22,8 +22,11 @@ test("Run as: a read only user sees a banner, loses Admin and is refused writes 
   await expect(page.getByTestId("run-as-banner")).toContainText("Read Only");
   await expect(nav(page).getByRole("link", { name: "Admin" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "New account" }).click();
-  await expect(page.getByTestId("toast")).toContainText(
+  // The button says it is unavailable; a direct API call is refused with the same reason.
+  await expect(page.getByRole("button", { name: "New account" })).toBeDisabled();
+  const refused = await page.request.post("/api/v1/accounts", { data: {} });
+  expect(refused.status()).toBe(403);
+  expect((await refused.json()).error.message).toContain(
     "Read Only is not allowed to create accounts",
   );
 
@@ -96,4 +99,31 @@ test.describe("on a phone", () => {
     );
     expect(extra).toBeLessThanOrEqual(1);
   });
+});
+
+test("buttons a profile may not use are disabled with the reason", async ({ page }) => {
+  await page.goto("/quote-to-cash/accounts");
+  await runAs(page, "Read Only");
+  const add = page.getByRole("button", { name: "New account" });
+  await expect(add).toBeDisabled();
+  await expect(add).toHaveAttribute("title", /Read Only is not allowed to create accounts/);
+  await runAs(page, "System Administrator");
+  await expect(page.getByRole("button", { name: "New account" })).toBeEnabled();
+});
+
+test("a rep cannot approve a discount but can ask for approval", async ({ page }) => {
+  await page.goto("/quote-to-cash/accounts");
+  const acct = await (await page.request.post("/api/v1/accounts", { data: {} })).json();
+  const order = await (
+    await page.request.post("/api/v1/orders", { data: { accountId: acct.id } })
+  ).json();
+  await page.request.post(`/api/v1/orders/${order.id}/lines`, {
+    data: { productId: "tidewell-growth", qty: 200, termMonths: 36 },
+  });
+  await page.request.put("/api/v1/access", { data: { profile: "rep", sets: [] } });
+  const decide = (action: string) =>
+    page.request.post(`/api/v1/orders/${order.id}/approval`, { data: { action } });
+  expect((await decide("approve")).status()).toBe(403);
+  // Not over the discount limit here, so asking is a state error (409), not a permission error.
+  expect((await decide("request")).status()).not.toBe(403);
 });

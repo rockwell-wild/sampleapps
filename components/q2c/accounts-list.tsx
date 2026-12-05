@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "@/components/q2c/access/use-access";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -78,6 +79,7 @@ export function AccountsList() {
     }
   }
 
+  const { can, why } = useAccess();
   const bulk: BulkAction<Row>[] = [
     {
       id: "delete",
@@ -174,7 +176,11 @@ export function AccountsList() {
             Fictional customers. Open one to see its record, orders and history.
           </p>
         </div>
-        <Button onClick={() => void create()} disabled={busy}>
+        <Button
+          onClick={() => void create()}
+          disabled={busy || !can("account:create")}
+          title={why("account:create")}
+        >
           <Plus aria-hidden className="size-4" /> New account
         </Button>
       </div>
@@ -206,7 +212,7 @@ export function AccountsList() {
           caption="Accounts in this demo session"
           testId="accounts-table"
           exportName="accounts"
-          bulk={bulk}
+          bulk={can("account:delete") ? bulk : undefined}
           defaultSort={{ id: "currency", dir: "asc" }}
           filter={{
             label: "Filter by customer type",
