@@ -308,7 +308,14 @@ export function ContractView({
               </>
             ) : null}
             {contract.status === "active" && contract.kind === "master" ? (
-              <Button onClick={() => setShowAmend(true)}>
+              <Button
+                onClick={() => setShowAmend(true)}
+                disabled={Boolean(whyNotEdit("contract", contract.ownerId))}
+                title={whyNotEdit("contract", contract.ownerId)}
+                aria-describedby={
+                  whyNotEdit("contract", contract.ownerId) ? "amend-blocked" : undefined
+                }
+              >
                 <FilePenLine aria-hidden className="size-4" />
                 Amend
               </Button>
@@ -336,6 +343,14 @@ export function ContractView({
       <div className="mt-4">
         <Stepper status={contract.status} />
       </div>
+      {contract.status === "active" &&
+      contract.kind === "master" &&
+      whyNotEdit("contract", contract.ownerId) ? (
+        <p id="amend-blocked" className="mt-3 text-sm text-muted-foreground">
+          {whyNotEdit("contract", contract.ownerId)} An amendment changes the assets this contract
+          created.
+        </p>
+      ) : null}
       {contract.status === "in_review" && approveBlocked ? (
         <p id="approve-blocked" className="mt-3 text-sm text-muted-foreground">
           {approveBlocked} A Sales Manager or System Administrator approves this contract; switch
