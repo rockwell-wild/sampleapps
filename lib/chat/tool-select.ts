@@ -69,7 +69,7 @@ const GROUPS: Record<string, { words: RegExp; tools: string[] }> = {
     tools: ["list_reports", "report_fields", "run_report", "add_to_dashboard"],
   },
   objects: {
-    words: /\b(custom objects?|object manager|new object|picklist|fields?)\b/i,
+    words: /\b(objects?|object manager|picklist|fields?|custom records?)\b/i,
     tools: [
       "create_custom_object",
       "add_object_record",
@@ -83,6 +83,16 @@ const GROUPS: Record<string, { words: RegExp; tools: string[] }> = {
     tools: ["amend_contract", "amend_lines", "list_related"],
   },
 };
+
+/** Offered only when a message or recent tool use points at them, never as the no-signal default. */
+export const KEYWORD_ONLY = [
+  "list_reports",
+  "report_fields",
+  "run_report",
+  "add_to_dashboard",
+  "create_custom_object",
+  "add_object_record",
+];
 
 /** Always available and small. */
 const CORE = ["list_records", "list_related"];

@@ -20,6 +20,10 @@ Everything is fictional and each visitor gets their own session, so click freely
 <img src="docs/media/deal-health.png" alt="Deal health slider showing margin and the approval path" width="49%">
 <img src="docs/media/customer-view.png" alt="Customer view of the proposal with the desk picture" width="49%">
 <img src="docs/media/crm-sync.png" alt="CRM and ERP payload preview on an order" width="49%">
+<img src="docs/media/overview.png" alt="The Overview dashboard with metrics, a gauge and charts" width="49%">
+<img src="docs/media/report-builder.png" alt="The report builder with a summary report and a funnel chart" width="49%">
+<img src="docs/media/admin-workflows.png" alt="The admin workflow builder" width="49%">
+<img src="docs/media/overview-mobile.png" alt="The Overview dashboard on a phone" width="24%">
 </p>
 
 Regenerate these with `npm run media` (Playwright plus ffmpeg).
@@ -42,6 +46,7 @@ Around that spine:
 - **Customer view.** `/orders/:id/proposal` is the proposal as the customer sees it, with the desk picture; **Accept and continue** creates the contract, **Request changes** creates a task. Per-session preview, not a public link.
 - **CRM and ERP sync.** `GET/POST /api/v1/orders/:id/sync` previews a Salesforce style Opportunity and a NetSuite style sales order, shows how a real integration would authenticate, and sends them to the demo webhook inbox.
 - **Assistant.** `build_desk_setup` adds a desk with the optional chair and mat in one batch and `check_deal_health` reads the margin and approval path. Neither signs, discounts or amends; those stay confirmation cards.
+- **Assistant on reports and objects.** Ask for "closed won by industry" or "orders by stage as a matrix" and the assistant builds the report from a compact spec (source, groupings, measures, filters), runs it through the same validation and engine as the builder, shows the totals and top groups, and saves it or pins it to a dashboard on request. It can also create a custom object and add records to it. Neither path creates anything outside the per-session caps.
 
 Paths are relative to the live site, <https://sampleapps.vercel.app>, or to `http://localhost:3000` when running locally. The **Guided tour** at `/tour` walks the same ground in about seven minutes, and the assistant (top bar) calls the same API handlers the UI does, which the API panel shows live.
 

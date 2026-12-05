@@ -19,6 +19,11 @@ test("pages do not scroll sideways on a phone and pass axe", async ({ page }) =>
   ).json();
 
   const urls = [
+    "/quote-to-cash",
+    "/quote-to-cash/reports",
+    "/quote-to-cash/reports/std_stages",
+    "/quote-to-cash/admin/objects",
+    "/quote-to-cash/admin/workflows",
     "/quote-to-cash/tasks",
     "/quote-to-cash/orders",
     "/quote-to-cash/contracts",
@@ -39,4 +44,13 @@ test("pages do not scroll sideways on a phone and pass axe", async ({ page }) =>
       .analyze();
     expect(axe.violations.map((v) => `${u} ${v.id}`)).toEqual([]);
   }
+});
+
+test("the reports list filter popover stays on screen on a phone", async ({ page }) => {
+  await page.goto("/quote-to-cash/reports");
+  await page.getByTestId("filters-menu").locator("summary").click();
+  const box = await page.getByTestId("filters-menu").locator("select").first().boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
 });

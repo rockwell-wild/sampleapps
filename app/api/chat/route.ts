@@ -7,7 +7,7 @@ import {
   streamText,
   toUIMessageStream,
 } from "ai";
-import { selectTools } from "@/lib/chat/tool-select";
+import { KEYWORD_ONLY, selectTools } from "@/lib/chat/tool-select";
 import { countMessage, messagesLeft } from "@/lib/api/endpoints/chat";
 import { CHAT, chatProviderOptions, modelId } from "@/lib/chat/config";
 import { contextLine } from "@/lib/chat/context";
@@ -126,7 +126,9 @@ export async function POST(req: Request): Promise<Response> {
           instructions: [SYSTEM_PROMPT, contextLine(context)].filter(Boolean).join("\n\n"),
           messages: await convertToModelMessages(windowed, { tools }),
           tools,
-          activeTools: activeTools as never,
+          // No signal means every tool except the keyword-only ones, to keep the request small.
+          activeTools: (activeTools ??
+            Object.keys(tools).filter((n) => !KEYWORD_ONLY.includes(n))) as never,
           // At most 8 tool calls (each is a step) plus one step to write the answer.
           stopWhen: [
             isStepCount(CHAT.maxToolCallsPerTurn + 1),
