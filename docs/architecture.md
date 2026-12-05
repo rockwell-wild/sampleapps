@@ -323,7 +323,9 @@ A privacy-first family tree app. **Everything runs in the browser.** There is no
 | `GROQ_API_KEY`                                           | `/api/chat` only            | Server only, never logged or sent to the client.                                    |
 | `WEBHOOK_ALLOWED_HOSTS`                                  | flow webhook actions        | Optional. Comma separated https hosts a flow may call. Empty means demo inbox only. |
 | `CHAT_ENABLED`                                           | chat kill switch            | `false` disables the assistant.                                                     |
-| `CHAT_DAILY_TOKEN_BUDGET`                                | chat cost cap               | Default 150,000 tokens per UTC day.                                                 |
+| `GROQ_MODEL`                                             | chat model                  | Optional. Any tool-calling model on Groq. Default `openai/gpt-oss-120b`.            |
+| `WEBHOOK_SECRET`                                         | flow webhook signatures     | Optional. Defaults to a key derived from `SESSION_SECRET`.                          |
+| `CHAT_DAILY_TOKEN_BUDGET`                                | chat cost cap               | Default 150,000 tokens per UTC day; each IP is also capped at 40,000.               |
 | `ALLOW_MEMORY_STORE`                                     | local and CI                | Never set in production.                                                            |
 | `RATE_LIMIT_MULTIPLIER`, `ALLOW_CHAT_MOCK`, `CHAT_BOTID` | test server only            | Ignored when `VERCEL` is set.                                                       |
 | `CSP_REPORT_ONLY`                                        | CSP safety valve            | `1` sends the policies as report-only. Unset in normal use.                         |
