@@ -4,7 +4,15 @@ import type { ObjectDef } from "@/lib/objects/types";
 import type { HandlerCtx } from "@/lib/api/endpoint";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
-import { deleteRecord, getRecord, listRecords, newId, putRecord } from "@/lib/data/records";
+import {
+  deleteRecord,
+  getRecord,
+  listRecords,
+  newId,
+  putRecord,
+  expectRev,
+  revField,
+} from "@/lib/data/records";
 import { checkWebhookUrl } from "@/lib/obligations/webhooks";
 import { listRunLog, runTick, seedStarterFlows } from "@/lib/obligations/engine";
 import {
@@ -184,11 +192,13 @@ export const patchFlow = defineEndpoint({
       toStatus: body.toStatus.optional(),
       conditions: body.conditions.optional(),
       actions: body.actions.optional(),
+      rev: revField,
     })
-    .refine((v) => Object.keys(v).length > 0, "Provide at least one field to change"),
-  async run(ctx, input) {
+    .refine((v) => Object.keys(v).some((k) => k !== "rev"), "Provide at least one field to change"),
+  async run(ctx, { rev, ...input }) {
     const flow = await getRecord<Flow>(ctx, "flow", ctx.params.id!);
     if (!flow) throw notFound("Flow");
+    expectRev(ctx, "flow", flow, rev);
     const next: Flow = { ...flow, ...input, updatedAt: now() };
     if (input.event && !isRecordEvent(input.event) && input.objectId === undefined)
       next.objectId = null;

@@ -74,6 +74,12 @@ export function createMemoryStore(now: () => number = Date.now): Store {
       data.set(key, { value, expiresAt: now() + ttlSeconds * 1000 });
       return true;
     },
+    async hsetIfEquals(key, field, expected, value) {
+      const m = hash(key, false);
+      if (m?.get(field) !== expected) return false;
+      m.set(field, value);
+      return true;
+    },
     async delIfEquals(key, value) {
       const e = live(key);
       if (e && e.value === value) data.delete(key);

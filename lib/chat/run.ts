@@ -24,6 +24,7 @@ export const hctx = (
   ip: rc.ip,
   store: rc.store,
   params,
+  reads: new Map(),
 });
 
 const fill = (path: string, params: Record<string, string>) =>
