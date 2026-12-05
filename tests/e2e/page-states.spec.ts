@@ -53,8 +53,16 @@ test("an unknown product is a 404 inside the app, with a way back", async ({ pag
   expect(r.violations.map((v) => v.id)).toEqual([]);
 });
 
-test("an unknown Quote-to-Cash path is the same 404", async ({ page }) => {
-  const res = await page.goto("/quote-to-cash/no-such-page");
+test("an unknown Quote-to-Cash path is the same 404, inside the app", async ({ page }) => {
+  const res = await page.goto("/quote-to-cash/no-such-page/deeper");
   expect(res?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect(page.getByTestId("run-as")).toBeVisible();
+});
+
+test("an unknown URL outside the apps is a 404 with a way home", async ({ page }) => {
+  const res = await page.goto("/no-such-page");
+  expect(res?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "All sample apps" })).toBeVisible();
 });
