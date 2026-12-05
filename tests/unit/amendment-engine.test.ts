@@ -372,3 +372,79 @@ describe("quantity changes keep the terms the asset was sold on (review finding 
     expect(d.totalMinor).toBeCloseTo(((analytics.netPriceMinor / 120) * 212) / 365, -1);
   });
 });
+
+describe("co-termed assets keep a consistent basis (review finding P1-6)", () => {
+  // 10 workflow seats co-termed on 2026-12-02 to 2027-06-02 (182 days), priced for 12 months.
+  const p = localizeProduct(getProduct("pinecrest-workflow")!, "USD");
+  const price = (qty: number) => {
+    const r = priceLine(p, "USD", {
+      qty,
+      termMonths: 12,
+      customerType: "existing",
+      asOf: TODAY,
+    });
+    if (!r.ok) throw new Error(r.errors.join());
+    return r;
+  };
+  function coTermed(): Asset {
+    const base = asset("pinecrest-workflow", 10, 12, TODAY, undefined, "ast_cot");
+    const r = price(10);
+    return {
+      ...base,
+      termEnd: "2027-06-02",
+      pricing: r,
+      netPriceMinor: Math.round((r.netTotalMinor * 182) / 365),
+      netBasisDays: 365,
+    };
+  }
+
+  it("adding stores the prorated amount as the asset's full-term net", () => {
+    const r = run(
+      [analytics],
+      [{ op: "add", productId: "pinecrest-workflow", qty: 10, termMonths: 12, coTerm: true }],
+    );
+    if (!r.ok) throw new Error(r.errors.join());
+    const plan = r.plans[0]!;
+    if (plan.kind !== "add") throw new Error("expected an add");
+    expect(plan.netMinor).toBe(r.delta.totalMinor);
+    expect(plan.netBasisDays).toBe(365);
+  });
+
+  it("removing it on the day it started credits exactly what it cost", () => {
+    const a = coTermed();
+    const d = ok(run([a], [{ op: "remove", assetId: a.id }]));
+    expect(d.totalMinor).toBe(-a.netPriceMinor);
+  });
+
+  it("doubling its quantity on the same day charges the co-termed price of the extra seats", () => {
+    const a = coTermed();
+    const r = run([a], [{ op: "changeQty", assetId: a.id, qty: 20 }]);
+    if (!r.ok) throw new Error(r.errors.join());
+    const expected = Math.round((price(20).netTotalMinor * 182) / 365) - a.netPriceMinor;
+    expect(r.delta.totalMinor).toBe(expected);
+    const plan = r.plans[0]!;
+    if (plan.kind !== "update") throw new Error("expected an update");
+    expect(plan.netMinor).toBe(Math.round((price(20).netTotalMinor * 182) / 365));
+  });
+});
+
+describe("co-termed assets stored before netBasisDays", () => {
+  it("are recognised by their term and credited on the co-termed amount", () => {
+    const p = localizeProduct(getProduct("pinecrest-workflow")!, "USD");
+    const r = priceLine(p, "USD", {
+      qty: 10,
+      termMonths: 12,
+      customerType: "existing",
+      asOf: TODAY,
+    });
+    if (!r.ok) throw new Error(r.errors.join());
+    const legacy: Asset = {
+      ...asset("pinecrest-workflow", 10, 12, TODAY, undefined, "ast_old"),
+      termEnd: "2027-06-02",
+      origin: { type: "amendment", id: "amd_a" },
+      netPriceMinor: r.netTotalMinor, // what older code stored: the 12-month price
+    };
+    const d = ok(run([legacy], [{ op: "remove", assetId: legacy.id }]));
+    expect(d.totalMinor).toBe(-Math.round((r.netTotalMinor * 182) / 365));
+  });
+});

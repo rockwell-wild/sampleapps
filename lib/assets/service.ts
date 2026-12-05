@@ -27,6 +27,9 @@ export function buildAsset(args: {
   adjust?: Asset["adjust"];
   priceAsOf: string;
   origin: Asset["origin"];
+  /** What the term costs when `pricing` covers a different period (co-termed adds). */
+  netMinor?: number;
+  netBasisDays?: number;
 }): Asset {
   const product = getProduct(args.productId);
   const t = now();
@@ -52,7 +55,8 @@ export function buildAsset(args: {
           ? addMonths(args.termStart, args.pricing.termMonths)
           : null,
     currency: args.pricing.currency,
-    netPriceMinor: args.pricing.netTotalMinor,
+    netPriceMinor: args.netMinor ?? args.pricing.netTotalMinor,
+    ...(args.netBasisDays ? { netBasisDays: args.netBasisDays } : {}),
     customerType: args.customerType,
     ...(args.adjust ? { adjust: args.adjust } : {}),
     priceAsOf: args.priceAsOf,
