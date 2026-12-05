@@ -7,8 +7,8 @@ import type { Contract } from "@/lib/contracts/types";
 import { getRecord, listRecords, todayIso } from "@/lib/data/records";
 import {
   AUTH_EXAMPLE,
-  netsuiteSalesOrder,
-  salesforceOpportunity,
+  crmOpportunity,
+  erpSalesOrder,
   type SyncInput,
 } from "@/lib/integrations/mapping";
 import { deliverWebhook } from "@/lib/obligations/webhooks";
@@ -29,8 +29,8 @@ async function load(ctx: Parameters<Parameters<typeof defineEndpoint>[0]["run"]>
     today: todayIso(),
   };
   return {
-    salesforce: salesforceOpportunity(input),
-    netsuite: netsuiteSalesOrder(input),
+    crm: crmOpportunity(input),
+    erp: erpSalesOrder(input),
   };
 }
 
@@ -51,17 +51,17 @@ export const sendOrderSync = defineEndpoint({
   path: "/api/v1/orders/:id/sync",
   input: z.strictObject({
     targets: z
-      .array(z.enum(["salesforce", "netsuite"]))
+      .array(z.enum(["crm", "erp"]))
       .min(1)
       .optional(),
   }),
   async run(ctx, input) {
     const p = await load(ctx, ctx.params.id!);
-    const targets = input.targets ?? (["salesforce", "netsuite"] as const);
+    const targets = input.targets ?? (["crm", "erp"] as const);
     const flow = { id: "integration", name: "CRM and ERP sync" };
     const sent: string[] = [];
     for (const t of targets) {
-      const event = t === "salesforce" ? "crm.opportunity.upsert" : "erp.sales_order.create";
+      const event = t === "crm" ? "crm.opportunity.upsert" : "erp.sales_order.create";
       await deliverWebhook(ctx, { url: null, flow, event, data: p[t] as Record<string, unknown> });
       sent.push(event);
     }

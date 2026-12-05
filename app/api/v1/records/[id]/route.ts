@@ -1,10 +1,12 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import {
   deleteObjectRecord,
   getObjectRecord,
   patchObjectRecord,
 } from "@/lib/api/endpoints/objects";
 
-export const GET = toRoute(getObjectRecord);
-export const PATCH = toRoute(patchObjectRecord);
-export const DELETE = toRoute(deleteObjectRecord);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({
+  GET: getObjectRecord,
+  PATCH: patchObjectRecord,
+  DELETE: deleteObjectRecord,
+});

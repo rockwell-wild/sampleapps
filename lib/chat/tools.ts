@@ -108,6 +108,7 @@ import type { Order } from "@/lib/orders/types";
 import { CHAT } from "./config";
 import { currentDocHash } from "./actions";
 import { putPending, type PendingAction } from "./history";
+import { applyLocks } from "./pending-lock";
 import { needAs, readAs, refusalFor } from "./read";
 import { hctx, isError, runEndpoint, type RunCtx } from "./run";
 import {
@@ -237,7 +238,7 @@ export function buildTools(rc: RunCtx, counter: Counter) {
     return null;
   }
 
-  return {
+  const tools = {
     create_account: tool({
       description:
         "Create a new fictional customer account with generated data. Optionally pass a seed for reproducible data.",
@@ -1435,6 +1436,8 @@ export function buildTools(rc: RunCtx, counter: Counter) {
       ),
     }),
   };
+  // A confirmation the visitor has not decided locks its order and contracts (lib/chat/pending-lock.ts).
+  return applyLocks(rc, tools);
 
   /** Stores a pending action for the user to confirm. Nothing is executed here. */
   async function pendingOutput(p: {

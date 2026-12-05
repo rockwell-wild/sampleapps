@@ -100,7 +100,7 @@ export const DEMO_STEPS: DemoStep[] = [
   {
     id: "sync",
     title: "Preview the CRM and ERP sync",
-    body: "The order as a Salesforce style Opportunity and a NetSuite style sales order, with the auth a real integration would use. Sending goes to the demo webhook inbox only.",
+    body: "The order as a CRM opportunity and an ERP sales order, with the auth a real integration would use. Sending goes to the demo webhook inbox only.",
     seconds: 8,
     run: async (ids) => ({
       href: `${Q}/orders/${need(ids.orderId, "order")}`,

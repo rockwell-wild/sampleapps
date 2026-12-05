@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.stubEnv("ALLOW_MEMORY_STORE", "1");
@@ -63,28 +65,61 @@ describe("session preload", () => {
   });
 });
 
-describe("warming a session ahead of its first API call", () => {
-  it("seeds once, and later requests find it loaded", async () => {
-    const { warmSession } = await import("@/lib/seed/warm");
-    const sid = newSessionId();
-    await Promise.all([warmSession(sid), warmSession(sid)]);
-    const c = `sid=${await signSessionId(sid, "s".repeat(40))}`;
-    __resetMemoryLimiter();
+describe("loading the example data is capped per IP", () => {
+  /** The first API call of a brand-new session, from `ip`. */
+  async function firstCall(ip: string) {
+    const c = `sid=${await signSessionId(newSessionId(), "s".repeat(40))}`;
     const res = await toRoute(ep.listAccounts)(
-      new Request("http://localhost/api/v1/accounts", { headers: { cookie: c } }),
+      new Request("http://localhost/api/v1/accounts", {
+        headers: { cookie: c, "x-real-ip": ip },
+      }),
       { params: Promise.resolve({}) },
     );
-    const body = (await res.json()) as any;
-    // the same as a session that was seeded by its first request
-    const other = `sid=${await signSessionId(newSessionId(), "s".repeat(40))}`;
+    return { status: res.status, rows: ((await res.json()) as any).data.length as number };
+  }
+
+  it("the first 20 sessions from an IP start loaded, later ones start empty, other IPs are unaffected", async () => {
     __resetMemoryLimiter();
-    const plain = (await (
-      await toRoute(ep.listAccounts)(
-        new Request("http://localhost/api/v1/accounts", { headers: { cookie: other } }),
-        { params: Promise.resolve({}) },
-      )
-    ).json()) as any;
-    expect(body.data.length).toBe(plain.data.length);
-    expect(body.data.length).toBeGreaterThan(0);
+    for (let n = 0; n < 20; n++) {
+      const r = await firstCall("192.0.2.10");
+      expect(r.status).toBe(200);
+      expect(r.rows, `session ${n + 1}`).toBeGreaterThan(0);
+    }
+    // a session that already carries a cookie (minted by a page view) is counted all the same
+    const over = await firstCall("192.0.2.10");
+    expect(over).toEqual({ status: 200, rows: 0 });
+    expect((await firstCall("198.51.100.20")).rows).toBeGreaterThan(0);
+  });
+
+  it("a session over the cap stays usable and can load the examples on purpose", async () => {
+    __resetMemoryLimiter();
+    for (let n = 0; n < 20; n++) await firstCall("192.0.2.11");
+    const c = `sid=${await signSessionId(newSessionId(), "s".repeat(40))}`;
+    const req = (url: string, method = "GET", body?: unknown) =>
+      new Request(`http://localhost${url}`, {
+        method,
+        headers: { cookie: c, "x-real-ip": "192.0.2.11", "content-type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    const first = await toRoute(ep.listAccounts)(req("/api/v1/accounts"), {
+      params: Promise.resolve({}),
+    });
+    expect(((await first.json()) as any).data).toHaveLength(0);
+    const loaded = await toRoute(ep.loadSample)(req("/api/v1/samples", "POST", { kind: "deals" }), {
+      params: Promise.resolve({}),
+    });
+    expect(loaded.status).toBe(201);
+  });
+});
+
+describe("a page view does not touch the store", () => {
+  it("the proxy mints the cookies and nothing else", async () => {
+    const src = readFileSync(path.resolve(__dirname, "../../proxy.ts"), "utf8");
+    expect(src).not.toMatch(/@\/lib\/(seed|store|data)\b/);
+    expect(src).not.toMatch(/\bafter\(/);
+    const { NextRequest } = await import("next/server");
+    const { proxy } = await import("@/proxy");
+    const res = await proxy(new NextRequest("http://localhost/quote-to-cash"));
+    expect(res.headers.get("set-cookie")).toMatch(/sid=/);
   });
 });

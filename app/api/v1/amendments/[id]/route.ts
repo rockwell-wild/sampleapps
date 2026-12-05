@@ -1,5 +1,7 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { getAmendment, patchAmendment } from "@/lib/api/endpoints/amendments";
 
-export const GET = toRoute(getAmendment);
-export const PATCH = toRoute(patchAmendment);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({
+  GET: getAmendment,
+  PATCH: patchAmendment,
+});

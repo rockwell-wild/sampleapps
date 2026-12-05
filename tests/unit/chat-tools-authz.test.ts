@@ -21,6 +21,7 @@ const { __resetMemoryLimiter } = await import("@/lib/rate-limit");
 const { newSessionId, signSessionId } = await import("@/lib/session/sign");
 const { getStore } = await import("@/lib/store");
 const { buildTools } = await import("@/lib/chat/tools");
+const { listPending, updatePending } = await import("@/lib/chat/history");
 
 let cookie = "";
 beforeEach(async () => {
@@ -141,6 +142,11 @@ describe("assistant tools read and act as the visitor's profile", () => {
       const out = await tool("adjust_order_pricing", { orderId, discountPercent: 10 });
       expect(out, user).toMatchObject({ ok: true, status: 202 });
       expect(out.pending, user).toBeDefined();
+      // One open confirmation per deal: cancel it before the next profile asks.
+      const sid = cookie.slice(4).split(".")[0]!;
+      for (const p of await listPending(getStore(), sid))
+        if (p.status === "pending")
+          await updatePending(getStore(), sid, { ...p, status: "cancelled" });
     }
   });
 

@@ -1,11 +1,22 @@
 import { ProductView } from "@/components/q2c/product-view";
 import { getProduct } from "@/lib/catalog";
+import { shareMeta } from "@/lib/site";
 
 export async function generateMetadata({
   params,
 }: PageProps<"/quote-to-cash/catalog/[productId]">) {
   const { productId } = await params;
-  return { title: `${getProduct(productId)?.name ?? "Product"} | Quote-to-Cash` };
+  const product = getProduct(productId);
+  if (!product) return { title: "Product" };
+  // Product pages are the same for every visitor, so each keeps its own canonical URL.
+  return {
+    title: product.name,
+    ...shareMeta({
+      title: `${product.name} | Quote-to-Cash`,
+      description: product.description,
+      path: `/quote-to-cash/catalog/${product.id}`,
+    }),
+  };
 }
 
 export default async function Page({

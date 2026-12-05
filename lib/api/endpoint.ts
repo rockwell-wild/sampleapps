@@ -135,7 +135,7 @@ function tooMany(policy: PolicyName, r: LimitResult): ApiError {
 
 /* ------------------------------ route adapter ----------------------------- */
 
-type RouteCtx = { params?: Promise<Record<string, string | string[]>> };
+export type RouteCtx = { params?: Promise<Record<string, string | string[]>> };
 
 /** Wrap an endpoint as a Next.js route handler with all abuse controls applied. */
 export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, O>) {

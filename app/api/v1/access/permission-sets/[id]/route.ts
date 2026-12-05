@@ -1,5 +1,7 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { deletePermset, patchPermset } from "@/lib/api/endpoints/access";
 
-export const PATCH = toRoute(patchPermset);
-export const DELETE = toRoute(deletePermset);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({
+  PATCH: patchPermset,
+  DELETE: deletePermset,
+});

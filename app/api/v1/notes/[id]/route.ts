@@ -1,4 +1,4 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { deleteNote } from "@/lib/api/endpoints/notes";
 
-export const DELETE = toRoute(deleteNote);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({ DELETE: deleteNote });
