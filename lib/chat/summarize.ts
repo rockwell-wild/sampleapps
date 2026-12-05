@@ -11,11 +11,11 @@ import type { PricedLine } from "@/lib/pricing/types";
 import { CHAT } from "./config";
 import type { ChatCard } from "./types";
 import { listOf } from "@/lib/pricing/list";
+import { orderNet } from "@/lib/orders/totals";
 
 /** Compact views of records for the model and the chat cards. Documents and traces never go to the model. */
 
 const clip = (s: string, n = 300) => (s.length > n ? `${s.slice(0, n)}…` : s);
-const orderNet = (o: Order) => o.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
 
 export const accountView = (a: Account) => ({
   id: a.id,

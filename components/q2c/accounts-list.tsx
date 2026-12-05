@@ -18,14 +18,13 @@ import type { Contract } from "@/lib/contracts/types";
 import { formatMoney, toUsdMinor } from "@/lib/money";
 import type { Order } from "@/lib/orders/types";
 import { setStoredAccountId } from "@/lib/q2c/current-account";
+import { orderNet } from "@/lib/orders/totals";
 
 interface Row extends Account {
   orders: number;
   contracts: number;
   wonUsd: number;
 }
-
-const orderNet = (o: Order) => o.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
 
 /** Every account in the session, with how much has been sold to each. Opening one shows its record. */
 export function AccountsList() {

@@ -65,6 +65,8 @@ export interface InvoiceRow {
 
 /** A manual discount above this needs approval; the price is still computed and flagged. */
 export const APPROVAL_DISCOUNT_BPS = 2000;
+/** The approval limit as copy shows it ("20%"), so no text repeats the number. */
+export const APPROVAL_LIMIT_TEXT = `${APPROVAL_DISCOUNT_BPS / 100}%`;
 export const MAX_MANUAL_DISCOUNT_BPS = 4000;
 export const MAX_UPLIFT_BPS = 2000;
 /** Each period of an edited ramp commits at least this share of the full quantity (or price). */

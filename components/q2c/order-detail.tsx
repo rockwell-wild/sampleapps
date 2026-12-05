@@ -11,7 +11,6 @@ import { SyncPanel } from "@/components/q2c/sync-panel";
 import { DealHealth } from "@/components/q2c/deal-health";
 import { ApprovalCard } from "@/components/q2c/approval-card";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
-import { orderTotal } from "@/components/q2c/orders-view";
 import { ActivityPanel } from "@/components/q2c/activity-panel";
 import { ObligationsPanel } from "@/components/q2c/obligations-panel";
 import { RelatedRecords } from "@/components/q2c/related-records";
@@ -41,6 +40,8 @@ import { formatBps, formatMoney } from "@/lib/money";
 import type { Order } from "@/lib/orders/types";
 import { useQtcUi } from "@/lib/q2c/store";
 import { useAccess } from "@/components/q2c/access/use-access";
+import { totalsOf } from "@/lib/orders/totals";
+import { APPROVAL_DISCOUNT_BPS } from "@/lib/pricing/types";
 
 const termsLabel = (o: Order) => {
   const t = [...new Set(o.lines.map((l) => l.termMonths))];
@@ -188,7 +189,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
           return { lineId: l.id, adjust };
         });
       await apiFetch(`/api/v1/orders/${orderId}/lines`, { method: "PATCH", body: { edits } });
-      return `${bps / 100}% discount set on ${ids.length} line${ids.length === 1 ? "" : "s"}${bps > 2000 ? ". It needs approval." : "."}`;
+      return `${bps / 100}% discount set on ${ids.length} line${ids.length === 1 ? "" : "s"}${bps > APPROVAL_DISCOUNT_BPS ? ". It needs approval." : "."}`;
     });
 
   if (error && !order) {
@@ -223,9 +224,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
     order.status === "draft"
       ? contracts?.find((c) => c.orderId === order.id && c.kind === "master")
       : undefined;
-  const total = orderTotal(order);
-  const rebate = order.lines.reduce((a, l) => a + l.pricing.rebateMinor, 0);
-  const cost = order.lines.reduce((a, l) => a + l.pricing.costTotalMinor, 0);
+  const { net: total, rebate, cost } = totalsOf(order.lines);
 
   return (
     <>

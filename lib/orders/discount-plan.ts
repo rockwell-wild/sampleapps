@@ -1,7 +1,7 @@
 import "server-only";
 import { formatMoney } from "@/lib/money";
 import { lineDiscountBps } from "@/lib/pricing/discount";
-import { APPROVAL_DISCOUNT_BPS } from "@/lib/pricing/types";
+import { APPROVAL_DISCOUNT_BPS, APPROVAL_LIMIT_TEXT } from "@/lib/pricing/types";
 import { repriceLine } from "./lines";
 import type { Order, OrderLine } from "./types";
 
@@ -76,5 +76,5 @@ export const describePlan = (p: DiscountPlan, order: Order) => [
   `${p.edits.length} of ${order.lines.length} lines`,
   `Net ${formatMoney(p.netBefore, order.currency)} to ${formatMoney(p.netAfter, order.currency)}`,
   ...(p.belowCost ? [`${p.belowCost} lines would sit below cost`] : []),
-  ...(p.needsApproval ? ["Above 20%: flagged as needing approval"] : []),
+  ...(p.needsApproval ? [`Above ${APPROVAL_LIMIT_TEXT}: flagged as needing approval`] : []),
 ];

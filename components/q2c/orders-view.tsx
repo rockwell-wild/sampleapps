@@ -13,8 +13,7 @@ import { useAccountNames } from "@/components/q2c/use-account-names";
 import { apiFetch } from "@/lib/api/client";
 import { formatMoney, toUsdMinor } from "@/lib/money";
 import type { Order } from "@/lib/orders/types";
-
-export const orderTotal = (o: Order) => o.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
+import { orderNet } from "@/lib/orders/totals";
 
 export function OrdersView() {
   const { can, access } = useAccess();
@@ -49,12 +48,9 @@ export function OrdersView() {
   const byCurrency = new Map<string, { count: number; net: number }>();
   for (const o of orders ?? []) {
     const e = byCurrency.get(o.currency) ?? { count: 0, net: 0 };
-    byCurrency.set(o.currency, { count: e.count + 1, net: e.net + orderTotal(o) });
+    byCurrency.set(o.currency, { count: e.count + 1, net: e.net + orderNet(o) });
   }
-  const usdEquivalent = (orders ?? []).reduce(
-    (a, o) => a + toUsdMinor(orderTotal(o), o.currency),
-    0,
-  );
+  const usdEquivalent = (orders ?? []).reduce((a, o) => a + toUsdMinor(orderNet(o), o.currency), 0);
 
   const columns: Column<Order>[] = [
     {
@@ -90,9 +86,9 @@ export function OrdersView() {
       id: "total",
       header: "Net total",
       align: "right",
-      sort: (o) => toUsdMinor(orderTotal(o), o.currency),
-      text: (o) => formatMoney(orderTotal(o), o.currency),
-      cell: (o) => formatMoney(orderTotal(o), o.currency),
+      sort: (o) => toUsdMinor(orderNet(o), o.currency),
+      text: (o) => formatMoney(orderNet(o), o.currency),
+      cell: (o) => formatMoney(orderNet(o), o.currency),
     },
     {
       id: "currency",

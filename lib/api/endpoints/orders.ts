@@ -16,6 +16,7 @@ import { assertDraft, buildLine, repriceLine } from "@/lib/orders/lines";
 import { smartPrice, solveTarget, toWonDeal, type SmartEvidence } from "@/lib/orders/price-plan";
 import { assertOwner, need } from "@/lib/access/enforce";
 import { adjustSchema, groupName, lineInputSchema } from "./schemas";
+import { orderNet } from "@/lib/orders/totals";
 
 const now = () => new Date().toISOString();
 
@@ -407,7 +408,7 @@ export const planOrderPricing = defineEndpoint({
       throw new ApiError(409, "empty_order", "Add lines before planning a price");
     if (input.mode === "target") {
       const options = solveTarget(order, input.targetNetMinor, input.marginFloorBps);
-      const net = order.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
+      const net = orderNet(order);
       return json({
         mode: "target",
         netNow: net,
@@ -425,7 +426,7 @@ export const planOrderPricing = defineEndpoint({
       .filter((o) => o.id !== order.id && o.contractId && o.lines.length)
       .map((o) => toWonDeal(o, names.get(o.accountId) ?? "Customer"));
     const plan = smartPrice(order, deals, input.marginFloorBps);
-    const netNow = order.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
+    const netNow = orderNet(order);
     return json({
       mode: "smart",
       netNow,

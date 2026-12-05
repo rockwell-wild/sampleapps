@@ -1,3 +1,5 @@
+import { APPROVAL_LIMIT_TEXT } from "@/lib/pricing/types";
+
 export interface TourStep {
   id: string;
   title: string;
@@ -45,7 +47,7 @@ export const TOURS: TourDef[] = [
       {
         id: "order",
         title: "Back to the order for pricing",
-        body: "Add the configured line and return to the order, which is now in pricing. Quantity breaks and promotions show in the trace. On a draft order choose Edit pricing to add a negotiated discount (above 20% is flagged for approval), change a renewal uplift or reshape a ramp, with a live preview before you save.",
+        body: `Add the configured line and return to the order, which is now in pricing. Quantity breaks and promotions show in the trace. On a draft order choose Edit pricing to add a negotiated discount (above ${APPROVAL_LIMIT_TEXT} is flagged for approval), change a renewal uplift or reshape a ramp, with a live preview before you save.`,
         href: "/quote-to-cash/orders",
         cta: "Open Orders",
         seconds: 30,
@@ -61,7 +63,7 @@ export const TOURS: TourDef[] = [
       {
         id: "approval",
         title: "Approve big discounts, then print the quote",
-        body: "A discount above 20% blocks contract generation until it is requested and approved (you play both roles here). The approval covers those exact prices and lapses if they change, and every step lands in the order timeline. Then open Quote on the order for a print-ready document: Print, then Save as PDF.",
+        body: `A discount above ${APPROVAL_LIMIT_TEXT} blocks contract generation until it is requested and approved (you play both roles here). The approval covers those exact prices and lapses if they change, and every step lands in the order timeline. Then open Quote on the order for a print-ready document: Print, then Save as PDF.`,
         href: "/quote-to-cash/orders",
         cta: "Open Orders",
         seconds: 40,

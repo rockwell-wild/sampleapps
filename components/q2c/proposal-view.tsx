@@ -15,7 +15,7 @@ import { deskVisuals } from "@/lib/desk/order-visual";
 import { formatMoney } from "@/lib/money";
 import { APPROVAL_LABEL, approvalState, canGenerateContract } from "@/lib/orders/approval";
 import type { Order } from "@/lib/orders/types";
-import { listOf } from "@/lib/pricing/list";
+import { totalsOf } from "@/lib/orders/totals";
 
 /**
  * The proposal as the buyer would see it: what they are getting, the price, and two choices.
@@ -65,8 +65,7 @@ export function ProposalView({ orderId }: { orderId: string }) {
       </p>
     );
 
-  const net = order.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
-  const list = order.lines.reduce((a, l) => a + listOf(l.pricing), 0);
+  const { net, list } = totalsOf(order.lines);
   const visuals = deskVisuals(order.lines);
   const ready = order.lines.length > 0 && canGenerateContract(order);
 

@@ -6,6 +6,7 @@ import type { PMJson } from "@/lib/editor/schema";
 import { fillTemplate, GOVERNING_LAW_PLACEHOLDER, MSA_CLAUSES, PROVIDER_NAME } from "./clauses";
 import { getTerm } from "./optional-terms";
 import { formatTerm, summarizeSelection } from "./summary";
+import { orderNet, totalsOf } from "@/lib/orders/totals";
 
 type Json = PMJson;
 
@@ -63,7 +64,7 @@ export function contractVariables({
   order,
   effectiveDate,
 }: TemplateInput): Record<string, string> {
-  const net = order.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
+  const net = orderNet(order);
   return {
     providerName: PROVIDER_NAME,
     customerName: account.name,
@@ -168,8 +169,7 @@ export function generateContractDoc(input: TemplateInput): Json {
   content.push(heading(3, "Items"));
   content.push(table(lineRows(order.lines, order.currency)));
 
-  const net = order.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
-  const rebate = order.lines.reduce((a, l) => a + l.pricing.rebateMinor, 0);
+  const { net, rebate } = totalsOf(order.lines);
   content.push(para(`Total net fees: ${formatMoney(net, order.currency)}.`));
   if (rebate > 0)
     content.push(
