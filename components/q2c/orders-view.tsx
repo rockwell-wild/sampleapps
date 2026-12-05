@@ -14,6 +14,7 @@ import { apiFetch } from "@/lib/api/client";
 import { formatMoney, toUsdMinor } from "@/lib/money";
 import type { Order } from "@/lib/orders/types";
 import { orderNet } from "@/lib/orders/totals";
+import { ListStatus } from "@/components/q2c/list-status";
 
 export function OrdersView() {
   const { can, access } = useAccess();
@@ -117,11 +118,15 @@ export function OrdersView() {
     <>
       <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Orders" }]} />
       <h1 className="text-2xl font-semibold tracking-tight">Orders</h1>
-      {error ? (
-        <p role="alert" className="mt-4 text-danger">
-          {error}
-        </p>
-      ) : null}
+      <ListStatus
+        loading={orders === null}
+        error={error}
+        noun="orders"
+        onRetry={() => {
+          setError(null);
+          void load();
+        }}
+      />
       {orders && orders.length === 0 ? (
         <p className="mt-4 text-muted-foreground">
           No orders yet. Create one from the{" "}

@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { ProductView } from "@/components/q2c/product-view";
 import { getProduct } from "@/lib/catalog";
 import { shareMeta } from "@/lib/site";
@@ -24,6 +25,8 @@ export default async function Page({
   searchParams,
 }: PageProps<"/quote-to-cash/catalog/[productId]">) {
   const { productId } = await params;
+  // The catalog is static: an unknown product is a real 404, not a 200 page that says so.
+  if (!getProduct(productId)) notFound();
   const sp = await searchParams;
   const { build, order } = sp;
   const orderId =
