@@ -8,7 +8,7 @@ import type { Asset } from "@/lib/assets/types";
 import type { Contract } from "@/lib/contracts/types";
 import { summarizeSelection } from "@/lib/contracts/summary";
 import { getProduct } from "@/lib/catalog";
-import { getRecord, listRecords, putRecord } from "@/lib/data/records";
+import { assertRoomFor, getRecord, listRecords, putRecord } from "@/lib/data/records";
 import { computeDelta } from "./engine";
 import type { Amendment } from "./types";
 
@@ -54,6 +54,12 @@ export async function applyAmendment(
         "The amendment no longer applies to the current assets",
         { errors: result.errors },
       );
+    // Every added item becomes an asset: refuse before any write if they do not all fit.
+    await assertRoomFor(
+      ctx,
+      result.plans.filter((p) => p?.kind === "add").length,
+      "Signing this amendment",
+    );
     const byId = new Map(assets.map((a) => [a.id, a]));
     let numberHint = (await listRecords<Asset>(ctx, "asset")).length;
     for (let i = 0; i < amendment.ops.length; i++) {

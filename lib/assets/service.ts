@@ -4,7 +4,7 @@ import { getProduct } from "@/lib/catalog";
 import { summarizeSelection } from "@/lib/contracts/summary";
 import type { Contract } from "@/lib/contracts/types";
 import { addMonths } from "@/lib/dates";
-import { listRecords, newId, putRecord } from "@/lib/data/records";
+import { insertRecords, listRecords, newId } from "@/lib/data/records";
 import type { Order, OrderLine } from "@/lib/orders/types";
 import type { PricedLine } from "@/lib/pricing/types";
 import type { Asset } from "./types";
@@ -61,7 +61,10 @@ export function buildAsset(args: {
   };
 }
 
-/** One asset per order line, with a snapshot of the configuration and price trace. */
+/**
+ * One asset per order line, with a snapshot of the configuration and price trace. Written in one
+ * batch after a check that they all fit, so a signature never leaves some assets behind.
+ */
 export async function createAssetsForOrder(
   ctx: HandlerCtx,
   order: Order,
@@ -83,8 +86,8 @@ export async function createAssetsForOrder(
       customerType: line.customerType,
       origin: { type: "order", id: order.id },
     });
-    await putRecord(ctx, "asset", asset, true);
     created.push(asset);
   }
+  await insertRecords(ctx, "asset", created, "Signing this contract");
   return created;
 }
