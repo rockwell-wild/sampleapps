@@ -76,7 +76,8 @@ export interface AuditEvent {
     | "reviewer_invited"
     | "signed"
     | "activated"
-    | "amendment_applied";
+    | "amendment_applied"
+    | "renewed";
   detail: string;
   actor: string;
 }
@@ -98,6 +99,8 @@ export interface Contract {
    * Absent on records stored before this field existed.
    */
   orderRev?: number;
+  /** Set on a master contract when the renewal of it is signed. It cannot be renewed again. */
+  renewedByContractId?: string;
   signature: Signature | null;
   /** People invited to review (optional: older records have none). */
   reviewers?: Reviewer[];

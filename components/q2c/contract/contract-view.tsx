@@ -313,10 +313,20 @@ export function ContractView({
                 Amend
               </Button>
             ) : null}
-            {contract.status === "active" && contract.kind === "master" ? (
+            {contract.status === "active" &&
+            contract.kind === "master" &&
+            !contract.renewedByContractId ? (
               <Button variant="outline" onClick={() => setShowRenew(true)}>
                 <RefreshCw aria-hidden className="size-4" />
                 Renew
+              </Button>
+            ) : null}
+            {contract.renewedByContractId ? (
+              <Button asChild variant="outline">
+                <Link href={`/quote-to-cash/contracts/${contract.renewedByContractId}`}>
+                  <RefreshCw aria-hidden className="size-4" />
+                  Open the renewal
+                </Link>
               </Button>
             ) : null}
           </>

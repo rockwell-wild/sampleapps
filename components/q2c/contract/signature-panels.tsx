@@ -88,6 +88,7 @@ const LABEL: Record<Contract["audit"][number]["type"], string> = {
   signed: "Signed",
   activated: "Activated",
   amendment_applied: "Amendment applied",
+  renewed: "Renewed",
 };
 
 export function AuditTrail({ contract }: { contract: Contract }) {

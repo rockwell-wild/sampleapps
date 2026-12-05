@@ -183,3 +183,63 @@ describe("renewal quote", () => {
     expect(r.body.error.code).toBe("nothing_to_renew");
   });
 });
+
+describe("renewal term (review finding P1-8)", () => {
+  const renew = (id: string) =>
+    call(ep.startRenewal, "POST", `/api/v1/contracts/${id}/renewal`, {}, { id });
+  const assets = async () =>
+    (await call(ep.listAssets, "GET", "/api/v1/assets")).body.data as any[];
+  const get = async (id: string) =>
+    (await call(ep.getContract, "GET", `/api/v1/contracts/${id}`, undefined, { id })).body;
+
+  async function renewAndSign(contractId: string) {
+    const o = (await renew(contractId)).body;
+    const c = (await call(ep.createContract, "POST", "/api/v1/contracts", { orderId: o.id })).body;
+    await tr(c.id, "in_review");
+    const signed = await sign((await tr(c.id, "approved")).body);
+    expect(signed.status).toBe(200);
+    return { order: o, contract: signed.body };
+  }
+
+  it("starts the day the current term ends, so the terms never overlap", async () => {
+    const { contract } = await approvedContract([
+      { productId: "pinecrest-analytics", qty: 120, termMonths: 12 },
+    ]);
+    await sign(contract);
+    const [old] = await assets();
+    const { order, contract: renewal } = await renewAndSign(contract.id);
+    expect(order.startsOn).toBe(old.termEnd);
+    expect(renewal.effectiveDate).toBe(old.termEnd);
+    const fresh = (await assets()).find((a) => a.contractId === renewal.id);
+    expect(fresh.termStart).toBe(old.termEnd);
+    expect(fresh.termStart >= old.termEnd).toBe(true);
+  });
+
+  it("with mixed terms, starts when the last one ends", async () => {
+    const { contract } = await approvedContract();
+    await sign(contract);
+    const ends = (await assets())
+      .map((a) => a.termEnd)
+      .filter(Boolean)
+      .sort();
+    const o = (await renew(contract.id)).body;
+    expect(o.startsOn).toBe(ends.at(-1));
+  });
+
+  it("a renewed contract cannot be renewed again, and points to its renewal", async () => {
+    const { contract } = await approvedContract([
+      { productId: "pinecrest-analytics", qty: 120, termMonths: 12 },
+    ]);
+    await sign(contract);
+    const { contract: renewal } = await renewAndSign(contract.id);
+    const renewed = await get(contract.id);
+    expect(renewed.renewedByContractId).toBe(renewal.id);
+    expect(renewed.audit.at(-1)).toMatchObject({ type: "renewed" });
+    const again = await renew(contract.id);
+    expect(again.status).toBe(409);
+    expect(again.body.error.code).toBe("already_renewed");
+    expect(again.body.error.details.contractId).toBe(renewal.id);
+    // The renewal itself can be renewed in turn.
+    expect((await renew(renewal.id)).status).toBe(201);
+  });
+});

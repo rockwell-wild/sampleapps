@@ -136,6 +136,26 @@ export async function signContract(
     const mismatch = await orderMismatch(ctx, c, order);
     if (mismatch) throw new ApiError(409, "order_changed", mismatch);
     await createAssetsForOrder(ctx, order, c, c.effectiveDate);
+    // Signing a renewal closes the contract it renews to further renewals.
+    const renewed = order.renewsContractId
+      ? await getRecord<Contract>(ctx, "contract", order.renewsContractId)
+      : null;
+    if (renewed && !renewed.renewedByContractId)
+      await putRecord(
+        ctx,
+        "contract",
+        {
+          ...renewed,
+          renewedByContractId: c.id,
+          audit: [
+            ...renewed.audit,
+            auditEvent("renewed", `Renewed by ${c.number} from ${c.effectiveDate}`, "System", t),
+          ],
+          rev: renewed.rev + 1,
+          updatedAt: t,
+        } satisfies Contract,
+        false,
+      );
     await putRecord(
       ctx,
       "order",

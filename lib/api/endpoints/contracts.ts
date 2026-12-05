@@ -198,6 +198,8 @@ export const createContract = defineEndpoint({
       if (!account) throw notFound("Account");
 
       const n = (await contractCount(ctx)) + 1;
+      // A renewal takes effect when the term it renews ends; anything else from today.
+      const effectiveDate = order.startsOn ?? todayIso();
       const contract = await createContractRecord(ctx, {
         kind: "master",
         number: `CTR-${String(n).padStart(4, "0")}`,
@@ -206,10 +208,10 @@ export const createContract = defineEndpoint({
         doc: generateContractDoc({
           account,
           order,
-          effectiveDate: todayIso(),
+          effectiveDate,
           terms: input.terms,
         }),
-        effectiveDate: todayIso(),
+        effectiveDate,
         orderRev: order.rev,
         note: input.terms?.length
           ? `Generated from template with ${input.terms.length} optional term${input.terms.length === 1 ? "" : "s"}`
@@ -383,6 +385,10 @@ export const startRenewal = defineEndpoint({
       const c = await loadContract(ctx);
       if (c.kind !== "master" || c.status !== "active")
         throw new ApiError(409, "not_renewable", "Only an active master contract can be renewed");
+      if (c.renewedByContractId)
+        throw new ApiError(409, "already_renewed", "This contract has already been renewed", {
+          contractId: c.renewedByContractId,
+        });
       const [orders, assets] = await Promise.all([
         listRecords<Order>(ctx, "order"),
         listRecords<Asset>(ctx, "asset"),
@@ -405,6 +411,9 @@ export const startRenewal = defineEndpoint({
       const account = await getRecord<Account>(ctx, "account", c.accountId);
       if (!account) throw notFound("Account");
       const t = new Date().toISOString();
+      // The new term starts the day the current one ends (ends are exclusive), so they never overlap.
+      const ends = contractAssets.map((a) => a.termEnd).filter((d): d is string => Boolean(d));
+      const startsOn = [todayIso(), ...ends].sort().at(-1)!;
       let order: Order = {
         id: newId("ord"),
         number: `ORD-${String(orders.length + 1).padStart(4, "0")}`,
@@ -412,6 +421,7 @@ export const startRenewal = defineEndpoint({
         currency: contractAssets[0]!.currency,
         status: "draft",
         renewsContractId: c.id,
+        startsOn,
         lines: [],
         rev: 1,
         createdAt: t,
