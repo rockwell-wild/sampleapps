@@ -9,7 +9,6 @@ import { usePanel } from "./panel-store";
 export function PopoutPanel() {
   useEffect(() => {
     void usePanel.persist.rehydrate();
-    document.title = "API calls";
     return startLogSync({ role: "popout" });
   }, []);
   return (
