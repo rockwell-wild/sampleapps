@@ -1,5 +1,6 @@
 "use client";
 
+import { optionRows } from "@/lib/orders/groups";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Printer } from "lucide-react";
@@ -20,12 +21,9 @@ const SELLER = {
 };
 
 const describe = (l: OrderLine) =>
-  l.selection
-    ? Object.entries(l.selection)
-        .filter(([, v]) => v.length)
-        .map(([k, v]) => `${k}: ${v.join(" + ")}`)
-        .join(", ")
-    : "";
+  optionRows(l)
+    .map((o) => `${o.attribute}: ${o.values.join(" + ")}`)
+    .join(", ");
 
 const term = (l: OrderLine) => (l.termMonths ? `${l.termMonths} mo` : "One-time");
 

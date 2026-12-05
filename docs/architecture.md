@@ -176,6 +176,14 @@ A workspace is a session id, and data is keyed by it, so two browsers normally h
 - **Reset to blank** keeps the workspace shared and bumps the token, so the other devices see it go blank.
 - The join code grants full access to the workspace for its single use. This is a demo with fictional data and no sign-in, so that is the intended trade; the code is short lived and the strip tells everyone the workspace is shared.
 
+## Line groups, options and order (`lib/orders/groups.ts`, `orders.arrange`, `components/q2c/pricing-sheet.tsx`)
+
+- `OrderLine.group` is an optional name; lines with the same name sit together under a header. The desk's "Complete the setup" adds its lines as the group "Workspace bundle" (`lineInputSchema.group`). Nothing else about a line changes, so grouping never reprices.
+- `PATCH /api/v1/orders/:id/arrange` takes every line id in the new order plus optional `groups` (line id to name, `null` to clear). It must be a permutation of the order's lines, draft orders only, `order:edit`. It answers with the order and group map only, so a 300 line order does not travel for a drag. The approval fingerprint sorts its parts, so reordering does not void an approval.
+- The sheet draws three kinds of item (group header, line, options under a line) at computed offsets (`layout` in `PricingSheet`), still windowed, so 300 lines stay cheap. Grid cell ids (`ps-{row}-{col}`) stay line based, so keyboard navigation is unchanged.
+- Groups, headers and drag are shown only in the arranged view (default sort, no filter), because a sorted or filtered list cannot be reordered meaningfully. Drag uses the HTML5 API on a grip in the # cell (dropping on a row joins that row's group, on a header goes first in the group). Touch and keyboard users get Move up and Move down and Alt+Up or Down.
+- Options come from the product's configuration (`optionRows`), shown by label, under the line (toggle per line, or Show options for all). The order page and the quote use the same labels.
+
 ## Assistant (`app/api/chat`, `lib/chat`, `components/q2c/chat`)
 
 A tool-calling chatbot built with the Vercel AI SDK (v7) and the direct `@ai-sdk/groq` provider, authenticated with `GROQ_API_KEY`. The key is read in one server-only function (`lib/chat/model.ts`), never logged, never sent to the browser, and never included in a response.

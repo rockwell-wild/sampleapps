@@ -44,6 +44,7 @@ export const RULES: Record<string, Rule> = {
   "orders.addLinesBatch": "order:edit",
   "orders.editLinesBatch": "order:edit",
   "orders.removeLinesBatch": "order:edit",
+  "orders.arrange": "order:edit",
   "orders.pricePlan": "order:read",
   "orders.approval": "dynamic",
   "orders.syncPreview": "order:read",

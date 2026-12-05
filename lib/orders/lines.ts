@@ -45,6 +45,7 @@ export function buildLine(order: Order, account: Account, input: LineInput, at: 
     selection: pricing.selection,
     customerType,
     pricing: stored,
+    ...(input.group ? { group: input.group } : {}),
     asOf,
     addedAt: at,
   };

@@ -3,7 +3,7 @@
 import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { ChevronRight, Eye, FileText, Plus, SlidersHorizontal, Table2, Trash2 } from "lucide-react";
 import { KeyFigures, RecordHeader, RecordLayout } from "@/components/q2c/record-layout";
 import { HistoryPanel } from "@/components/q2c/history-panel";
@@ -30,6 +30,8 @@ import { ApiClientError, apiFetch } from "@/lib/api/client";
 import type { Contract } from "@/lib/contracts/types";
 import { FileSignature } from "lucide-react";
 import { canGenerateContract } from "@/lib/orders/approval";
+import { groupOf, optionRows } from "@/lib/orders/groups";
+import { cn } from "@/lib/utils";
 import { orderStage, STAGE_LABEL } from "@/lib/orders/stage";
 import { useGuide } from "@/lib/q2c/guide";
 import { useGuideProps } from "@/components/q2c/guide-cue";
@@ -396,108 +398,123 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                   </p>
                 ) : null}
                 <ul className="grid gap-4">
-                  {order.lines.map((l) => (
-                    <li
-                      key={l.id}
-                      className="group/row rounded-xl border border-border bg-card p-4"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        {order.status === "draft" && !order.contractId && order.lines.length > 2 ? (
-                          <SelectBox
-                            always={picked.size > 0}
-                            className="mt-1"
-                            checked={picked.has(l.id)}
-                            onChange={() => togglePick(l.id)}
-                            aria-label={`Select ${l.productName}`}
-                          />
-                        ) : null}
-                        <div className="min-w-0 flex-1">
-                          <h3 className="font-semibold">
-                            <Link
-                              href={`/quote-to-cash/catalog/${l.productId}`}
-                              className="underline-offset-4 hover:underline"
-                            >
-                              {l.productName}
-                            </Link>
-                            {l.adjust ? (
-                              <Badge className="ml-2 align-middle font-normal">
-                                Deal terms edited
-                              </Badge>
-                            ) : null}
-                          </h3>
-                          <p className="text-sm text-muted-foreground">
-                            {l.qty} × {l.termMonths ? `${l.termMonths} months` : "one-time"}
-                            {l.selection
-                              ? ` · ${Object.entries(l.selection)
-                                  .filter(([, v]) => v.length)
-                                  .map(([k, v]) => `${k}: ${v.join("+")}`)
-                                  .join(", ")}`
-                              : ""}
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <p className="text-lg font-bold tabular-nums">
-                            {formatMoney(l.pricing.netTotalMinor, order.currency)}
-                          </p>
-                          {l.pricing.rebateMinor > 0 ? (
-                            <p className="text-xs text-muted-foreground">
-                              Effective after rebate{" "}
-                              {formatMoney(l.pricing.effectiveNetTotalMinor, order.currency)}
-                            </p>
-                          ) : null}
-                          {showMargin ? (
-                            <p className="text-xs text-muted-foreground">
-                              Margin {formatBps(l.pricing.marginBps)}
-                            </p>
-                          ) : null}
-                        </div>
-                      </div>
-                      <details className="group mt-3">
-                        <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
-                          <ChevronRight
-                            aria-hidden
-                            className="size-4 transition-transform group-open:rotate-90"
-                          />
-                          Price trace
-                        </summary>
-                        <div className="mt-3 grid gap-4">
-                          <WaterfallChart steps={l.pricing.steps} currency={order.currency} />
-                          <TraceTable
-                            steps={l.pricing.steps}
-                            currency={order.currency}
-                            showMargin={showMargin}
-                          />
-                          {l.pricing.schedule.length ? (
-                            <ScheduleTable
-                              schedule={l.pricing.schedule}
-                              currency={order.currency}
-                              caption="Schedule by contract year"
+                  {order.lines.map((l, i) => (
+                    <Fragment key={l.id}>
+                      {groupOf(l) &&
+                      groupOf(l) !== (i === 0 ? null : groupOf(order.lines[i - 1]!)) ? (
+                        <li
+                          aria-hidden="true"
+                          data-testid="line-group-label"
+                          className="-mb-2 mt-2 text-sm font-semibold text-muted-foreground"
+                        >
+                          {groupOf(l)}
+                        </li>
+                      ) : null}
+                      <li
+                        className={cn(
+                          "group/row rounded-xl border border-border bg-card p-4",
+                          groupOf(l) && "ml-3 border-l-4",
+                        )}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          {order.status === "draft" &&
+                          !order.contractId &&
+                          order.lines.length > 2 ? (
+                            <SelectBox
+                              always={picked.size > 0}
+                              className="mt-1"
+                              checked={picked.has(l.id)}
+                              onChange={() => togglePick(l.id)}
+                              aria-label={`Select ${l.productName}`}
                             />
                           ) : null}
+                          <div className="min-w-0 flex-1">
+                            <h3 className="font-semibold">
+                              <Link
+                                href={`/quote-to-cash/catalog/${l.productId}`}
+                                className="underline-offset-4 hover:underline"
+                              >
+                                {l.productName}
+                              </Link>
+                              {l.adjust ? (
+                                <Badge className="ml-2 align-middle font-normal">
+                                  Deal terms edited
+                                </Badge>
+                              ) : null}
+                            </h3>
+                            <p className="text-sm text-muted-foreground">
+                              {l.qty} × {l.termMonths ? `${l.termMonths} months` : "one-time"}
+                              {optionRows(l).length
+                                ? ` · ${optionRows(l)
+                                    .map((o) => `${o.attribute}: ${o.values.join(" + ")}`)
+                                    .join(", ")}`
+                                : ""}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-lg font-bold tabular-nums">
+                              {formatMoney(l.pricing.netTotalMinor, order.currency)}
+                            </p>
+                            {l.pricing.rebateMinor > 0 ? (
+                              <p className="text-xs text-muted-foreground">
+                                Effective after rebate{" "}
+                                {formatMoney(l.pricing.effectiveNetTotalMinor, order.currency)}
+                              </p>
+                            ) : null}
+                            {showMargin ? (
+                              <p className="text-xs text-muted-foreground">
+                                Margin {formatBps(l.pricing.marginBps)}
+                              </p>
+                            ) : null}
+                          </div>
                         </div>
-                      </details>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {order.status === "draft" && !order.contractId ? (
+                        <details className="group mt-3">
+                          <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
+                            <ChevronRight
+                              aria-hidden
+                              className="size-4 transition-transform group-open:rotate-90"
+                            />
+                            Price trace
+                          </summary>
+                          <div className="mt-3 grid gap-4">
+                            <WaterfallChart steps={l.pricing.steps} currency={order.currency} />
+                            <TraceTable
+                              steps={l.pricing.steps}
+                              currency={order.currency}
+                              showMargin={showMargin}
+                            />
+                            {l.pricing.schedule.length ? (
+                              <ScheduleTable
+                                schedule={l.pricing.schedule}
+                                currency={order.currency}
+                                caption="Schedule by contract year"
+                              />
+                            ) : null}
+                          </div>
+                        </details>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {order.status === "draft" && !order.contractId ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setPricingLine(l.id)}
+                              aria-label={`Edit pricing for ${l.productName}`}
+                            >
+                              <SlidersHorizontal aria-hidden className="size-4" /> Edit pricing
+                            </Button>
+                          ) : null}
                           <Button
-                            variant="outline"
+                            className="ml-auto"
+                            variant="ghost"
                             size="sm"
-                            onClick={() => setPricingLine(l.id)}
-                            aria-label={`Edit pricing for ${l.productName}`}
+                            onClick={() => removeLine(l.id)}
+                            aria-label={`Remove ${l.productName}`}
                           >
-                            <SlidersHorizontal aria-hidden className="size-4" /> Edit pricing
+                            <Trash2 aria-hidden className="size-4" /> Remove
                           </Button>
-                        ) : null}
-                        <Button
-                          className="ml-auto"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => removeLine(l.id)}
-                          aria-label={`Remove ${l.productName}`}
-                        >
-                          <Trash2 aria-hidden className="size-4" /> Remove
-                        </Button>
-                      </div>
-                    </li>
+                        </div>
+                      </li>
+                    </Fragment>
                   ))}
                 </ul>
               </>
