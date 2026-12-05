@@ -9,7 +9,7 @@ import {
   PAD_H,
   PAD_W,
   type Strokes,
-} from "@/lib/contracts/signature-mark";
+} from "@/lib/contracts/signature-geometry";
 
 /**
  * Pointer-based drawing pad (mouse, touch, pen). Stores vector strokes in a fixed logical box, so the

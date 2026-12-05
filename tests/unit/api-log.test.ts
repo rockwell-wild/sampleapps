@@ -8,7 +8,7 @@ import {
   statusLabel,
   tokenizeJson,
 } from "@/lib/api/log-format";
-import { parseLogMessage, sanitizeEvent } from "@/lib/api/log-sync";
+import { parseLogMessage, sanitizeEvent } from "@/lib/api/log-sync-schema";
 import { MAX_EVENTS, onLocalClear, onLocalEvent, useApiLog } from "@/lib/api/log-store";
 import type { ApiLogEvent } from "@/lib/api/types";
 
