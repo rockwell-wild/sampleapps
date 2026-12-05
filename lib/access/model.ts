@@ -191,7 +191,7 @@ export function sourceResource(source: string): Resource {
 }
 
 const PHRASE: Record<Special, string> = {
-  "order:approve": "approve or reject discounts",
+  "order:approve": "approve discounts and contracts",
   "data:export": "export all data",
   "data:recycle": "use the recycle bin",
   "setup:manage": "change setup",

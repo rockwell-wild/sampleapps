@@ -1,6 +1,11 @@
 import type { Asset } from "@/lib/assets/types";
 import type { CustomerType } from "@/lib/catalog/types";
-import type { PricedLine } from "@/lib/pricing/types";
+import {
+  MAX_MANUAL_DISCOUNT_BPS,
+  type PriceAdjust,
+  type PricedLine,
+  type PriceResult,
+} from "@/lib/pricing/types";
 import { getProduct, localizeProduct } from "@/lib/catalog";
 import { addMonths, diffDays, maxDate } from "@/lib/dates";
 import { formatMoney, mulDiv, type Currency } from "@/lib/money";
@@ -49,6 +54,44 @@ export type DeltaResult =
 
 const sel = (s: Selection | Record<string, string[]> | undefined): Selection | undefined =>
   s as Selection | undefined;
+
+/**
+ * Price an existing asset at a new quantity or configuration on the terms it was sold on: its own
+ * customer type, negotiated discount, ramp and uplift, and catalog date.
+ *
+ * Assets stored before those terms were kept have no `priceAsOf`. For them the negotiated discount is
+ * recovered from what was paid against the catalog price of the old quantity, and applied as a
+ * discount like any other, so the trace still explains the number.
+ */
+function reprice(
+  asset: Asset,
+  product: ReturnType<typeof localizeProduct>,
+  currency: Currency,
+  qty: number,
+  selection: Selection | undefined,
+): PriceResult {
+  const at = (q: number, s: Selection | undefined, adjust: PriceAdjust | undefined) =>
+    priceLine(product, currency, {
+      qty: q,
+      termMonths: asset.termMonths,
+      selection: s,
+      customerType: asset.customerType,
+      asOf: asset.priceAsOf ?? asset.termStart,
+      ...(adjust ? { adjust } : {}),
+    });
+  if (asset.priceAsOf) return at(qty, selection, asset.adjust);
+  const before = at(asset.qty, sel(asset.config ?? undefined), undefined);
+  if (!before.ok || before.netTotalMinor <= asset.netPriceMinor)
+    return at(qty, selection, undefined);
+  const discountBps = Math.min(
+    MAX_MANUAL_DISCOUNT_BPS,
+    Math.round(10_000 - (asset.netPriceMinor * 10_000) / before.netTotalMinor),
+  );
+  return at(qty, selection, {
+    discountBps,
+    discountReason: "Discount carried over from the signed price",
+  });
+}
 
 export function computeDelta({
   assets,
@@ -190,13 +233,7 @@ export function computeDelta({
     if (op.op === "upgrade" && !product.config)
       return err(`${asset.productName} has no configuration to upgrade`);
     if (op.op === "changeQty" && newQty === asset.qty) return err("the quantity is unchanged");
-    const r = priceLine(product, currency, {
-      qty: newQty,
-      termMonths: asset.termMonths,
-      selection: newSelection,
-      customerType,
-      asOf: asset.termStart,
-    });
+    const r = reprice(asset, product, currency, newQty, newSelection);
     if (!r.ok) return err(r.errors.join(" "));
 
     if (!isRecurring) {

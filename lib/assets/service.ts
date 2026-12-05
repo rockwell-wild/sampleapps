@@ -4,7 +4,7 @@ import { getProduct } from "@/lib/catalog";
 import { summarizeSelection } from "@/lib/contracts/summary";
 import type { Contract } from "@/lib/contracts/types";
 import { addMonths } from "@/lib/dates";
-import { derivedId, listRecords, putRecord } from "@/lib/data/records";
+import { derivedId, insertRecords, listRecords } from "@/lib/data/records";
 import type { Order, OrderLine } from "@/lib/orders/types";
 import type { PricedLine } from "@/lib/pricing/types";
 import type { Asset } from "./types";
@@ -24,6 +24,8 @@ export function buildAsset(args: {
   termStart: string;
   termEnd?: string | null;
   customerType: Asset["customerType"];
+  adjust?: Asset["adjust"];
+  priceAsOf: string;
   origin: Asset["origin"];
 }): Asset {
   const product = getProduct(args.productId);
@@ -52,6 +54,8 @@ export function buildAsset(args: {
     currency: args.pricing.currency,
     netPriceMinor: args.pricing.netTotalMinor,
     customerType: args.customerType,
+    ...(args.adjust ? { adjust: args.adjust } : {}),
+    priceAsOf: args.priceAsOf,
     status: "active",
     origin: args.origin,
     pricing: args.pricing,
@@ -61,7 +65,10 @@ export function buildAsset(args: {
   };
 }
 
-/** One asset per order line, with a snapshot of the configuration and price trace. */
+/**
+ * One asset per order line, with a snapshot of the configuration and price trace. Written in one
+ * batch after a check that they all fit, so a signature never leaves some assets behind.
+ */
 export async function createAssetsForOrder(
   ctx: HandlerCtx,
   order: Order,
@@ -81,10 +88,12 @@ export async function createAssetsForOrder(
       pricing: line.pricing,
       termStart: effectiveDate,
       customerType: line.customerType,
+      adjust: line.adjust,
+      priceAsOf: line.asOf,
       origin: { type: "order", id: order.id },
     });
-    await putRecord(ctx, "asset", asset, true);
     created.push(asset);
   }
+  await insertRecords(ctx, "asset", created, "Signing this contract");
   return created;
 }

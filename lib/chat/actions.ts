@@ -10,7 +10,7 @@ import { planDiscount } from "@/lib/orders/discount-plan";
 import type { Order } from "@/lib/orders/types";
 import type { Amendment, AmendmentOp } from "@/lib/amendments/types";
 import type { Contract } from "@/lib/contracts/types";
-import { getRecord } from "@/lib/data/records";
+import { getRecord, listRecords } from "@/lib/data/records";
 import { parseDoc } from "@/lib/editor/changes";
 import { hashDocument } from "@/lib/hash";
 import { amendmentCard, contractCard, orderCard } from "./summarize";
@@ -34,6 +34,34 @@ async function loadContract(rc: RunCtx, id: string): Promise<Contract | null> {
 export async function currentDocHash(rc: RunCtx, contractId: string): Promise<string | null> {
   const c = await loadContract(rc, contractId);
   return c ? hashDocument(parseDoc(c.doc).toJSON()) : null;
+}
+
+export interface Blocker {
+  code: string;
+  message: string;
+}
+
+/**
+ * Checked before a confirmation runs. A blocker leaves the action pending, so the visitor can fix the
+ * cause and press Confirm again, instead of burning the confirmation on a known refusal.
+ *
+ * Discount on an order that already has a contract: pricing is locked once a contract exists
+ * (`assertDraft`), so a contract always shows the price it was generated from. Rather than reprice under
+ * it and mark it stale, confirmation waits until the visitor discards the unsigned contract. That keeps
+ * the invariant "a contract matches its order" true at every moment, with no stale state to sign by
+ * mistake. A signed contract cannot be discarded: that is a plain failure, handled by the endpoint.
+ */
+export async function blockerFor(rc: RunCtx, a: PendingAction): Promise<Blocker | null> {
+  if (a.kind !== "adjust_pricing") return null;
+  const orderId = String(a.args.orderId);
+  const contract = (
+    await listRecords<Contract>({ ...hctx(rc), source: "chatbot" }, "contract")
+  ).find((c) => c.orderId === orderId && c.status !== "signed" && c.status !== "active");
+  if (!contract) return null;
+  return {
+    code: "contract_exists",
+    message: `${contract.number} was generated on the current price. Delete that unsigned contract (it goes to the recycle bin), then confirm the discount again and generate a new contract.`,
+  };
 }
 
 /**

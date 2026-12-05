@@ -3,6 +3,8 @@ import type { Account } from "@/lib/accounts/schema";
 import { ApiError, notFound } from "@/lib/api/errors";
 import type { HandlerCtx } from "@/lib/api/endpoint";
 import type { Contract, ContractVersion } from "@/lib/contracts/types";
+import { orderMismatch } from "@/lib/contracts/service";
+import { canGenerateContract } from "@/lib/orders/approval";
 import type { Order } from "@/lib/orders/types";
 import {
   deleteRecord,
@@ -102,12 +104,22 @@ export async function restoreItem(ctx: HandlerCtx, kindParam: string, id: string
   }
   if (kind === "contract") {
     const c = rec as unknown as Contract;
-    if (!(await getRecord<Order>(ctx, "order", c.orderId)))
+    const order = await getRecord<Order>(ctx, "order", c.orderId);
+    if (!order)
       throw new ApiError(
         409,
         "restore_parent_first",
         "Restore the order this contract belongs to first.",
       );
+    // The order may have moved on while the contract was in the bin (it unlocks once the contract is gone).
+    if (c.kind === "master") {
+      const why =
+        (await orderMismatch(ctx, c, order)) ??
+        (canGenerateContract(order)
+          ? null
+          : "The order's discounts need approval before it can have a contract.");
+      if (why) throw new ApiError(409, "restore_conflict", why);
+    }
   }
   const clear = (r: Rec): Rec => {
     const out = { ...r };

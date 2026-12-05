@@ -31,6 +31,8 @@ export interface NewContractArgs {
   effectiveDate: string;
   parentContractId?: string | null;
   amendmentId?: string | null;
+  /** Master contracts: the order's rev the document was generated from. */
+  orderRev?: number;
   note: string;
   createdAt?: string;
 }
@@ -50,6 +52,7 @@ export async function createContractRecord(ctx: HandlerCtx, a: NewContractArgs):
     effectiveDate: a.effectiveDate,
     parentContractId: a.parentContractId ?? null,
     amendmentId: a.amendmentId ?? null,
+    ...(a.orderRev !== undefined ? { orderRev: a.orderRev } : {}),
     signature: null,
     audit: [auditEvent("created", a.note, "System", t)],
     status: "draft",
@@ -74,6 +77,26 @@ export async function createContractRecord(ctx: HandlerCtx, a: NewContractArgs):
   );
   await putRecord(ctx, "contract", contract, true);
   return contract;
+}
+
+/**
+ * Why a master contract no longer matches its order, or null when it still does. The order must be
+ * the draft the contract was generated from, unchanged since, with no other live master contract.
+ */
+export async function orderMismatch(
+  ctx: HandlerCtx,
+  c: Contract,
+  order: Order,
+): Promise<string | null> {
+  if (order.status !== "draft" || order.contractId)
+    return "This order already has a signed contract.";
+  const other = (await listRecords<Contract>(ctx, "contract")).find(
+    (o) => o.orderId === order.id && o.kind === "master" && o.id !== c.id,
+  );
+  if (other) return `This order already has another contract, ${other.number}.`;
+  if (c.orderRev !== undefined && c.orderRev !== order.rev)
+    return "The order changed after this contract was generated, so the document no longer shows the deal. Delete this contract and generate a new one from the order.";
+  return null;
 }
 
 /**
@@ -110,6 +133,8 @@ export async function signContract(
   if (c.kind === "master") {
     const order = await getRecord<Order>(ctx, "order", c.orderId);
     if (!order) throw new ApiError(404, "not_found", "Order not found");
+    const mismatch = await orderMismatch(ctx, c, order);
+    if (mismatch) throw new ApiError(409, "order_changed", mismatch);
     await createAssetsForOrder(ctx, order, c, c.effectiveDate);
     await putRecord(
       ctx,

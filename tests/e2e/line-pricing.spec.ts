@@ -40,10 +40,26 @@ test("edit pricing on an order line: discount, preview, approval flag, save, loc
     page.getByRole("table").getByText("Negotiated discount (10%)").first(),
   ).toBeVisible();
 
-  // once a contract exists, pricing is locked
-  await page.request.post("/api/v1/contracts", { data: { orderId: order.id } });
+  // once a contract exists, lines and pricing are locked, in the UI and in the API
+  const contract = await (
+    await page.request.post("/api/v1/contracts", { data: { orderId: order.id } })
+  ).json();
   await page.reload();
+  await expect(page.getByTestId("order-locked-note")).toContainText(contract.number);
+  await expect(page.getByRole("link", { name: `Open ${contract.number}` })).toBeVisible();
   await expect(page.getByRole("button", { name: /Edit pricing/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Generate contract" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Add products" })).toHaveCount(0);
+  const add = await page.request.post(`/api/v1/orders/${order.id}/lines`, {
+    data: { productId: "pinecrest-analytics", qty: 5000, termMonths: 36 },
+  });
+  expect(add.status()).toBe(409);
+  expect((await add.json()).error.code).toBe("order_locked");
+  const r2 = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(r2.violations.map((v) => v.id)).toEqual([]);
+  await page.goto(`/quote-to-cash/orders/${order.id}/sheet`);
+  await expect(page.getByText("This order has a contract, so pricing is locked.")).toBeVisible();
 });
 
 test("edit pricing on a ramp and an uplift product", async ({ page }) => {
