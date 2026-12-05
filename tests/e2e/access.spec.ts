@@ -14,11 +14,11 @@ test("Run as: a read only user sees a banner, loses Admin and is refused writes 
   page,
 }) => {
   await page.goto("/quote-to-cash/accounts");
-  await expect(page.getByTestId("run-as")).toHaveValue("admin");
+  await expect(page.getByTestId("run-as")).toHaveValue("u_admin");
   await expect(nav(page).getByRole("link", { name: "Admin" })).toBeVisible();
   await expect(page.getByTestId("run-as-banner")).toHaveCount(0);
 
-  await runAs(page, "Read Only");
+  await runAs(page, "Dana Whitfield, Read Only");
   await expect(page.getByTestId("run-as-banner")).toContainText("Read Only");
   await expect(nav(page).getByRole("link", { name: "Admin" })).toHaveCount(0);
 
@@ -31,7 +31,7 @@ test("Run as: a read only user sees a banner, loses Admin and is refused writes 
   );
 
   // The way back is always there.
-  await runAs(page, "System Administrator");
+  await runAs(page, "Jordan Reyes, System Administrator");
   await expect(nav(page).getByRole("link", { name: "Admin" })).toBeVisible();
   await page.getByRole("button", { name: "New account" }).click();
   await expect(page).toHaveURL(/\/accounts\/acc_/);
@@ -41,7 +41,7 @@ test("Customer Support loses the sidebar items it cannot read, and the admin pag
   page,
 }) => {
   await page.goto("/quote-to-cash/accounts");
-  await runAs(page, "Customer Support");
+  await runAs(page, "Sam Novak, Customer Support");
   await expect(nav(page).getByRole("link", { name: "Accounts" })).toBeVisible();
   await expect(nav(page).getByRole("link", { name: "Orders" })).toHaveCount(0);
   await page.goto("/quote-to-cash/admin/access");
@@ -61,7 +61,7 @@ test("a permission set adds a permission to a profile, enforced on the API", asy
   await dlg.getByRole("button", { name: "Save" }).click();
   await expect(page.getByTestId("permsets")).toContainText("Can export");
 
-  await runAs(page, "Sales Rep");
+  await runAs(page, "Avery Chen, Sales Rep");
   expect((await page.request.get("/api/v1/export")).status()).toBe(403);
 
   await page.goto("/quote-to-cash/admin/access");
@@ -75,7 +75,7 @@ test("a permission set adds a permission to a profile, enforced on the API", asy
 
 test("the assistant is held to the same profile", async ({ page }) => {
   await page.goto("/quote-to-cash/accounts");
-  await runAs(page, "Read Only");
+  await runAs(page, "Dana Whitfield, Read Only");
   await page.getByTestId("chat-toggle").click();
   await page.getByLabel("Message the assistant").fill("create a new account");
   await page.getByRole("button", { name: "Send" }).click();
@@ -103,11 +103,11 @@ test.describe("on a phone", () => {
 
 test("buttons a profile may not use are disabled with the reason", async ({ page }) => {
   await page.goto("/quote-to-cash/accounts");
-  await runAs(page, "Read Only");
+  await runAs(page, "Dana Whitfield, Read Only");
   const add = page.getByRole("button", { name: "New account" });
   await expect(add).toBeDisabled();
   await expect(add).toHaveAttribute("title", /Read Only is not allowed to create accounts/);
-  await runAs(page, "System Administrator");
+  await runAs(page, "Jordan Reyes, System Administrator");
   await expect(page.getByRole("button", { name: "New account" })).toBeEnabled();
 });
 
@@ -126,4 +126,61 @@ test("a rep cannot approve a discount but can ask for approval", async ({ page }
   expect((await decide("approve")).status()).toBe(403);
   // Not over the discount limit here, so asking is a state error (409), not a permission error.
   expect((await decide("request")).status()).not.toBe(403);
+});
+
+test.describe("ownership", () => {
+  const load = (page: Page) => page.request.post("/api/v1/samples", { data: { kind: "deals" } });
+
+  test("My orders narrows the list, owners are shown, and others' records are read only", async ({
+    page,
+  }) => {
+    await page.goto("/quote-to-cash/orders");
+    expect((await load(page)).ok()).toBe(true);
+    await runAs(page, "Avery Chen, Sales Rep");
+    await expect(page.getByRole("columnheader", { name: /Owner/ })).toBeVisible();
+    const rows = page.getByTestId("orders-table").locator("tbody tr");
+    await expect(rows.first()).toBeVisible();
+    const all = await rows.count();
+    await page.getByTestId("mine-toggle").click();
+    await expect(page.getByTestId("mine-toggle")).toHaveAttribute("aria-pressed", "true");
+    const mine = await rows.count();
+    expect(mine).toBeLessThan(all);
+    for (const t of await rows.locator("td:nth-child(4), td:nth-child(3)").allTextContents())
+      expect(t).not.toMatch(/Riley Okafor|Morgan Lee/);
+
+    // An order someone else owns reads fine but refuses edits, with the owner named.
+    const orders = (await (await page.request.get("/api/v1/orders")).json()).data as {
+      id: string;
+      ownerId: string;
+    }[];
+    const theirs = orders.find((o) => o.ownerId !== "u_rep1")!;
+    const refused = await page.request.post(`/api/v1/orders/${theirs.id}/lines`, {
+      data: { productId: "tidewell-growth", qty: 1, termMonths: 12 },
+    });
+    expect(refused.status()).toBe(403);
+    expect((await refused.json()).error.message).toMatch(/belongs to/);
+    expect((await page.request.get(`/api/v1/orders/${theirs.id}`)).status()).toBe(200);
+
+    // A manager can change it.
+    await page.request.put("/api/v1/access", { data: { user: "u_mgr", sets: [] } });
+    expect(
+      (
+        await page.request.post(`/api/v1/orders/${theirs.id}/lines`, {
+          data: { productId: "tidewell-growth", qty: 1, termMonths: 12 },
+        })
+      ).status(),
+    ).not.toBe(403);
+  });
+
+  test("the dashboard can show just my records", async ({ page }) => {
+    await page.goto("/quote-to-cash");
+    expect((await load(page)).ok()).toBe(true);
+    await runAs(page, "Riley Okafor, Sales Rep");
+    const region = page.getByRole("region", { name: "Closed won", exact: true });
+    await expect(region).toBeVisible();
+    const before = await region.innerText();
+    await page.getByLabel("Records").selectOption("mine");
+    await expect(page.getByTestId("as-of")).toContainText("As of");
+    await expect(region).not.toHaveText(before);
+  });
 });

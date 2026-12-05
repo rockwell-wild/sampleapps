@@ -1,5 +1,6 @@
 "use client";
 
+import { userName } from "@/lib/access/model";
 import { useAccess } from "@/components/q2c/access/use-access";
 import { KeyFigures, RecordHeader, RecordLayout } from "@/components/q2c/record-layout";
 import Link from "next/link";
@@ -54,7 +55,7 @@ function validate(f: AccountFields): Errors {
 
 /** One account's record: the editable details on the left, related records and history on the right. */
 export function AccountView({ accountId }: { accountId: string }) {
-  const { can, why } = useAccess();
+  const { can, why, whyNotEdit } = useAccess();
   const router = useRouter();
   const [account, setAccount] = useState<Account | null>(null);
   const orderGuide = useGuideProps(true);
@@ -224,14 +225,14 @@ export function AccountView({ accountId }: { accountId: string }) {
       <div>
         <RecordHeader
           title={account.name}
-          meta="A fictional customer. Edit anything, or regenerate a new one."
+          meta={`A fictional customer owned by ${userName(account.ownerId)}. Edit anything, or regenerate a new one.`}
           actions={
             <>
               <Button
                 variant="outline"
                 onClick={regenerate}
-                disabled={disabled || !can("account:edit")}
-                title={why("account:edit")}
+                disabled={disabled || Boolean(whyNotEdit("account", account.ownerId))}
+                title={whyNotEdit("account", account.ownerId)}
               >
                 <Dices aria-hidden className="size-4" />
                 Regenerate

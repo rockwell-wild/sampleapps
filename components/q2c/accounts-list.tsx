@@ -1,5 +1,6 @@
 "use client";
 
+import { userName } from "@/lib/access/model";
 import { useAccess } from "@/components/q2c/access/use-access";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -79,7 +80,7 @@ export function AccountsList() {
     }
   }
 
-  const { can, why } = useAccess();
+  const { can, why, access } = useAccess();
   const bulk: BulkAction<Row>[] = [
     {
       id: "delete",
@@ -164,6 +165,12 @@ export function AccountsList() {
       sort: (a) => a.address.country,
       cell: (a) => a.address.country,
     },
+    {
+      id: "owner",
+      header: "Owner",
+      sort: (r) => userName(r.ownerId),
+      cell: (r) => userName(r.ownerId),
+    },
   ];
 
   return (
@@ -212,6 +219,7 @@ export function AccountsList() {
           caption="Accounts in this demo session"
           testId="accounts-table"
           exportName="accounts"
+          scope={{ label: "My accounts", mine: (r) => r.ownerId === access?.user }}
           bulk={can("account:delete") ? bulk : undefined}
           defaultSort={{ id: "currency", dir: "asc" }}
           filter={{

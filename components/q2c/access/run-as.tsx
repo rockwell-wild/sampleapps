@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { UserCog } from "lucide-react";
 import { apiFetch } from "@/lib/api/client";
-import { DEFAULT_PROFILE } from "@/lib/access/model";
+import { DEFAULT_ACCESS } from "@/lib/access/model";
 import { cn } from "@/lib/utils";
 import type { AccessView } from "./use-access";
 
@@ -29,15 +29,15 @@ export function RunAs({ access }: { access: AccessView | null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!access) return null;
-  const elevated = access.profile === DEFAULT_PROFILE;
+  const elevated = access.user === DEFAULT_ACCESS.user;
 
-  async function change(profile: string) {
+  async function change(user: string) {
     setBusy(true);
     setError(null);
     try {
       await apiFetch("/api/v1/access", {
         method: "PUT",
-        body: { profile, sets: access!.sets },
+        body: { user, sets: access!.sets },
       });
       // Every page holds data it already loaded, so start fresh as the new profile.
       window.location.reload();
@@ -65,14 +65,14 @@ export function RunAs({ access }: { access: AccessView | null }) {
         <select
           aria-label="Run as"
           data-testid="run-as"
-          value={access.profile}
+          value={access.user}
           disabled={busy}
           onChange={(e) => void change(e.target.value)}
-          className="h-7 max-w-[11rem] rounded-full bg-transparent pr-1 text-sm font-medium focus-visible:outline-2"
+          className="h-7 max-w-[14rem] rounded-full bg-transparent pr-1 text-sm font-medium focus-visible:outline-2"
         >
-          {access.profiles.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
+          {access.users.map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.name}, {access.profiles.find((p) => p.id === u.profile)?.label ?? u.profile}
             </option>
           ))}
         </select>
@@ -83,15 +83,16 @@ export function RunAs({ access }: { access: AccessView | null }) {
 
 /** A thin reminder under the top bar while running as anything but the administrator. */
 export function RunAsBanner({ access }: { access: AccessView | null }) {
-  if (!access || access.profile === DEFAULT_PROFILE) return null;
+  if (!access || access.user === DEFAULT_ACCESS.user) return null;
   const label = access.profiles.find((p) => p.id === access.profile)?.label ?? access.profile;
+  const name = access.users.find((u) => u.id === access.user)?.name ?? "";
   return (
     <p
       role="status"
       data-testid="run-as-banner"
       className="border-b border-border bg-muted px-4 py-1.5 text-sm sm:px-6"
     >
-      Running as <strong>{label}</strong>
+      Running as <strong>{name}</strong>, {label}
       {access.sets.length ? ` with ${access.sets.length} permission set(s)` : ""}. Actions this
       profile may not take are refused. Switch back to System Administrator with Run as.
     </p>

@@ -23,6 +23,8 @@ export interface OrderLine {
 }
 
 export interface Order {
+  /** Who owns it (a demo user id). Absent on records made before owners existed. */
+  ownerId?: string;
   id: string;
   number: string;
   accountId: string;

@@ -214,7 +214,7 @@ export function AccessManager() {
         className="mt-6 rounded-2xl border border-border bg-card p-5"
       >
         <h2 id="now-h" className="text-lg font-semibold">
-          Running as {current.label}
+          Running as {access.users.find((u) => u.id === access.user)?.name}, {current.label}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">{current.description}</p>
         <p className="mt-3 text-sm" data-testid="effective-count">
@@ -261,6 +261,26 @@ export function AccessManager() {
                   <Matrix granted={forProfile(p.id)} name={`${p.label} permissions`} />
                 </div>
               </details>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="people-h" className="mt-8">
+        <h2 id="people-h" className="text-lg font-semibold">
+          People
+        </h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+          Each person has one profile. Records they create are theirs: others can read them, but
+          only the owner, a manager or an administrator can change them.
+        </p>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="people">
+          {access.users.map((u) => (
+            <li key={u.id} className="rounded-xl border border-border bg-card px-4 py-3 text-sm">
+              <span className="font-medium">{u.name}</span>
+              <span className="block text-muted-foreground">
+                {access.profiles.find((p) => p.id === u.profile)?.label}
+              </span>
             </li>
           ))}
         </ul>

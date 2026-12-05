@@ -1,5 +1,6 @@
 "use client";
 
+import { userName } from "@/lib/access/model";
 import { useAccess } from "@/components/q2c/access/use-access";
 import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
@@ -16,7 +17,7 @@ import { formatWhen } from "./contract/bubbles";
 type Row = Omit<Contract, "doc">;
 
 export function ContractsList() {
-  const { can } = useAccess();
+  const { can, access } = useAccess();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const names = useAccountNames();
@@ -90,6 +91,12 @@ export function ContractsList() {
       text: (c) => c.updatedAt,
       cell: (c) => formatWhen(c.updatedAt),
     },
+    {
+      id: "owner",
+      header: "Owner",
+      sort: (r) => userName(r.ownerId),
+      cell: (r) => userName(r.ownerId),
+    },
   ];
 
   return (
@@ -118,6 +125,7 @@ export function ContractsList() {
           rowKey={(c) => c.id}
           caption="Contracts in this demo session"
           exportName="contracts"
+          scope={{ label: "My contracts", mine: (r) => r.ownerId === access?.user }}
           bulk={can("contract:delete") ? bulk : undefined}
           defaultSort={{ id: "updated", dir: "desc" }}
           filter={{

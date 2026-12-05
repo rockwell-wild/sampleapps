@@ -18,6 +18,7 @@ import { RelatedRecords } from "@/components/q2c/related-records";
 import dynamic from "next/dynamic";
 import { ScheduleTable, TraceTable } from "@/components/q2c/trace-table";
 import { LinePricingDialog } from "@/components/q2c/line-pricing-dialog";
+import { userName } from "@/lib/access/model";
 import { DeleteRecord } from "@/components/q2c/delete-record";
 import { SelectBox } from "@/components/ui/select-box";
 import { Badge } from "@/components/ui/badge";
@@ -236,6 +237,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               >
                 {account.name}
               </Link>
+              . Owner {userName(order.ownerId)}.
             </>
           ) : null
         }

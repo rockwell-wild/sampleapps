@@ -9,8 +9,11 @@ import {
   MAX_PERMISSION_SETS,
   PERMSET_ID,
   PROFILES,
-  DEFAULT_PROFILE,
+  DEFAULT_ACCESS,
+  USERS,
+  defaultUserFor,
   isPermission,
+  userById,
 } from "@/lib/access/model";
 import { deleteRecord, getRecord, newId, putRecord } from "@/lib/data/records";
 
@@ -20,6 +23,8 @@ async function view(ctx: Parameters<typeof loadAccess>[0]) {
   const l = await loadAccess(ctx);
   return {
     profile: l.state.profile,
+    user: l.state.user,
+    users: USERS,
     sets: l.state.sets,
     permissions: [...l.permissions].sort(),
     profiles: PROFILES,
@@ -52,21 +57,29 @@ export const putAccess = defineEndpoint({
   method: "PUT",
   path: "/api/v1/access",
   input: z.strictObject({
-    profile: z.string().max(20),
+    /** Either one: a person implies their profile, and a profile alone means that profile's person. */
+    profile: z.string().max(20).optional(),
+    user: z.string().max(20).optional(),
     sets: z.array(z.string().regex(PERMSET_ID)).max(MAX_ASSIGNED_SETS).default([]),
   }),
   async run(ctx, input) {
-    if (!PROFILES.some((p) => p.id === input.profile))
+    const person = input.user ? userById(input.user) : undefined;
+    if (input.user && !person) throw new ApiError(422, "validation_failed", "Unknown user");
+    const profile = person?.profile ?? input.profile;
+    if (!profile || !PROFILES.some((p) => p.id === profile))
       throw new ApiError(422, "validation_failed", "Unknown profile");
+    if (person && input.profile && input.profile !== person.profile)
+      throw new ApiError(422, "validation_failed", `${person.name} is a ${person.profile}`);
+    const user = person ?? defaultUserFor(profile)!;
     const known = new Set((await loadAccess(ctx)).sets.map((s) => s.id));
     const sets = [...new Set(input.sets)].filter((id) => known.has(id));
-    if (input.profile === DEFAULT_PROFILE && sets.length === 0)
+    if (user.id === DEFAULT_ACCESS.user && sets.length === 0)
       await deleteRecord(ctx, "access", ACCESS_ID);
     else
       await putRecord(
         ctx,
         "access",
-        { id: ACCESS_ID, createdAt: now(), profile: input.profile, sets },
+        { id: ACCESS_ID, createdAt: now(), profile, user: user.id, sets },
         false,
       );
     return json(await view(ctx));

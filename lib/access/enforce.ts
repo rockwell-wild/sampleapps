@@ -1,9 +1,13 @@
 import "server-only";
 import { ApiError } from "@/lib/api/errors";
 import type { HandlerCtx } from "@/lib/api/endpoint";
-import { getRecord, listRecords } from "@/lib/data/records";
+import { getRecord, listRecords, type Kind } from "@/lib/data/records";
 import {
   DEFAULT_ACCESS,
+  defaultUserFor,
+  isOwnedKind,
+  userById,
+  userName,
   describePermission,
   effectivePermissions,
   profileById,
@@ -27,7 +31,13 @@ export async function loadAccess(ctx: HandlerCtx): Promise<Loaded> {
   const stored = await getRecord<StoredAccess>(ctx, "access", ACCESS_ID);
   const sets = await listRecords<StoredPermset>(ctx, "permset");
   const state: AccessState = stored
-    ? { profile: stored.profile, sets: stored.sets.filter((id) => sets.some((s) => s.id === id)) }
+    ? {
+        profile: stored.profile,
+        // Sessions saved before there were people fall back to the profile's own person.
+        user:
+          userById(stored.user)?.id ?? defaultUserFor(stored.profile)?.id ?? DEFAULT_ACCESS.user,
+        sets: stored.sets.filter((id) => sets.some((s) => s.id === id)),
+      }
     : DEFAULT_ACCESS;
   return { state, sets, permissions: effectivePermissions(state, sets) };
 }
@@ -56,6 +66,34 @@ export async function can(ctx: HandlerCtx, permission: string): Promise<boolean>
 export async function authorize(ctx: HandlerCtx, endpointName: string): Promise<void> {
   const rule = RULES[endpointName];
   if (rule === null || rule === "dynamic") return;
+  const l = await loadAccess(ctx);
+  ctx.userId = l.state.user;
   // An endpoint nobody mapped is treated as setup, so it can never be opened up by accident.
-  await need(ctx, rule ?? "setup:manage");
+  const permission = rule ?? "setup:manage";
+  if (!l.permissions.has(permission)) throw refusal(l, permission);
+  await checkOwnership(ctx, l, permission);
+}
+
+/**
+ * Editing or deleting someone else's account, order or contract needs "edit all" (managers and admins).
+ * Records with no owner, such as ones made before owners existed, stay open to everyone.
+ */
+async function checkOwnership(ctx: HandlerCtx, l: Loaded, permission: string): Promise<void> {
+  const [resource, action] = permission.split(":");
+  if (!resource || (action !== "edit" && action !== "delete") || !isOwnedKind(resource)) return;
+  const id = ctx.params.id;
+  if (!id || l.permissions.has("records:edit_all")) return;
+  const rec = await getRecord<{ ownerId?: string }>(ctx, resource as Kind, id);
+  if (rec?.ownerId && rec.ownerId !== l.state.user)
+    throw new ApiError(
+      403,
+      "forbidden",
+      `This ${resource} belongs to ${userName(rec.ownerId)}. ${userName(l.state.user)} can read it, but only the owner or a manager can change it.`,
+      { permission: "records:edit_all", owner: rec.ownerId },
+    );
+}
+
+/** The name reports use for "my records". */
+export async function actingUserName(ctx: HandlerCtx): Promise<string> {
+  return userName((await loadAccess(ctx)).state.user);
 }

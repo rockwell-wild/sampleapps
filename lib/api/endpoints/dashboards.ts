@@ -20,7 +20,7 @@ import {
 } from "@/lib/reports/types";
 import { validateDashboard } from "@/lib/reports/validate";
 import type { ObjectDef } from "@/lib/objects/types";
-import { REPORT_ID, findReport } from "@/lib/api/endpoints/reports";
+import { REPORT_ID, findReport, scopeFilters, scopeSchema } from "@/lib/api/endpoints/reports";
 
 const now = () => new Date().toISOString();
 const MAX_COMPONENTS = 16;
@@ -174,6 +174,8 @@ export const runDashboard = defineEndpoint({
     /** Field id to a chosen value. Applied to every report that has the field. */
     filters: z.record(z.string().max(40), z.string().max(80)).optional(),
     range: z.enum(keys(RANGES)).optional(),
+    /** "mine" keeps only records owned by the person being run as, where a report has an owner. */
+    scope: scopeSchema.optional(),
   }),
   async run(ctx, input) {
     const dash = await findDashboard(ctx, ctx.params.id!);
@@ -230,9 +232,16 @@ export const runDashboard = defineEndpoint({
         if (meta.fields.some((x) => x.id === f))
           for (const r of rows)
             if (typeof r[f] === "string" && r[f]) options[f]!.add(r[f] as string);
-      const extra: Filter[] = chosen
-        .filter(([f]) => meta.fields.some((x) => x.id === f))
-        .map(([field, value]) => ({ field, op: "eq" as const, value }));
+      const extra: Filter[] = [
+        ...chosen
+          .filter(([f]) => meta.fields.some((x) => x.id === f))
+          .map(([field, value]) => ({ field, op: "eq" as const, value })),
+        ...(await scopeFilters(
+          ctx,
+          input.scope,
+          meta.fields.some((x) => x.id === "owner"),
+        )),
+      ];
       components.push({
         id: c.id,
         report: { id: rep.id, name: rep.name, source: rep.source, standard: rep.standard },

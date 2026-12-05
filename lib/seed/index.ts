@@ -27,7 +27,11 @@ export type { LineSpec } from "./core";
  * Seeds a prior customer with a signed, active contract that started five months ago, so assets,
  * amendments and prorated pricing can be explored without any setup. Idempotent per session.
  */
-export async function seedSampleHistory(ctx: HandlerCtx): Promise<{ accountId: string } | null> {
+export async function seedSampleHistory(
+  visitorCtx: HandlerCtx,
+): Promise<{ accountId: string } | null> {
+  // Example data is spread across the sellers rather than all belonging to whoever clicked.
+  const ctx: HandlerCtx = { ...visitorCtx, userId: undefined, seed: true };
   const metaKey = `s:${ctx.sid}:meta`;
   if (await ctx.store.hget(metaKey, "seeded")) return null;
   await ctx.store.hset(metaKey, { seeded: "1" });
@@ -241,9 +245,10 @@ async function seedLargeOrder(
 
 /** Load an example dataset. Each kind can be loaded once per session. */
 export async function seedSample(
-  ctx: HandlerCtx,
+  visitorCtx: HandlerCtx,
   kind: SampleKind,
 ): Promise<{ accountIds: string[]; orderIds: string[] } | null> {
+  const ctx: HandlerCtx = { ...visitorCtx, userId: undefined, seed: true };
   const metaKey = `s:${ctx.sid}:meta`;
   if (await ctx.store.hget(metaKey, `sample:${kind}`)) return null;
   await ctx.store.hset(metaKey, { [`sample:${kind}`]: "1" });

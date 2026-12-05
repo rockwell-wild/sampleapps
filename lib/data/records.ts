@@ -9,6 +9,7 @@ import {
   type TrackedKind,
 } from "@/lib/history";
 import { SESSION_TTL_SECONDS } from "@/lib/session/sign";
+import { isOwnedKind, seedOwner } from "@/lib/access/model";
 
 /** Hard cap on records per session, across all kinds (storage and abuse control). */
 export const MAX_RECORDS_PER_SESSION = 200;
@@ -93,6 +94,13 @@ export async function putRecord<T extends { id: string }>(
       "limit_reached",
       "This demo session has reached its record limit. Use Reset to blank to start over.",
     );
+  }
+  if (isNew && isOwnedKind(kind)) {
+    const r = rec as { ownerId?: string };
+    if (!r.ownerId) {
+      const owner = ctx.seed ? seedOwner(rec.id) : ctx.userId;
+      if (owner) r.ownerId = owner;
+    }
   }
   if (!isNew && TRACKED.includes(kind)) {
     // Field history: compare with what is stored and append what changed. Done here so every

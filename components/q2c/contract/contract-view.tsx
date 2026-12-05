@@ -1,5 +1,6 @@
 "use client";
 
+import { userName } from "@/lib/access/model";
 import { useAccess } from "@/components/q2c/access/use-access";
 import { RecordHeader } from "@/components/q2c/record-layout";
 import { StatusChip } from "@/components/ui/status-chip";
@@ -82,7 +83,7 @@ export function ContractView({
   /** Set when the page was opened from a reviewer invite link. */
   reviewerId?: string | null;
 }) {
-  const { can, why } = useAccess();
+  const { whyNotEdit } = useAccess();
   const [contract, setContract] = useState<Contract | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
@@ -226,7 +227,8 @@ export function ContractView({
             >
               {order?.number}
             </Link>
-            . Version {contract.version}, updated {formatWhen(contract.updatedAt)}.
+            . Owner {userName(contract.ownerId)}. Version {contract.version}, updated{" "}
+            {formatWhen(contract.updatedAt)}.
           </>
         }
         actions={
@@ -243,8 +245,8 @@ export function ContractView({
             {contract.status === "draft" ? (
               <Button
                 onClick={() => setShowReview(true)}
-                disabled={busy || dirty || !can("contract:edit")}
-                title={why("contract:edit") ?? saveFirst}
+                disabled={busy || dirty || Boolean(whyNotEdit("contract", contract.ownerId))}
+                title={whyNotEdit("contract", contract.ownerId) ?? saveFirst}
                 {...reviewGuide}
               >
                 <Send aria-hidden className="size-4" />
@@ -255,8 +257,8 @@ export function ContractView({
               <Button
                 variant="outline"
                 onClick={() => void signNow()}
-                disabled={busy || dirty || !can("contract:edit")}
-                title={why("contract:edit") ?? saveFirst}
+                disabled={busy || dirty || Boolean(whyNotEdit("contract", contract.ownerId))}
+                title={whyNotEdit("contract", contract.ownerId) ?? saveFirst}
               >
                 <PenLine aria-hidden className="size-4" />
                 Send for signature

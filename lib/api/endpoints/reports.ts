@@ -6,7 +6,7 @@ import { deleteRecord, getRecord, listRecords, newId, putRecord } from "@/lib/da
 import { allSources, buildRows, sourceMeta } from "@/lib/reports/catalog";
 import { measureMeta } from "@/lib/reports/engine";
 import { runReport } from "@/lib/reports/engine";
-import { need, loadAccess } from "@/lib/access/enforce";
+import { actingUserName, need, loadAccess } from "@/lib/access/enforce";
 import { sourceResource } from "@/lib/access/model";
 import { loadReportData } from "@/lib/reports/load";
 import { STANDARD_REPORTS, isStandardId } from "@/lib/reports/standard";
@@ -22,6 +22,7 @@ import {
   MAX_USER_REPORTS,
   OPS,
   RANGES,
+  type Filter,
   type Op,
   type ReportDef,
   type SourceMeta,
@@ -233,12 +234,38 @@ export const deleteReport = defineEndpoint({
   },
 });
 
-async function runDef(ctx: HandlerCtx, def: ReportDef, extra?: Parameters<typeof runReport>[4]) {
+export const scopeSchema = z.enum(["all", "mine"]);
+export type Scope = z.infer<typeof scopeSchema>;
+
+/** "Mine" keeps the rows owned by the person being run as, for sources that have an owner. */
+export async function scopeFilters(
+  ctx: HandlerCtx,
+  scope: Scope | undefined,
+  hasOwner: boolean,
+): Promise<Filter[]> {
+  if (scope !== "mine" || !hasOwner) return [];
+  return [{ field: "owner", op: "eq", value: await actingUserName(ctx) }];
+}
+
+async function runDef(
+  ctx: HandlerCtx,
+  def: ReportDef,
+  extra?: Parameters<typeof runReport>[4],
+  scope?: Scope,
+) {
   const defs = await objects(ctx);
   const meta = check(def, defs);
   await need(ctx, `${sourceResource(def.source)}:read`);
   const data = await loadReportData(ctx);
-  return runReport(def, meta, buildRows(def.source, data), today(), extra);
+  const mine = await scopeFilters(
+    ctx,
+    scope,
+    meta.fields.some((x) => x.id === "owner"),
+  );
+  return runReport(def, meta, buildRows(def.source, data), today(), {
+    ...extra,
+    filters: [...(extra?.filters ?? []), ...mine],
+  });
 }
 
 /** POST /api/v1/reports/run: run a report definition without saving it (the builder's preview). */
@@ -249,9 +276,10 @@ export const runAdHoc = defineEndpoint({
   input: z.strictObject({
     report: reportSchema,
     drill: z.array(filterSchema).max(MAX_FILTERS).optional(),
+    scope: scopeSchema.optional(),
   }),
   async run(ctx, input) {
-    const result = await runDef(ctx, input.report, { filters: input.drill });
+    const result = await runDef(ctx, input.report, { filters: input.drill }, input.scope);
     return json({ result, asOf: now() });
   },
 });
@@ -260,9 +288,10 @@ export const runSaved = defineEndpoint({
   name: "reports.run_saved",
   method: "GET",
   path: "/api/v1/reports/:id/run",
-  async run(ctx) {
+  input: z.strictObject({ scope: scopeSchema.optional() }),
+  async run(ctx, input) {
     const r = await findReport(ctx, ctx.params.id!);
     if (!r) throw notFound("Report");
-    return json({ result: await runDef(ctx, r), asOf: now() });
+    return json({ result: await runDef(ctx, r, undefined, input.scope), asOf: now() });
   },
 });
