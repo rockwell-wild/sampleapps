@@ -111,6 +111,7 @@ import { putPending, type PendingAction } from "./history";
 import { applyLocks } from "./pending-lock";
 import { needAs, readAs, refusalFor } from "./read";
 import { hctx, isError, runEndpoint, type RunCtx } from "./run";
+import { loadAccess } from "@/lib/access/enforce";
 import {
   accountCard,
   accountView,
@@ -1448,10 +1449,13 @@ export function buildTools(rc: RunCtx, counter: Counter) {
     docHash?: string;
   }): Promise<ToolOutput> {
     const now = Date.now();
+    const asker = await loadAccess({ ...hctx(rc), source: "chatbot" });
     const action: PendingAction = {
       id: newId("act"),
       kind: p.kind,
       status: "pending",
+      ...(rc.did ? { did: rc.did } : {}),
+      userId: asker.state.user,
       summary: p.summary,
       facts: p.facts,
       args: p.args,
