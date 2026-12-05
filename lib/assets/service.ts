@@ -4,7 +4,7 @@ import { getProduct } from "@/lib/catalog";
 import { summarizeSelection } from "@/lib/contracts/summary";
 import type { Contract } from "@/lib/contracts/types";
 import { addMonths } from "@/lib/dates";
-import { insertRecords, listRecords, newId } from "@/lib/data/records";
+import { derivedId, insertRecords, listRecords } from "@/lib/data/records";
 import type { Order, OrderLine } from "@/lib/orders/types";
 import type { PricedLine } from "@/lib/pricing/types";
 import type { Asset } from "./types";
@@ -34,7 +34,7 @@ export function buildAsset(args: {
   const product = getProduct(args.productId);
   const t = now();
   return {
-    id: newId("ast"),
+    id: derivedId("ast", `${args.contractId}:${args.lineId}`),
     number: args.number,
     accountId: args.order.accountId,
     orderId: args.order.id,

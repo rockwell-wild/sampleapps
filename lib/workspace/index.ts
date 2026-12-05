@@ -31,15 +31,15 @@ export async function createJoinCode(ctx: HandlerCtx): Promise<string> {
   return code;
 }
 
-/** Single use: the code is gone as soon as it is read. Returns the workspace to join, or null. */
+/**
+ * Single use: the code is read and deleted in one step (GETDEL), so two devices racing with the same
+ * code cannot both join. Returns the workspace to join, or null.
+ */
 export async function redeemJoinCode(
   store: HandlerCtx["store"],
   code: string,
 ): Promise<string | null> {
-  const sid = await store.get(codeKey(code));
-  if (!sid) return null;
-  await store.del(codeKey(code));
-  return sid;
+  return store.getDel(codeKey(code));
 }
 
 export async function markShared(ctx: Pick<HandlerCtx, "sid" | "store">): Promise<void> {
