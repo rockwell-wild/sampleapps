@@ -19,6 +19,7 @@ import type {
 } from "@/lib/chat/types";
 import { ConfirmCard } from "./confirm-card";
 import { RecordCard } from "./record-card";
+import { AssistantMarkdown } from "./markdown";
 
 const SUGGESTIONS = [
   "Create a new account",
@@ -78,9 +79,14 @@ function Message({ m }: { m: ChatUIMessage }) {
         {m.parts.map((p, i) => {
           if (p.type === "text")
             return p.text ? (
-              <p key={i} className="whitespace-pre-wrap">
-                {p.text}
-              </p>
+              isUser ? (
+                // The visitor's own words are shown exactly as typed.
+                <p key={i} className="whitespace-pre-wrap">
+                  {p.text}
+                </p>
+              ) : (
+                <AssistantMarkdown key={i} text={p.text} />
+              )
             ) : null;
           if (p.type.startsWith("tool-"))
             return <ToolParts key={i} part={p as unknown as ToolPart} />;

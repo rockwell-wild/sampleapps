@@ -98,6 +98,38 @@ test.describe("assistant drawer", () => {
     await expect(page.getByTestId("chat-toggle")).toHaveCount(0);
   });
 
+  test("answers render a safe markdown subset: no raw HTML, images or outside links", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("dialog", (d) => {
+      errors.push(`dialog: ${d.message()}`);
+      void d.dismiss();
+    });
+    await openAssistant(page);
+    await say(page, "[[markdown]] show me the order");
+    const md = page.getByTestId("chat-markdown").last();
+
+    await expect(md.locator("strong")).toHaveText("ORD-0001");
+    await expect(md.locator("em")).toHaveText("two");
+    await expect(md.getByRole("region", { name: "Table" }).getByRole("table")).toBeVisible();
+    await expect(md.getByRole("columnheader")).toHaveText(["Product", "Qty", "Net"]);
+    await expect(md.getByRole("cell", { name: "$10,368.00" })).toHaveCSS("text-align", "right");
+    await expect(md.getByRole("listitem")).toHaveCount(2);
+    await expect(md.locator("code")).toHaveText("get_order");
+    await expect(md.getByRole("link")).toHaveCount(1);
+    await expect(md.getByRole("link", { name: "the order" })).toHaveAttribute(
+      "href",
+      "/quote-to-cash/orders",
+    );
+    await expect(md).toContainText("Outside link");
+    await expect(md.locator("img")).toHaveCount(0);
+    await expect(md).not.toContainText("**");
+    expect(errors).toEqual([]);
+    await axe(page);
+  });
+
   test("the page makes room for the drawer instead of being covered", async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await openAssistant(page);

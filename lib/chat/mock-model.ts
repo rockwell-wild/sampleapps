@@ -58,6 +58,23 @@ export function decide(prompt: Msg[]): Decision {
 
   if (u.includes("[[loop]]")) return { tool: "search_catalog", args: { query: "a" } };
   if (u.includes("[[long]]")) return { text: "word ".repeat(400) };
+  // A reply in the markdown a real model tends to write, including parts the panel must not render.
+  if (u.includes("[[markdown]]"))
+    return {
+      text: [
+        "Here is **ORD-0001** with *two* lines:",
+        "",
+        "| Product | Qty | Net |",
+        "| --- | --: | --: |",
+        "| Analytics seats | 120 | $10,368.00 |",
+        "| Onboarding | 1 | $2,500.00 |",
+        "",
+        "- Open [the order](/quote-to-cash/orders) to review it.",
+        "- Price trace: `get_order`.",
+        "",
+        "[Outside link](https://example.com/x) <img src=x onerror=alert(1)> ![image](/favicon.ico)",
+      ].join("\n"),
+    };
   // One read, then a final step that spends its whole output budget on reasoning and writes no text.
   if (u.includes("[[empty]]"))
     return tail.some((m) => m.role === "tool")
