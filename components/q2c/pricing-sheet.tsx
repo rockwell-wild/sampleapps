@@ -30,6 +30,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/field";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
+import { isOrderOpen } from "@/lib/orders/lock";
+import { loadContractRefs, type ContractRef } from "@/components/q2c/order-contracts";
 import { PRODUCTS, getProduct } from "@/lib/catalog";
 import { toCsv } from "@/lib/csv";
 import { formatBps, formatMoney } from "@/lib/money";
@@ -234,6 +236,7 @@ function parsePaste(text: string): {
 
 export function PricingSheet({ orderId }: { orderId: string }) {
   const [order, setOrder] = useState<Order | null>(null);
+  const [contracts, setContracts] = useState<ContractRef[]>([]);
   const [accountName, setAccountName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -282,10 +285,14 @@ export function PricingSheet({ orderId }: { orderId: string }) {
     let cancelled = false;
     (async () => {
       try {
-        const o = await apiFetch<Order>(`/api/v1/orders/${orderId}`);
+        const [o, refs] = await Promise.all([
+          apiFetch<Order>(`/api/v1/orders/${orderId}`),
+          loadContractRefs(),
+        ]);
         const a = await apiFetch<{ name: string }>(`/api/v1/accounts/${o.accountId}`);
         if (cancelled) return;
         setOrder(o);
+        setContracts(refs);
         setAccountName(a.name);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load order");
@@ -296,7 +303,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
     };
   }, [orderId]);
 
-  const locked = !order || order.status !== "draft" || Boolean(order.contractId);
+  const locked = !order || !isOrderOpen(order, contracts);
   const cur = order?.currency ?? "USD";
 
   // Groups and drag to reorder only make sense in the order the lines were arranged in, unfiltered.

@@ -16,6 +16,7 @@ import { plainDashesStream } from "@/lib/chat/plain-dashes";
 import { loadHistory, saveHistory, trimHistory } from "@/lib/chat/history";
 import { getChatModel } from "@/lib/chat/model";
 import { SYSTEM_PROMPT } from "@/lib/chat/system-prompt";
+import { awaitsConfirmation } from "@/lib/chat/pending-lock";
 import { buildTools } from "@/lib/chat/tools";
 import { ensureAnswerText } from "@/lib/chat/turn-end";
 import type { ChatUIMessage } from "@/lib/chat/types";
@@ -136,6 +137,12 @@ export async function POST(req: Request): Promise<Response> {
             ({ steps }) =>
               steps.reduce((a, s) => a + stepTokens(s as never), 0) >= CHAT.turnTokenCap,
           ],
+          // Once a tool has asked the visitor to confirm something, the model may only write: no tool
+          // can build on an action that has not happened. The pending-action lock is the backstop.
+          prepareStep: ({ steps }) =>
+            awaitsConfirmation(steps as never)
+              ? { toolChoice: "none", activeTools: [] }
+              : undefined,
           maxOutputTokens: CHAT.maxOutputTokens,
           providerOptions: chatProviderOptions(modelId()),
           temperature: 0.2,

@@ -37,14 +37,23 @@ const TONE: Record<ApprovalState, Tone> = {
 };
 
 /** Discount approval for a draft order: request, then decide. One visitor plays both roles. */
-export function ApprovalCard({ order, onChange }: { order: Order; onChange: (o: Order) => void }) {
+export function ApprovalCard({
+  order,
+  onChange,
+  locked: lockedByContract = false,
+}: {
+  order: Order;
+  onChange: (o: Order) => void;
+  /** True when a contract was generated from the order (decisions are refused then). */
+  locked?: boolean;
+}) {
   const { can, why } = useAccess();
   const state = approvalState(order);
   const lines = approvalLines(order);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const locked = order.status !== "draft" || !!order.contractId;
+  const locked = lockedByContract || order.status !== "draft" || !!order.contractId;
   if (state === "not_required" && !(order.approvals?.length ?? 0)) return null;
 
   async function act(action: "request" | "approve" | "reject") {
