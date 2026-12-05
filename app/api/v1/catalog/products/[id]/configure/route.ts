@@ -1,4 +1,4 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { configureProduct } from "@/lib/api/endpoints/catalog";
 
-export const POST = toRoute(configureProduct);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({ POST: configureProduct });

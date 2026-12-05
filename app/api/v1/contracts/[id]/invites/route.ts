@@ -1,4 +1,4 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { inviteReviewer } from "@/lib/api/endpoints/contracts";
 
-export const POST = toRoute(inviteReviewer);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({ POST: inviteReviewer });

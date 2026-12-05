@@ -1,4 +1,4 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { getContractVersion } from "@/lib/api/endpoints/contracts";
 
-export const GET = toRoute(getContractVersion);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({ GET: getContractVersion });

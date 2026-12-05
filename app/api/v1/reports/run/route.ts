@@ -1,4 +1,4 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { runAdHoc } from "@/lib/api/endpoints/reports";
 
-export const POST = toRoute(runAdHoc);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({ POST: runAdHoc });

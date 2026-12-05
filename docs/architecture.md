@@ -10,6 +10,7 @@ One Next.js App Router project on Vercel. `proxy.ts` mints a signed anonymous se
 
 - `proxy.ts` stamps `x-request-id` and mints an HMAC-signed anonymous session cookie for `/api/*` and `/quote-to-cash/*` (never `/family-tree`).
 - `lib/api/endpoint.ts`: `defineEndpoint` + `toRoute`. Every API route gets per-IP and per-session rate limits, body-size limits, strict zod validation, and structured errors. `invoke` runs the same handler in-process (used by the chatbot later) and emits the same log event.
+- `lib/api/routes.ts`: every route file exports all HTTP methods through `routes({ GET: ..., POST: ... })`. Methods a route does not serve answer `405 method_not_allowed` with an `Allow` header and the same JSON error body; `OPTIONS` answers 204 with the same `Allow`. `app/api/[...path]/route.ts` answers any unknown `/api/*` path with a JSON `404 not_found` (route files take precedence over it). `tests/unit/api-routes-contract.test.ts` walks every route file and method, and checks that each endpoint is mounted once, under its own method and documented path.
 - `lib/api/client.ts`: the single UI fetch wrapper; records every call in the API log store for the developer panel.
 - `lib/store`: Upstash Redis or in-memory. `lib/rate-limit`: Upstash sliding window or in-memory, centralized policies in `policies.ts`.
 - `lib/rng`: seeded deterministic RNG.

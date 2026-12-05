@@ -19,8 +19,12 @@ import { SYSTEM_PROMPT } from "@/lib/chat/system-prompt";
 import { buildTools } from "@/lib/chat/tools";
 import { ensureAnswerText } from "@/lib/chat/turn-end";
 import type { ChatUIMessage } from "@/lib/chat/types";
+import { otherMethods } from "@/lib/api/routes";
 
 export const maxDuration = 60;
+
+/** Only POST is served here; every other method gets the API's JSON 405 with `Allow`. */
+export const { GET, HEAD, PUT, PATCH, DELETE, OPTIONS } = otherMethods(["POST"]);
 
 const HEADERS = { "cache-control": "no-store" } as const;
 
