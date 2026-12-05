@@ -108,6 +108,8 @@ Proration rules (all integer math, rounded half away from zero, days not months)
 - add without co-term: the full new-term net;
 - hardware is never prorated: it can be added or increased, not removed.
 
+A changed asset is repriced on the terms it was sold on: each asset keeps its line's deal terms (`adjust`: negotiated discount, ramp, uplift), customer type and catalog date (`priceAsOf`), so adding a seat to a deal signed at 15% off costs one seat at 15% off. Assets stored before these fields existed recover the discount from what was paid against the catalog price, and the trace says so.
+
 The amendment document is generated from the delta, then reviewed, approved and signed. On signature the plan produced alongside the delta is applied to the ledger (no repricing), and the amendment links to its parent contract.
 
 **Sample history.** The first time the Account page creates your account it also seeds a prior customer: an Active contract that started five months ago with a platform subscription, analytics seats, a renewal-uplift license and hardware, all with assets. Amendments on it show real proration without any setup. Reset demo clears everything and reseeds.
