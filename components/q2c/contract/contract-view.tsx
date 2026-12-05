@@ -94,6 +94,11 @@ export function ContractView({
   const [busy, setBusy] = useState(false);
   const [relatedKey, setRelatedKey] = useState(0);
   const [showSign, setShowSign] = useState(false);
+  // After signing, the dialog and the Sign button are gone: move focus to the signature and say so.
+  const [justSigned, setJustSigned] = useState<string | null>(null);
+  useEffect(() => {
+    if (justSigned) document.getElementById("sig-h")?.focus();
+  }, [justSigned]);
   const [showAmend, setShowAmend] = useState(false);
   const [showRenew, setShowRenew] = useState(false);
   const [showReview, setShowReview] = useState(false);
@@ -249,8 +254,9 @@ export function ContractView({
             {contract.status === "draft" ? (
               <Button
                 onClick={() => setShowReview(true)}
-                disabled={busy || dirty || Boolean(whyNotEdit("contract", contract.ownerId))}
-                title={whyNotEdit("contract", contract.ownerId) ?? saveFirst}
+                disabled={busy || dirty}
+                blockedReason={whyNotEdit("contract", contract.ownerId)}
+                title={saveFirst}
                 {...reviewGuide}
               >
                 <Send aria-hidden className="size-4" />
@@ -261,8 +267,9 @@ export function ContractView({
               <Button
                 variant="outline"
                 onClick={() => void signNow()}
-                disabled={busy || dirty || Boolean(whyNotEdit("contract", contract.ownerId))}
-                title={whyNotEdit("contract", contract.ownerId) ?? saveFirst}
+                disabled={busy || dirty}
+                blockedReason={whyNotEdit("contract", contract.ownerId)}
+                title={saveFirst}
               >
                 <PenLine aria-hidden className="size-4" />
                 Send for signature
@@ -284,8 +291,9 @@ export function ContractView({
                 </Button>
                 <Button
                   onClick={() => void transition("approved")}
-                  disabled={busy || dirty || Boolean(approveBlocked)}
-                  title={approveBlocked ?? saveFirst}
+                  disabled={busy || dirty}
+                  blockedReason={approveBlocked}
+                  title={saveFirst}
                   aria-describedby={approveBlocked ? "approve-blocked" : undefined}
                 >
                   Approve
@@ -310,8 +318,7 @@ export function ContractView({
             {contract.status === "active" && contract.kind === "master" ? (
               <Button
                 onClick={() => setShowAmend(true)}
-                disabled={Boolean(whyNotEdit("contract", contract.ownerId))}
-                title={whyNotEdit("contract", contract.ownerId)}
+                blockedReason={whyNotEdit("contract", contract.ownerId)}
                 aria-describedby={
                   whyNotEdit("contract", contract.ownerId) ? "amend-blocked" : undefined
                 }
@@ -323,7 +330,14 @@ export function ContractView({
             {contract.status === "active" &&
             contract.kind === "master" &&
             !contract.renewedByContractId ? (
-              <Button variant="outline" onClick={() => setShowRenew(true)}>
+              <Button
+                variant="outline"
+                onClick={() => setShowRenew(true)}
+                blockedReason={whyNotEdit("contract", contract.ownerId)}
+                aria-describedby={
+                  whyNotEdit("contract", contract.ownerId) ? "amend-blocked" : undefined
+                }
+              >
                 <RefreshCw aria-hidden className="size-4" />
                 Renew
               </Button>
@@ -347,8 +361,8 @@ export function ContractView({
       contract.kind === "master" &&
       whyNotEdit("contract", contract.ownerId) ? (
         <p id="amend-blocked" className="mt-3 text-sm text-muted-foreground">
-          {whyNotEdit("contract", contract.ownerId)} An amendment changes the assets this contract
-          created.
+          {whyNotEdit("contract", contract.ownerId)} Amending changes the assets this contract
+          created, and renewing starts its next term.
         </p>
       ) : null}
       {contract.status === "in_review" && approveBlocked ? (
@@ -361,6 +375,12 @@ export function ContractView({
         {actionError ? (
           <p role="alert" className="text-danger">
             {actionError}
+          </p>
+        ) : null}
+        {justSigned && contract.signature ? (
+          <p className="text-muted-foreground" data-testid="signed-notice">
+            Signed by {justSigned}. The contract is now{" "}
+            {STATUS_LABEL[contract.status].toLowerCase()}.
           </p>
         ) : null}
         {dirty && (contract.status === "draft" || contract.status === "in_review") ? (
@@ -479,6 +499,7 @@ export function ContractView({
             setContract(c);
             setRelatedKey((k) => k + 1);
             setShowSign(false);
+            setJustSigned(c.signature?.name ?? "the signer");
           }}
         />
       ) : null}

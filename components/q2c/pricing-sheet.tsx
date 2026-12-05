@@ -47,9 +47,11 @@ import {
   type Arrangement,
 } from "@/lib/orders/groups";
 import { deepestDiscountBps, discountSummary, exceedsLimit } from "@/lib/orders/approval";
-import { type PriceAdjust } from "@/lib/pricing/types";
+import { APPROVAL_LIMIT_TEXT, type PriceAdjust } from "@/lib/pricing/types";
 import { useToasts } from "@/lib/q2c/toasts";
 import { cn } from "@/lib/utils";
+import { listOf } from "@/lib/pricing/list";
+import { totalsOf } from "@/lib/orders/totals";
 
 const ROW_H = 40;
 const OVERSCAN = 8;
@@ -183,7 +185,7 @@ function sortValue(l: OrderLine, n: number, k: SortKey): number | string {
     case "term":
       return l.termMonths;
     case "list":
-      return l.pricing.grossListMinor;
+      return listOf(l.pricing);
     case "disc":
       return deepestDiscountBps(l);
     case "net":
@@ -390,13 +392,12 @@ export function PricingSheet({ orderId }: { orderId: string }) {
 
   const stats = useMemo(() => {
     const lines = order?.lines ?? [];
-    const net = lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
-    const cost = lines.reduce((a, l) => a + l.pricing.costTotalMinor, 0);
+    const { list, net, marginBps } = totalsOf(lines);
     return {
       count: lines.length,
-      list: lines.reduce((a, l) => a + l.pricing.grossListMinor, 0),
+      list,
       net,
-      margin: net > 0 ? Math.round(((net - cost) / net) * 10_000) : null,
+      margin: marginBps,
       approvals: lines.filter(needsApproval).length,
       below: lines.filter(belowCost).length,
     };
@@ -404,15 +405,14 @@ export function PricingSheet({ orderId }: { orderId: string }) {
   const subtotals = useMemo(() => {
     const lines = order?.lines ?? [];
     const sum = (key: string, label: string, ls: OrderLine[]) => {
-      const net = ls.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
-      const cost = ls.reduce((a, l) => a + l.pricing.costTotalMinor, 0);
+      const { list, net, marginBps } = totalsOf(ls);
       return {
         key,
         label,
         count: ls.length,
-        list: ls.reduce((a, l) => a + l.pricing.grossListMinor, 0),
+        list,
         net,
-        margin: net > 0 ? Math.round(((net - cost) / net) * 10_000) : null,
+        margin: marginBps,
       };
     };
     const cats = [...new Set(lines.map((l) => productOf(l)?.category ?? "Other"))].sort();
@@ -800,7 +800,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
         l.productName,
         l.qty,
         l.termMonths,
-        l.pricing.grossListMinor / 100,
+        listOf(l.pricing) / 100,
         l.adjust?.periodDiscountBps?.some((b) => b > 0) ? discText(l) : discPct(l),
         l.pricing.netTotalMinor / 100,
         l.pricing.marginBps === null ? "" : l.pricing.marginBps / 100,
@@ -1365,8 +1365,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
                               </span>
                             </span>
                           );
-                        else if (c.id === "list")
-                          content = formatMoney(l.pricing.grossListMinor, cur);
+                        else if (c.id === "list") content = formatMoney(listOf(l.pricing), cur);
                         else if (c.id === "net")
                           content = <strong>{formatMoney(l.pricing.netTotalMinor, cur)}</strong>;
                         else if (c.id === "margin") content = formatBps(l.pricing.marginBps);
@@ -1601,8 +1600,8 @@ export function PricingSheet({ orderId }: { orderId: string }) {
       <Dialog open={discOpen} onClose={() => setDiscOpen(false)} title="Header discounts">
         <p className="text-sm text-muted-foreground">
           Set one negotiated discount on a whole subtotal or on the grand total. It is written to
-          each line in scope (replacing its current discount) and repriced on the server. Above 20%
-          needs approval.
+          each line in scope (replacing its current discount) and repriced on the server. Above{" "}
+          {APPROVAL_LIMIT_TEXT} needs approval.
         </p>
         <table className="w-full text-sm">
           <caption className="sr-only">Subtotals by category</caption>

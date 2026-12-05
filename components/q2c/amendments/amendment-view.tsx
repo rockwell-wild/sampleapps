@@ -22,6 +22,7 @@ import { ApiClientError, apiFetch } from "@/lib/api/client";
 import type { Asset } from "@/lib/assets/types";
 import { getProduct, localizeProduct, PRODUCTS } from "@/lib/catalog";
 import type { Contract } from "@/lib/contracts/types";
+import { addDays, maxDate, minDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { evaluate, type Selection } from "@/lib/rules";
 
@@ -160,6 +161,11 @@ export function AmendmentView({ amendmentId }: { amendmentId: string }) {
       cancelled = true;
     };
   }, [amendmentId]);
+
+  // The term the effective date must fall in (the server enforces the same bounds).
+  const live = assets.filter((x) => x.status === "active");
+  const termStart = minDate(live.map((x) => x.termStart));
+  const termEnd = maxDate(live.flatMap((x) => (x.termEnd ? [x.termEnd] : [])));
 
   const result = useMemo(
     () =>
@@ -667,6 +673,8 @@ export function AmendmentView({ amendmentId }: { amendmentId: string }) {
                         {...p}
                         className="max-w-xs"
                         type="date"
+                        min={termStart ?? undefined}
+                        max={termEnd ? addDays(termEnd, -1) : undefined}
                         value={effectiveDate}
                         onChange={(e) => setEffectiveDate(e.target.value)}
                       />

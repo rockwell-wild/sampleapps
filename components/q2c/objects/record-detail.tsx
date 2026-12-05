@@ -14,7 +14,7 @@ import { apiFetch } from "@/lib/api/client";
 import { displayValue, type ObjectDef, type ObjectRecord } from "@/lib/objects/types";
 
 export function RecordDetail({ api, recordId }: { api: string; recordId: string }) {
-  const { can, why } = useAccess();
+  const { why } = useAccess();
   const router = useRouter();
   const names = useAccountNames();
   const [def, setDef] = useState<ObjectDef | null>(null);
@@ -81,16 +81,14 @@ export function RecordDetail({ api, recordId }: { api: string; recordId: string 
             variant="outline"
             onClick={() => setEditing(true)}
             data-testid="edit-record"
-            disabled={!can("record:edit")}
-            title={why("record:edit")}
+            blockedReason={why("record:edit")}
           >
             <Pencil aria-hidden className="size-4" /> Edit
           </Button>
           <Button
             variant="outline"
             onClick={() => setConfirming(true)}
-            disabled={!can("record:delete")}
-            title={why("record:delete")}
+            blockedReason={why("record:delete")}
           >
             <Trash2 aria-hidden className="size-4" /> Delete
           </Button>

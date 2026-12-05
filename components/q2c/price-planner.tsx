@@ -8,6 +8,8 @@ import { ApiClientError, apiFetch } from "@/lib/api/client";
 import { formatBps, formatMoney, parseMajor } from "@/lib/money";
 import type { Order } from "@/lib/orders/types";
 import type { PlanEdit, PlanOption, SmartEvidence } from "@/lib/orders/price-plan";
+import { orderNet } from "@/lib/orders/totals";
+import { APPROVAL_LIMIT_TEXT } from "@/lib/pricing/types";
 
 interface PlanResponse {
   mode: "target" | "smart";
@@ -64,7 +66,7 @@ function OptionCard({
         ) : null}
         {o.linesBelowFloor > 0 ? <li>{o.linesBelowFloor} lines below the margin floor.</li> : null}
         {o.linesBelowCost > 0 ? <li>{o.linesBelowCost} lines below cost.</li> : null}
-        {o.needsApproval ? <li>Needs approval (a discount above 20%).</li> : null}
+        {o.needsApproval ? <li>Needs approval (a discount above {APPROVAL_LIMIT_TEXT}).</li> : null}
       </ul>
       <div className="mt-3 flex justify-end">
         <Button
@@ -169,10 +171,7 @@ export function PricePlanner({
               value={target}
               onChange={(e) => setTarget(e.target.value)}
               className="mt-1 w-44"
-              placeholder={formatMoney(
-                order.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0),
-                cur,
-              )}
+              placeholder={formatMoney(orderNet(order), cur)}
             />
           </div>
         ) : null}

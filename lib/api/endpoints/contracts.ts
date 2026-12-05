@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
 import { ApiError, conflict, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
-import { need } from "@/lib/access/enforce";
+import { assertOwner, need } from "@/lib/access/enforce";
 import {
   auditEvent,
   contractCount,
@@ -174,6 +174,8 @@ export const createContract = defineEndpoint({
     withLock(ctx, `order:${input.orderId}`, async () => {
       const order = await getRecord<Order>(ctx, "order", input.orderId);
       if (!order) throw notFound("Order");
+      // Generating a contract locks the order, so it takes the order's owner (or a manager).
+      await assertOwner(ctx, "order", order);
       if (order.lines.length === 0)
         throw new ApiError(
           409,
@@ -203,6 +205,8 @@ export const createContract = defineEndpoint({
       const contract = await createContractRecord(ctx, {
         kind: "master",
         number: `CTR-${String(n).padStart(4, "0")}`,
+        // The deal's owner keeps it, whoever generated the contract.
+        ...(order.ownerId ? { ownerId: order.ownerId } : {}),
         orderId: order.id,
         accountId: account.id,
         doc: generateContractDoc({
@@ -421,6 +425,8 @@ export const startRenewal = defineEndpoint({
         currency: contractAssets[0]!.currency,
         status: "draft",
         renewsContractId: c.id,
+        // The renewal belongs to the contract's owner, whoever started it.
+        ...(c.ownerId ? { ownerId: c.ownerId } : {}),
         startsOn,
         lines: [],
         rev: 1,

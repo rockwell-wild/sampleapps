@@ -8,6 +8,8 @@ import {
 import { deepestDiscountBps } from "./approval";
 import { repriceLine } from "./lines";
 import type { Order, OrderLine } from "./types";
+import { listOf } from "@/lib/pricing/list";
+import { orderNet, totalsOf } from "@/lib/orders/totals";
 
 export type PlanEdit = { lineId: string; adjust: PriceAdjust | null };
 
@@ -129,7 +131,7 @@ function build(
     if (bps === undefined || bps === curBps(l)) {
       net += l.pricing.netTotalMinor;
       cost += l.pricing.costTotalMinor;
-      list += l.pricing.grossListMinor;
+      list += listOf(l.pricing);
       maxBps = Math.max(maxBps, deepestDiscountBps(l));
       continue;
     }
@@ -138,7 +140,7 @@ function build(
     edits.push({ lineId: l.id, adjust: p.adjust });
     net += p.line.pricing.netTotalMinor;
     cost += p.line.pricing.costTotalMinor;
-    list += p.line.pricing.grossListMinor;
+    list += listOf(p.line.pricing);
     maxBps = Math.max(maxBps, deepestDiscountBps(p.line));
     const m = marginOf(p.line.pricing.netTotalMinor, p.line.pricing.costTotalMinor);
     if (m !== null && m < floorBps) below++;
@@ -198,7 +200,7 @@ function minScale(order: Order, ceil: Map<string, number>, targetNet: number): n
  * target cannot be reached inside the floor, return the best options instead of a single answer.
  */
 export function solveTarget(order: Order, targetNetMinor: number, floorBps: number): PlanOption[] {
-  const netNow = order.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
+  const netNow = orderNet(order);
   const reason = "Target price";
   if (targetNetMinor >= netNow) return [];
   const within = new Map(
@@ -279,8 +281,7 @@ export interface WonDeal {
 
 /** Summarize a signed order as a prior won deal (money in the order's own currency). */
 export function toWonDeal(o: Order, account: string): WonDeal {
-  const list = o.lines.reduce((a, l) => a + l.pricing.grossListMinor, 0);
-  const net = o.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
+  const { list, net } = totalsOf(o.lines);
   return {
     orderNumber: o.number,
     account,
@@ -367,7 +368,7 @@ export function smartPrice(
     null,
   );
   if (!option) return null;
-  const netNow = order.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
+  const netNow = orderNet(order);
   const allBps = sortedBps(won.map((w) => w.discountBps));
   const weight = (c: LineEvidence["confidence"]) =>
     perLine.filter((p) => p.confidence === c).length / Math.max(1, perLine.length);

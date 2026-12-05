@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { OrderRail } from "@/components/q2c/order-rail";
 import { useGuideProps } from "@/components/q2c/guide-cue";
 import { evaluate, type Selection } from "@/lib/rules";
+import { listOf } from "@/lib/pricing/list";
 
 const WaterfallChart = dynamic(
   () => import("@/components/q2c/charts").then((m) => m.WaterfallChart),
@@ -448,7 +449,7 @@ export function ProductView({
                   <dl className="grid gap-2 text-sm">
                     <div className="flex justify-between gap-3">
                       <dt className="text-muted-foreground">List</dt>
-                      <dd className="tabular-nums">{formatMoney(ok.grossListMinor, currency)}</dd>
+                      <dd className="tabular-nums">{formatMoney(listOf(ok), currency)}</dd>
                     </div>
                     <div className="flex items-baseline justify-between gap-3">
                       <dt className="font-semibold">Net total</dt>

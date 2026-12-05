@@ -227,15 +227,15 @@ test.describe("3D desk configurator", () => {
   });
 
   test("the 3D bundle is lazy: other products do not download it", async ({ page }) => {
-    const bytes = async (url: string) => {
-      let total = 0;
+    const scripts = async (url: string) => {
+      const bodies: string[] = [];
       const pending: Promise<void>[] = [];
       const onResp = (res: import("@playwright/test").Response) => {
         if (res.request().resourceType() === "script") {
           pending.push(
             res
-              .body()
-              .then((b) => void (total += b.length))
+              .text()
+              .then((b) => void bodies.push(b))
               .catch(() => undefined),
           );
         }
@@ -245,11 +245,17 @@ test.describe("3D desk configurator", () => {
       await page.waitForLoadState("networkidle");
       await Promise.all(pending);
       page.off("response", onResp);
-      return total;
+      return {
+        bytes: bodies.reduce((a, b) => a + b.length, 0),
+        // three.js core: a string no other dependency contains (review finding P2-17)
+        three: bodies.some((b) => b.includes("BufferGeometry")),
+      };
     };
-    const other = await bytes("/quote-to-cash/catalog/pinecrest-analytics");
-    const desk = await bytes(DESK_URL);
-    expect(desk - other).toBeGreaterThan(400_000); // three.js + R3F + drei only on the desk page
+    const other = await scripts("/quote-to-cash/catalog/pinecrest-analytics");
+    expect(other.three).toBe(false);
+    const desk = await scripts(DESK_URL);
+    expect(desk.three).toBe(true);
+    expect(desk.bytes - other.bytes).toBeGreaterThan(400_000); // three.js + R3F + drei only on the desk page
   });
 
   test("the catalog leads with the desk, badged as the flagship", async ({ page }) => {

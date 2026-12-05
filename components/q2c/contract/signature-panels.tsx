@@ -12,7 +12,11 @@ export function SignaturePanel({ contract }: { contract: Contract }) {
       className="rounded-xl border border-border bg-card p-4"
       data-testid="signature-panel"
     >
-      <h2 id="sig-h" className="flex items-center gap-2 text-base font-semibold">
+      <h2
+        id="sig-h"
+        tabIndex={-1}
+        className="flex items-center gap-2 text-base font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
         <ShieldCheck aria-hidden className="size-4" />
         Signature
       </h2>

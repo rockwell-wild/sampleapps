@@ -3,7 +3,7 @@ import "server-only";
 import { withLock } from "@/lib/data/lock";
 import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
-import { computeDelta } from "@/lib/amendments/engine";
+import { computeDelta, effectiveDateError } from "@/lib/amendments/engine";
 import { generateAmendmentDoc } from "@/lib/amendments/doc";
 import { ledgerForOrder } from "@/lib/amendments/service";
 import { MAX_OPS, type Amendment, type AmendmentOp } from "@/lib/amendments/types";
@@ -106,6 +106,12 @@ export const createAmendment = defineEndpoint({
         );
       const t = now();
       const effectiveDate = input.effectiveDate ?? todayIso();
+      const dateError = effectiveDateError(
+        await ledgerForOrder(ctx, parent.orderId),
+        effectiveDate,
+      );
+      if (dateError)
+        throw new ApiError(422, "invalid_amendment", dateError, { errors: [dateError] });
       const forParent = existing.filter((a) => a.parentContractId === parent.id).length;
       const amendment: Amendment = {
         id: newId("amd"),

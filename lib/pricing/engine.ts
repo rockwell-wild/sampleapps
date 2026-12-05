@@ -1,5 +1,5 @@
 import type { Product } from "@/lib/catalog/types";
-import { effectiveDiscountBps } from "./discount";
+import { effectiveDiscountBps, stackBps } from "./discount";
 import { allocate, BPS, formatMoney, marginBps, mulDiv, pct, type Currency } from "@/lib/money";
 import { evaluate, pricedOptions, type Selection } from "@/lib/rules";
 import {
@@ -13,6 +13,7 @@ import {
   type PriceResult,
   type ScheduleRow,
   type TraceStep,
+  RAMP_FLOOR_BPS,
 } from "./types";
 
 /**
@@ -150,6 +151,10 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
   const grossList = running;
 
   /* ------------------------- ramp / uplift schedule ----------------------- */
+  // What the catalog schedule would list at, when the deal edits it; and the note the trace adds when
+  // the edit brings the price below it (set once the edited total is known).
+  let catalogScheduleMinor: number | null = null;
+  let scheduleNote = "";
   let schedule: ScheduleRow[] = [];
   let periodRows: Array<{ startMonth: number; months: number; qty: number; listMinor: number }> =
     [];
@@ -177,13 +182,27 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
       const perDisc = input.adjust?.periodDiscountBps;
       if (perDisc && perDisc.length !== nPeriods)
         return fail([`Period discounts need one value for each of the ${nPeriods} periods`]);
-      const byPeriod = Array.from({ length: nPeriods }, (_, i) => {
-        const startMonth = i * pm;
-        const bps = custom ? custom[i]! : product.ramp!.years[Math.floor(startMonth / 12)]!.bps;
+      if (custom?.some((b) => b < RAMP_FLOOR_BPS))
+        return fail([
+          `Each ramp period must commit at least ${RAMP_FLOOR_BPS / 100}% of the full ${product.ramp.dimension}`,
+        ]);
+      const catalogBps = (startMonth: number) =>
+        product.ramp!.years[Math.floor(startMonth / 12)]!.bps;
+      const periodList = (startMonth: number, bps: number) => {
         const rQty = product.ramp!.dimension === "quantity" ? mulDiv(qty, bps, BPS) : qty;
         const rUnit = product.ramp!.dimension === "price" ? mulDiv(unit, bps, BPS) : unit;
-        return { startMonth, bps, rQty, rUnit, listMinor: mulDiv(rUnit * rQty, pm, 12) };
+        return { rQty, rUnit, listMinor: mulDiv(rUnit * rQty, pm, 12) };
+      };
+      const byPeriod = Array.from({ length: nPeriods }, (_, i) => {
+        const startMonth = i * pm;
+        const bps = custom ? custom[i]! : catalogBps(startMonth);
+        return { startMonth, bps, ...periodList(startMonth, bps) };
       });
+      // The same periods on the catalog ramp: an edited ramp below it is a discount.
+      catalogScheduleMinor = byPeriod.reduce(
+        (a, r) => a + periodList(r.startMonth, catalogBps(r.startMonth)).listMinor,
+        0,
+      );
       periodRows = byPeriod.map((r) => ({
         startMonth: r.startMonth,
         months: pm,
@@ -226,7 +245,7 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
           id: "ramp",
           kind: "ramp",
           label: "Ramp schedule",
-          reason: `${product.ramp!.dimension === "quantity" ? "Committed quantity" : "Unit price"} ramps: ${desc}${custom || period !== "yearly" ? " (edited for this deal)" : ""}`,
+          reason: `${product.ramp!.dimension === "quantity" ? "Committed quantity" : "Unit price"} ramps: ${desc}${custom || period !== "yearly" ? " (edited for this deal)" : ""}${scheduleNote ? `.${scheduleNote}` : ""}`,
           deltaMinor: delta,
           applied: true,
           runningMinor: snapshot,
@@ -238,6 +257,16 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
       const annualBps = input.adjust?.upliftAnnualBps ?? product.uplift.annualBps;
       const edited = input.adjust?.upliftAnnualBps !== undefined;
       const cap = BPS + capBps;
+      const totalAt = (bps: number) => {
+        let f = BPS;
+        let total = 0;
+        for (let y = 1; y <= nYears; y++) {
+          if (y > 1) f = Math.min(cap, mulDiv(f, BPS + bps, BPS));
+          total += mulDiv(unit * qty, f, BPS);
+        }
+        return total;
+      };
+      catalogScheduleMinor = totalAt(product.uplift.annualBps);
       let factor = BPS;
       const rows: ScheduleRow[] = [];
       const capNotes: number[] = [];
@@ -275,7 +304,7 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
           id: "uplift",
           kind: "uplift",
           label: "Renewal uplift",
-          reason: `${annualBps / 100}% per renewal year${edited ? " (edited for this deal)" : ""}, capped at ${capBps / 100}% over year 1.${capText}`,
+          reason: `${annualBps / 100}% per renewal year${edited ? " (edited for this deal)" : ""}, capped at ${capBps / 100}% over year 1.${capText}${scheduleNote}`,
           deltaMinor: delta,
           applied: nYears > 1,
           runningMinor: snapshot,
@@ -284,6 +313,18 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
       schedule = rows;
     }
   }
+
+  const scheduleShortfall =
+    catalogScheduleMinor === null ? 0 : Math.max(0, catalogScheduleMinor - running);
+  // Rounded up, so a shortfall just past the approval limit is never rounded under it.
+  const scheduleDiscountBps = scheduleShortfall
+    ? Math.ceil((scheduleShortfall * BPS) / catalogScheduleMinor!)
+    : 0;
+  if (scheduleDiscountBps)
+    scheduleNote = ` ${money(scheduleShortfall)} below the catalog schedule: counts as a ${scheduleDiscountBps / 100}% discount toward approval.`;
+  // Savings are measured from the catalog schedule, so an edit below it shows as a saving as well as
+  // counting toward approval; an edit above it simply lists higher.
+  const scheduledList = running + scheduleShortfall;
 
   /* ------------------------------ volume tier ----------------------------- */
   if (product.volumeTiers?.length) {
@@ -430,17 +471,25 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
   );
 
   /* ---------------------------------- rebate ------------------------------ */
+  // The threshold is an annual spend: a multi-year term is compared per year, and the rebate is paid
+  // on the whole net once it is earned.
   let rebate = 0;
   if (product.rebate) {
     const r = product.rebate;
-    if (net >= r.thresholdMinor) {
+    const perYear = annual && termMonths > 12;
+    // Rounded down, so a term earns the rebate only when its spend per year truly reaches the threshold.
+    const spend = perYear ? Math.floor((net * 12) / termMonths) : net;
+    const spendText = perYear
+      ? `Annual spend ${money(spend)} (${money(net)} over ${termMonths} months)`
+      : `Net ${money(net)}`;
+    if (spend >= r.thresholdMinor) {
       rebate = pct(net, r.rateBps);
       pending.push(() =>
         push({
           id: `rebate:${r.id}`,
           kind: "rebate",
           label: `${r.label} (${r.rateBps / 100}%)`,
-          reason: `Net ${money(net)} meets the ${money(r.thresholdMinor)} threshold. Paid after the sale; shown as effective net.`,
+          reason: `${spendText} meets the ${money(r.thresholdMinor)} threshold. Paid after the sale; shown as effective net.`,
           deltaMinor: -rebate,
           applied: true,
           runningMinor: net - rebate,
@@ -452,7 +501,7 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
           id: `rebate:${r.id}`,
           kind: "rebate",
           label: r.label,
-          reason: `Not earned: net ${money(net)} is ${money(r.thresholdMinor - net)} below the ${money(r.thresholdMinor)} threshold.`,
+          reason: `Not earned: ${spendText.charAt(0).toLowerCase()}${spendText.slice(1)} is ${money(r.thresholdMinor - spend)} below the ${money(r.thresholdMinor)} threshold.`,
           deltaMinor: 0,
           applied: false,
           runningMinor: net,
@@ -513,7 +562,7 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
 
   const effective = net - rebate;
   const warnings: string[] = [];
-  const topDiscount = effectiveDiscountBps(input.adjust);
+  const topDiscount = stackBps(effectiveDiscountBps(input.adjust), scheduleDiscountBps);
   if (topDiscount > APPROVAL_DISCOUNT_BPS)
     warnings.push(
       `A ${topDiscount / 100}% discount needs approval (limit ${APPROVAL_DISCOUNT_BPS / 100}%).`,
@@ -529,6 +578,8 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
     termMonths,
     selection: evaluation?.normalized,
     grossListMinor: grossList,
+    scheduledListMinor: scheduledList,
+    ...(scheduleDiscountBps ? { scheduleDiscountBps } : {}),
     netTotalMinor: net,
     rebateMinor: rebate,
     effectiveNetTotalMinor: effective,

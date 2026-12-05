@@ -11,6 +11,7 @@ import { dueInfo } from "@/lib/obligations/types";
 import { approvalState } from "@/lib/orders/approval";
 import type { Order } from "@/lib/orders/types";
 import type { FieldMeta, Row, SourceMeta } from "./types";
+import { listOf } from "@/lib/pricing/list";
 
 /** Everything a report can read. Loaded once per run. */
 export interface ReportData {
@@ -275,7 +276,7 @@ export function buildRows(id: string, d: ReportData): Row[] {
     case "orders":
       return d.orders.map((o) => {
         const usd = (n: number) => toUsdMinor(n, o.currency);
-        const list = usd(sum(o.lines.map((l) => l.pricing.grossListMinor)));
+        const list = usd(sum(o.lines.map((l) => listOf(l.pricing))));
         const net = usd(sum(o.lines.map((l) => l.pricing.netTotalMinor)));
         const cost = usd(sum(o.lines.map((l) => l.pricing.costTotalMinor)));
         return {
@@ -299,7 +300,7 @@ export function buildRows(id: string, d: ReportData): Row[] {
         const usd = (n: number) => toUsdMinor(n, o.currency);
         const status = orderStatus(o);
         return o.lines.map((l) => {
-          const list = usd(l.pricing.grossListMinor);
+          const list = usd(listOf(l.pricing));
           const net = usd(l.pricing.netTotalMinor);
           const cost = usd(l.pricing.costTotalMinor);
           return {

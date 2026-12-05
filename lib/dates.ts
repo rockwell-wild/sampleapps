@@ -34,3 +34,13 @@ export function addMonths(iso: string, months: number): string {
 
 export const maxDate = (dates: string[]): string | null =>
   dates.length ? dates.reduce((a, b) => (a > b ? a : b)) : null;
+
+export const minDate = (dates: string[]): string | null =>
+  dates.length ? dates.reduce((a, b) => (a < b ? a : b)) : null;
+
+/** `iso` plus `days` (negative to go back). */
+export function addDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}

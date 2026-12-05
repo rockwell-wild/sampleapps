@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, diffDays, isIsoDate, maxDate } from "@/lib/dates";
+import { addDays, addMonths, diffDays, isIsoDate, maxDate, minDate } from "@/lib/dates";
 import { canonicalJson, hashDocument, sha256Hex } from "@/lib/hash";
 import { fictionalAuditBlock } from "@/lib/signing/audit";
 
@@ -74,5 +74,14 @@ describe("fictional audit block", () => {
       expect(b.ipAddress).toMatch(/^(203\.0\.113|198\.51\.100)\.\d+$/);
       expect(b.userAgent).toContain("fictional");
     }
+  });
+});
+
+describe("addDays and minDate", () => {
+  it("cross month and year ends, and pick the earliest date", () => {
+    expect(addDays("2027-03-01", -1)).toBe("2027-02-28");
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(minDate(["2027-01-02", "2026-12-02", "2026-12-30"])).toBe("2026-12-02");
+    expect(minDate([])).toBeNull();
   });
 });

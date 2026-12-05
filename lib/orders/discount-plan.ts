@@ -1,7 +1,7 @@
 import "server-only";
 import { formatMoney } from "@/lib/money";
-import { effectiveDiscountBps } from "@/lib/pricing/discount";
-import { APPROVAL_DISCOUNT_BPS } from "@/lib/pricing/types";
+import { lineDiscountBps } from "@/lib/pricing/discount";
+import { APPROVAL_DISCOUNT_BPS, APPROVAL_LIMIT_TEXT } from "@/lib/pricing/types";
 import { repriceLine } from "./lines";
 import type { Order, OrderLine } from "./types";
 
@@ -56,7 +56,7 @@ export function planDiscount(
       continue;
     }
     edits.push({ lineId: l.id, adjust });
-    deepest = Math.max(deepest, effectiveDiscountBps(adjust));
+    deepest = Math.max(deepest, lineDiscountBps(adjust, r.line.pricing));
     netBefore += l.pricing.netTotalMinor;
     netAfter += r.line.pricing.netTotalMinor;
     if (r.line.pricing.netTotalMinor < r.line.pricing.costTotalMinor) belowCost++;
@@ -76,5 +76,5 @@ export const describePlan = (p: DiscountPlan, order: Order) => [
   `${p.edits.length} of ${order.lines.length} lines`,
   `Net ${formatMoney(p.netBefore, order.currency)} to ${formatMoney(p.netAfter, order.currency)}`,
   ...(p.belowCost ? [`${p.belowCost} lines would sit below cost`] : []),
-  ...(p.needsApproval ? ["Above 20%: flagged as needing approval"] : []),
+  ...(p.needsApproval ? [`Above ${APPROVAL_LIMIT_TEXT}: flagged as needing approval`] : []),
 ];

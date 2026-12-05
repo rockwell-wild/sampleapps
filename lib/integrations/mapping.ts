@@ -2,6 +2,7 @@ import type { Account } from "@/lib/accounts/schema";
 import type { ContractStatus } from "@/lib/contracts/types";
 import { orderStage, type OrderStage } from "@/lib/orders/stage";
 import type { Order } from "@/lib/orders/types";
+import { orderNet } from "@/lib/orders/totals";
 
 /**
  * Pure mappings from an order to the payloads a CRM and an ERP would want. The field names follow
@@ -31,7 +32,7 @@ export interface SyncInput {
 
 export function crmOpportunity({ order, account, contractStatus, today }: SyncInput) {
   const stage = orderStage(order, contractStatus);
-  const net = order.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
+  const net = orderNet(order);
   return {
     sobject: "Opportunity",
     operation: "upsert",

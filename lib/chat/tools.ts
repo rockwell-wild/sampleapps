@@ -111,6 +111,7 @@ import { putPending, type PendingAction } from "./history";
 import { applyLocks } from "./pending-lock";
 import { needAs, readAs, refusalFor } from "./read";
 import { hctx, isError, runEndpoint, type RunCtx } from "./run";
+import { loadAccess } from "@/lib/access/enforce";
 import {
   accountCard,
   accountView,
@@ -127,6 +128,7 @@ import {
 } from "./summarize";
 import type { ChatCard, PendingCard, ToolOutput } from "./types";
 import { newId } from "@/lib/data/records";
+import { orderNet } from "@/lib/orders/totals";
 
 const id = (prefix: string) =>
   z.string().regex(new RegExp(`^${prefix}_[a-z0-9]{8}$`), `Expected an id like ${prefix}_xxxxxxxx`);
@@ -740,12 +742,7 @@ export function buildTools(rc: RunCtx, counter: Counter) {
           );
         const hash = await currentDocHash(rc, c.id);
         const order = await readAs<Order>(rc, "order", c.orderId);
-        const net = order
-          ? formatMoney(
-              order.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0),
-              order.currency,
-            )
-          : "n/a";
+        const net = order ? formatMoney(orderNet(order), order.currency) : "n/a";
         return pendingOutput({
           kind: "sign",
           summary: `Sign ${c.number} as ${i.typedName}`,
@@ -1448,10 +1445,13 @@ export function buildTools(rc: RunCtx, counter: Counter) {
     docHash?: string;
   }): Promise<ToolOutput> {
     const now = Date.now();
+    const asker = await loadAccess({ ...hctx(rc), source: "chatbot" });
     const action: PendingAction = {
       id: newId("act"),
       kind: p.kind,
       status: "pending",
+      ...(rc.did ? { did: rc.did } : {}),
+      userId: asker.state.user,
       summary: p.summary,
       facts: p.facts,
       args: p.args,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { effectiveDiscountBps } from "@/lib/pricing/discount";
+import { lineDiscountBps } from "@/lib/pricing/discount";
 import { TraceTable } from "@/components/q2c/trace-table";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -133,7 +133,7 @@ export function LinePricingDialog({
     }
   }
 
-  const needsApproval = effectiveDiscountBps(adjust) > APPROVAL_DISCOUNT_BPS;
+  const needsApproval = lineDiscountBps(adjust, preview) > APPROVAL_DISCOUNT_BPS;
   return (
     <Dialog
       open={open}
