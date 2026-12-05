@@ -24,6 +24,8 @@ export function buildAsset(args: {
   termStart: string;
   termEnd?: string | null;
   customerType: Asset["customerType"];
+  adjust?: Asset["adjust"];
+  priceAsOf: string;
   origin: Asset["origin"];
   /** What the term costs when `pricing` covers a different period (co-termed adds). */
   netMinor?: number;
@@ -56,6 +58,8 @@ export function buildAsset(args: {
     netPriceMinor: args.netMinor ?? args.pricing.netTotalMinor,
     ...(args.netBasisDays ? { netBasisDays: args.netBasisDays } : {}),
     customerType: args.customerType,
+    ...(args.adjust ? { adjust: args.adjust } : {}),
+    priceAsOf: args.priceAsOf,
     status: "active",
     origin: args.origin,
     pricing: args.pricing,
@@ -85,6 +89,8 @@ export async function createAssetsForOrder(
       pricing: line.pricing,
       termStart: effectiveDate,
       customerType: line.customerType,
+      adjust: line.adjust,
+      priceAsOf: line.asOf,
       origin: { type: "order", id: order.id },
     });
     await putRecord(ctx, "asset", asset, true);

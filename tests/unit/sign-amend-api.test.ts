@@ -11,6 +11,7 @@ const ep = {
   ...(await import("@/lib/api/endpoints/assets")),
   ...(await import("@/lib/api/endpoints/amendments")),
   ...(await import("@/lib/api/endpoints/related")),
+  ...(await import("@/lib/api/endpoints/bin")),
 };
 const { __resetMemoryLimiter } = await import("@/lib/rate-limit");
 const { newSessionId, signSessionId } = await import("@/lib/session/sign");
@@ -380,6 +381,41 @@ describe("amend contract terms (redline against the signed version)", () => {
 });
 
 describe("amend line items (assets ledger, delta, proration, sign)", () => {
+  it("a quantity change on a discounted asset keeps the negotiated discount (P0-4)", async () => {
+    const { contract: approved, order } = await approvedContract([
+      { productId: "pinecrest-analytics", qty: 100, termMonths: 12 },
+    ]);
+    // Price the deal at 15% off: delete the contract, discount the line, generate and approve again.
+    await call(ep.deleteContractEndpoint, "DELETE", `/api/v1/contracts/${approved.id}`, undefined, {
+      id: approved.id,
+    });
+    const line = (
+      await call(ep.getOrder, "GET", `/api/v1/orders/${order.id}`, undefined, { id: order.id })
+    ).body.lines[0];
+    const adj = await call(
+      ep.adjustOrderLine,
+      "PATCH",
+      `/api/v1/orders/${order.id}/lines/${line.id}`,
+      { discountBps: 1500, discountReason: "Competitive deal" },
+      { id: order.id, lineId: line.id },
+    );
+    expect(adj.status).toBe(200);
+    const c = (await call(ep.createContract, "POST", "/api/v1/contracts", { orderId: order.id }))
+      .body;
+    await tr(c.id, "in_review");
+    expect((await sign((await tr(c.id, "approved")).body)).status).toBe(200);
+
+    const [asset] = await assetsOf();
+    expect(asset.adjust).toMatchObject({ discountBps: 1500 });
+    expect(asset.priceAsOf).toBe(line.asOf);
+    const a = (await amend(c.id, { mode: "lines" })).body;
+    const r = await patch(a.id, { ops: [{ op: "changeQty", assetId: asset.id, qty: 101 }] });
+    expect(r.status).toBe(200);
+    const oneSeatFullTerm = asset.netPriceMinor / 100;
+    expect(r.body.delta.totalMinor).toBeGreaterThan(0);
+    expect(r.body.delta.totalMinor).toBeLessThanOrEqual(Math.ceil(oneSeatFullTerm));
+  });
+
   async function linesAmendment(effectiveDate?: string) {
     const { contract } = await activeContract();
     const a = (await amend(contract.id, { mode: "lines", effectiveDate })).body;

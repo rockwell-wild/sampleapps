@@ -66,10 +66,10 @@ test("pricing sheet: hundreds of lines, in-place edits, bulk discount, filters, 
   // sort by net, descending
   await page.getByRole("button", { name: "Net" }).click();
   await page.getByRole("button", { name: /^Net/ }).click();
-  await expect(page.getByRole("columnheader", { name: /Net/ })).toHaveAttribute(
-    "aria-sort",
-    "descending",
-  );
+  // Scoped to the grid: a line's ramp panel, when open, has its own "Net" column header.
+  await expect(
+    page.getByTestId("pricing-grid").getByRole("columnheader", { name: /Net/ }),
+  ).toHaveAttribute("aria-sort", "descending");
 
   // paste import, with a bad row rejected as a whole
   await page.getByRole("button", { name: "Paste rows" }).click();

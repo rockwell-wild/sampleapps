@@ -13,6 +13,8 @@ import { useAccountNames } from "@/components/q2c/use-account-names";
 import type { Order } from "@/lib/orders/types";
 import { getProduct } from "@/lib/catalog";
 import { apiFetch } from "@/lib/api/client";
+import { isOrderOpen } from "@/lib/orders/lock";
+import { loadContractRefs } from "@/components/q2c/order-contracts";
 import { CATEGORIES, type Category, type ProductKind } from "@/lib/catalog/types";
 import { formatMoney } from "@/lib/money";
 import { OrderRail } from "@/components/q2c/order-rail";
@@ -120,12 +122,12 @@ export function CatalogView({
   const [result, setResult] = useState<{ text: string; href?: string } | null>(null);
   const names = useAccountNames();
 
-  // Only draft orders without a contract can take new lines. Fetched when a first product is picked.
+  // Only draft orders no contract was generated from can take new lines. Fetched when a first product is picked.
   useEffect(() => {
     if (picked.size === 0 || drafts) return;
-    apiFetch<{ data: Order[] }>("/api/v1/orders")
-      .then((r) => {
-        const open = r.data.filter((o) => o.status === "draft" && !o.contractId);
+    Promise.all([apiFetch<{ data: Order[] }>("/api/v1/orders"), loadContractRefs()])
+      .then(([r, contracts]) => {
+        const open = r.data.filter((o) => isOrderOpen(o, contracts));
         setDrafts(open);
         setTarget(
           (t) => t || (open.some((o) => o.id === orderId) ? orderId! : (open[0]?.id ?? "")),

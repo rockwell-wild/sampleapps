@@ -303,6 +303,76 @@ describe("proration text", () => {
   });
 });
 
+describe("quantity changes keep the terms the asset was sold on (review finding P0-4)", () => {
+  // 100 seats at 15% off, signed 2026-07-02; 212 of 365 days remain on 2026-12-02.
+  const adjust = { discountBps: 1500, discountReason: "Competitive deal" };
+  function discounted(): Asset {
+    const a = asset("pinecrest-analytics", 100, 12, "2026-07-02");
+    const p = localizeProduct(getProduct("pinecrest-analytics")!, "USD");
+    const r = priceLine(p, "USD", {
+      qty: 100,
+      termMonths: 12,
+      customerType: "existing",
+      asOf: "2026-07-02",
+      adjust,
+    });
+    if (!r.ok) throw new Error(r.errors.join());
+    return { ...a, netPriceMinor: r.netTotalMinor, pricing: r, adjust, priceAsOf: "2026-07-02" };
+  }
+
+  it("one more seat costs one discounted seat for the remaining days", () => {
+    const a = discounted();
+    const d = ok(run([a], [{ op: "changeQty", assetId: a.id, qty: 101 }]));
+    const oneSeat = a.netPriceMinor / 100;
+    expect(d.totalMinor).toBeCloseTo((oneSeat * 212) / 365, -1);
+    // Before the fix this was the whole asset repriced at list: about $1,382 instead of about $42.
+    expect(d.totalMinor).toBeLessThan(10_000);
+  });
+
+  it("the new price on the ledger keeps the discount and says so in the trace", () => {
+    const a = discounted();
+    const r = run([a], [{ op: "changeQty", assetId: a.id, qty: 101 }]);
+    if (!r.ok) throw new Error(r.errors.join());
+    const plan = r.plans[0]!;
+    if (plan.kind !== "update") throw new Error("expected an update");
+    expect(plan.pricing.netTotalMinor).toBe(Math.round((a.netPriceMinor * 101) / 100));
+    expect(plan.pricing.steps.map((s) => s.label)).toContain("Negotiated discount (15%)");
+  });
+
+  it("fewer seats are priced on the same terms (here dropping below the 100-seat volume tier)", () => {
+    const a = discounted();
+    const d = ok(run([a], [{ op: "changeQty", assetId: a.id, qty: 90 }]));
+    const p = localizeProduct(getProduct("pinecrest-analytics")!, "USD");
+    const at90 = priceLine(p, "USD", {
+      qty: 90,
+      termMonths: 12,
+      customerType: "existing",
+      asOf: "2026-07-02",
+      adjust,
+    });
+    if (!at90.ok) throw new Error(at90.errors.join());
+    expect(d.totalMinor).toBeCloseTo(((at90.netTotalMinor - a.netPriceMinor) * 212) / 365, -1);
+  });
+
+  it("an asset stored before its terms were kept carries the discount over from what was paid", () => {
+    const a = discounted();
+    const legacy: Asset = { ...a };
+    delete legacy.adjust;
+    delete legacy.priceAsOf;
+    const r = run([legacy], [{ op: "changeQty", assetId: a.id, qty: 101 }]);
+    if (!r.ok) throw new Error(r.errors.join());
+    expect(r.delta.totalMinor).toBeCloseTo((a.netPriceMinor / 100) * (212 / 365), -1);
+    const plan = r.plans[0]!;
+    if (plan.kind !== "update") throw new Error("expected an update");
+    expect(plan.pricing.steps.some((s) => s.reason?.includes("carried over"))).toBe(true);
+  });
+
+  it("an undiscounted legacy asset reprices at the catalog price, as before", () => {
+    const d = ok(run([analytics], [{ op: "changeQty", assetId: analytics.id, qty: 121 }]));
+    expect(d.totalMinor).toBeCloseTo(((analytics.netPriceMinor / 120) * 212) / 365, -1);
+  });
+});
+
 describe("co-termed assets keep a consistent basis (review finding P1-6)", () => {
   // 10 workflow seats co-termed on 2026-12-02 to 2027-06-02 (182 days), priced for 12 months.
   const p = localizeProduct(getProduct("pinecrest-workflow")!, "USD");

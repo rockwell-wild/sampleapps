@@ -7,6 +7,7 @@ import { listRecords, newId, todayIso } from "@/lib/data/records";
 import type { HandlerCtx } from "@/lib/api/endpoint";
 import type { LineInput } from "@/lib/api/endpoints/schemas";
 import { priceProductById, type PriceAdjust } from "@/lib/pricing";
+import { isOrderOpen } from "./lock";
 import type { Order, OrderLine } from "./types";
 
 /** Price a new line server-side (authoritative) and build the stored line. Throws a 422 with the reasons when invalid. */
@@ -86,9 +87,6 @@ export function repriceLine(
 
 /** Pricing is editable only while the order is a draft with no contract. */
 export async function assertDraft(ctx: HandlerCtx, order: Order): Promise<void> {
-  const hasContract = (await listRecords<Contract>(ctx, "contract")).some(
-    (c) => c.orderId === order.id,
-  );
-  if (order.status !== "draft" || order.contractId || hasContract)
+  if (!isOrderOpen(order, await listRecords<Contract>(ctx, "contract")))
     throw new ApiError(409, "order_locked", "Pricing is locked once the order has a contract");
 }

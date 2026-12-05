@@ -1,6 +1,6 @@
 import type { CustomerType } from "@/lib/catalog/types";
 import type { Currency } from "@/lib/money";
-import type { PricedLine } from "@/lib/pricing/types";
+import type { PriceAdjust, PricedLine } from "@/lib/pricing/types";
 
 export interface AssetRevision {
   at: string;
@@ -41,6 +41,13 @@ export interface Asset {
    */
   netBasisDays?: number;
   customerType: CustomerType;
+  /**
+   * The deal terms the price was agreed with (negotiated discount, ramp, uplift) and the date the
+   * catalog was read for it. Amendments reprice with the same terms, so a quantity change keeps the
+   * discount. Absent on assets stored before these fields existed.
+   */
+  adjust?: PriceAdjust;
+  priceAsOf?: string;
   status: "active" | "removed";
   origin: { type: "order" | "amendment"; id: string };
   /** Price trace at signing or last amendment. */
