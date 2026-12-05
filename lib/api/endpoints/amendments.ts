@@ -128,6 +128,7 @@ export const createAmendment = defineEndpoint({
         effectiveDate,
         parentContractId: parent.id,
         amendmentId: amendment.id,
+        ownerId: parent.ownerId,
         note: `Copied from signed ${parent.number} for terms amendment`,
       });
       amendment.contractId = c.id;
@@ -202,6 +203,7 @@ export const createAmendmentContract = defineEndpoint({
       effectiveDate: a.effectiveDate,
       parentContractId: parent.id,
       amendmentId: a.id,
+      ownerId: parent.ownerId,
       note: `Generated from ${a.number} line changes`,
     });
     const next: Amendment = { ...a, delta, contractId: c.id, rev: a.rev + 1, updatedAt: now() };

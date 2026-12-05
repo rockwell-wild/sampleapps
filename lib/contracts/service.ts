@@ -31,6 +31,8 @@ export interface NewContractArgs {
   effectiveDate: string;
   parentContractId?: string | null;
   amendmentId?: string | null;
+  /** Amendment contracts belong to the owner of the contract they amend. */
+  ownerId?: string;
   note: string;
   createdAt?: string;
 }
@@ -42,6 +44,7 @@ export async function createContractRecord(ctx: HandlerCtx, a: NewContractArgs):
   const doc = node.toJSON() as PMJson; // normalized so stored JSON matches what the editor serializes
   const id = newId("ctr");
   const contract: Contract = {
+    ...(a.ownerId ? { ownerId: a.ownerId } : {}),
     id,
     number: a.number,
     orderId: a.orderId,

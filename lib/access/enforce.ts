@@ -74,6 +74,64 @@ export async function authorize(ctx: HandlerCtx, endpointName: string): Promise<
   const permission = rule ?? "setup:manage";
   if (!l.permissions.has(permission)) throw refusal(l, permission);
   await checkOwnership(ctx, l, permission);
+  const parent = PARENT_CONTRACT[endpointName];
+  if (parent) {
+    const id = await parent(ctx);
+    const c = id ? await getRecord<OwnedContract>(ctx, "contract", id) : null;
+    if (c) await assertMayChange(ctx, l, "contract", c);
+  }
+}
+
+type OwnedContract = { ownerId?: string; kind?: string; parentContractId?: string | null };
+
+/**
+ * Endpoints that create or change a record derived from a contract (an amendment changes the
+ * parent's asset ledger when signed). Their own permission is on the child kind, so the parent
+ * contract's owner is checked here as well: changing it needs its owner or "edit all".
+ */
+const PARENT_CONTRACT: Record<string, (ctx: HandlerCtx) => Promise<string | undefined>> = {
+  "amendments.create": async (ctx) => ctx.params.id,
+  "amendments.patch": async (ctx) => amendmentParent(ctx),
+  "amendments.createContract": async (ctx) => amendmentParent(ctx),
+};
+
+async function amendmentParent(ctx: HandlerCtx): Promise<string | undefined> {
+  const id = ctx.params.id;
+  if (!id) return undefined;
+  return (await getRecord<{ parentContractId?: string }>(ctx, "amendment", id))?.parentContractId;
+}
+
+/**
+ * An amendment contract belongs to whoever owns the contract it amends, whoever created it.
+ * Amendment contracts stored before owners were copied over carry their creator as owner.
+ */
+async function effectiveOwner(
+  ctx: HandlerCtx,
+  kind: string,
+  rec: OwnedContract,
+): Promise<string | undefined> {
+  if (kind === "contract" && rec.kind === "amendment" && rec.parentContractId) {
+    const parent = await getRecord<OwnedContract>(ctx, "contract", rec.parentContractId);
+    if (parent) return parent.ownerId;
+  }
+  return rec.ownerId;
+}
+
+async function assertMayChange(
+  ctx: HandlerCtx,
+  l: Loaded,
+  kind: string,
+  rec: OwnedContract,
+): Promise<void> {
+  if (l.permissions.has("records:edit_all")) return;
+  const owner = await effectiveOwner(ctx, kind, rec);
+  if (owner && owner !== l.state.user)
+    throw new ApiError(
+      403,
+      "forbidden",
+      `This ${kind} belongs to ${userName(owner)}. ${userName(l.state.user)} can read it, but only the owner or a manager can change it.`,
+      { permission: "records:edit_all", owner },
+    );
 }
 
 /**
@@ -85,14 +143,8 @@ async function checkOwnership(ctx: HandlerCtx, l: Loaded, permission: string): P
   if (!resource || (action !== "edit" && action !== "delete") || !isOwnedKind(resource)) return;
   const id = ctx.params.id;
   if (!id || l.permissions.has("records:edit_all")) return;
-  const rec = await getRecord<{ ownerId?: string }>(ctx, resource as Kind, id);
-  if (rec?.ownerId && rec.ownerId !== l.state.user)
-    throw new ApiError(
-      403,
-      "forbidden",
-      `This ${resource} belongs to ${userName(rec.ownerId)}. ${userName(l.state.user)} can read it, but only the owner or a manager can change it.`,
-      { permission: "records:edit_all", owner: rec.ownerId },
-    );
+  const rec = await getRecord<OwnedContract>(ctx, resource as Kind, id);
+  if (rec) await assertMayChange(ctx, l, resource, rec);
 }
 
 /** The name reports use for "my records". */

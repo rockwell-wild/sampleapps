@@ -11,7 +11,11 @@ const ep = {
   ...(await import("@/lib/api/endpoints/reports")),
   ...(await import("@/lib/api/endpoints/dashboards")),
   ...(await import("@/lib/api/endpoints/samples")),
+  ...(await import("@/lib/api/endpoints/contracts")),
+  ...(await import("@/lib/api/endpoints/amendments")),
 };
+const { parseDoc } = await import("@/lib/editor/changes");
+const { hashDocument } = await import("@/lib/hash");
 const { __resetMemoryLimiter } = await import("@/lib/rate-limit");
 const { newSessionId, signSessionId } = await import("@/lib/session/sign");
 
@@ -153,5 +157,95 @@ describe("ownership", () => {
       { id: "std_sales" },
     );
     expect(dash.status).toBe(200);
+  });
+});
+
+describe("amendments follow the owner of the contract they amend (P1-9)", () => {
+  const tr = (id: string, to: string) =>
+    call(ep.transitionContract, "POST", `/api/v1/contracts/${id}/transition`, { to }, { id });
+  const amend = (id: string, mode = "terms") =>
+    call(ep.createAmendment, "POST", `/api/v1/contracts/${id}/amendments`, { mode }, { id });
+  async function signedBy(user: string) {
+    await as(user);
+    const a = await newAccount();
+    const o = (await call(ep.createOrder, "POST", "/api/v1/orders", { accountId: a.id })).body;
+    await call(
+      ep.addOrderLine,
+      "POST",
+      `/api/v1/orders/${o.id}/lines`,
+      { productId: "pinecrest-analytics", qty: 10, termMonths: 12 },
+      { id: o.id },
+    );
+    const c = (await call(ep.createContract, "POST", "/api/v1/contracts", { orderId: o.id })).body;
+    await tr(c.id, "in_review");
+    const ready = (await tr(c.id, "approved")).body;
+    const signed = await call(
+      ep.signContractEndpoint,
+      "POST",
+      `/api/v1/contracts/${c.id}/sign`,
+      {
+        typedName: "Pat Example",
+        consent: true,
+        documentHash: await hashDocument(parseDoc(ready.doc).toJSON()),
+      },
+      { id: c.id },
+    );
+    expect(signed.status).toBe(200);
+    return signed.body;
+  }
+
+  it("a rep cannot amend a colleague's contract; its owner and a manager can", async () => {
+    const c = await signedBy("u_rep2");
+    await as("u_rep1");
+    const refused = await amend(c.id);
+    expect(refused.status).toBe(403);
+    expect(refused.body.error.message).toMatch(/belongs to Riley Okafor/);
+    await as("u_rep2");
+    expect((await amend(c.id)).status).toBe(201);
+  });
+
+  it("an amendment a manager starts belongs to the contract's owner, and a colleague cannot finish it", async () => {
+    const c = await signedBy("u_rep2");
+    await as("u_mgr");
+    const a = (await amend(c.id, "lines")).body;
+
+    await as("u_rep1");
+    const p = await call(
+      ep.patchAmendment,
+      "PATCH",
+      `/api/v1/amendments/${a.id}`,
+      { ops: [] },
+      { id: a.id },
+    );
+    expect(p.status).toBe(403);
+    expect(
+      (
+        await call(
+          ep.createAmendmentContract,
+          "POST",
+          `/api/v1/amendments/${a.id}/contract`,
+          undefined,
+          {
+            id: a.id,
+          },
+        )
+      ).status,
+    ).toBe(403);
+  });
+
+  it("an amendment contract carries the parent's owner, so only they or a manager can sign it", async () => {
+    const c = await signedBy("u_rep2");
+    await as("u_mgr");
+    const a = (await amend(c.id, "terms")).body;
+    const ac = (
+      await call(ep.getContract, "GET", `/api/v1/contracts/${a.contractId}`, undefined, {
+        id: a.contractId,
+      })
+    ).body;
+    expect(ac.ownerId).toBe("u_rep2");
+    await as("u_rep1");
+    expect((await tr(ac.id, "in_review")).status).toBe(403);
+    await as("u_rep2");
+    expect((await tr(ac.id, "in_review")).status).toBe(200);
   });
 });

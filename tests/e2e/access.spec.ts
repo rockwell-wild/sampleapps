@@ -172,6 +172,33 @@ test.describe("ownership", () => {
     ).not.toBe(403);
   });
 
+  test("a rep cannot amend a colleague's signed contract; Amend says whose it is", async ({
+    page,
+  }) => {
+    await page.goto("/quote-to-cash/contracts");
+    expect((await load(page)).ok()).toBe(true);
+    const contracts = (await (await page.request.get("/api/v1/contracts")).json()).data as {
+      id: string;
+      ownerId?: string;
+      status: string;
+      kind: string;
+    }[];
+    const theirs = contracts.find(
+      (c) => c.kind === "master" && c.status === "active" && c.ownerId && c.ownerId !== "u_rep1",
+    )!;
+    await runAs(page, "Avery Chen, Sales Rep");
+    await page.goto(`/quote-to-cash/contracts/${theirs.id}`);
+    const amend = page.getByRole("button", { name: "Amend", exact: true });
+    await expect(amend).toBeDisabled();
+    await expect(page.locator("#amend-blocked")).toContainText("belongs to");
+    const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(r.violations.map((v) => v.id)).toEqual([]);
+    const refused = await page.request.post(`/api/v1/contracts/${theirs.id}/amendments`, {
+      data: { mode: "terms" },
+    });
+    expect(refused.status()).toBe(403);
+  });
+
   test("the dashboard can show just my records", async ({ page }) => {
     await page.goto("/quote-to-cash");
     expect((await load(page)).ok()).toBe(true);
