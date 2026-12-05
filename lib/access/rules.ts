@@ -122,6 +122,7 @@ export const RULES: Record<string, Rule> = {
   "samples.load": "setup:manage",
   "webhooks.list": "setup:manage",
 
+  "records.transfer": "records:edit_all",
   "export.all": "data:export",
   "bin.list": "data:recycle",
   "bin.restore": "data:recycle",
