@@ -255,6 +255,39 @@ test.describe("working through the assistant", () => {
     expect((await contract()).reviewers).toHaveLength(1);
   });
 
+  test("a discount waiting for confirmation locks the order; Confirm waits while a contract exists", async ({
+    page,
+  }) => {
+    await openAssistant(page);
+    for (const m of ["Create a new account", "Create an order", "Add 120 analytics seats"])
+      await say(page, m);
+    await say(page, "Apply a 15% discount");
+    const card = page.getByTestId("confirm-card");
+    await expect(card).toHaveAttribute("data-status", "pending");
+
+    // The assistant cannot build on it: the contract is refused while the discount waits.
+    await say(page, "Generate the contract");
+    await expect(log(page)).toContainText("Nothing else can change this order");
+    await expect(log(page)).toContainText("Confirm or cancel it first");
+
+    // The visitor generates one in the UI anyway: Confirm explains and stays available.
+    const order = (await (await page.request.get("/api/v1/orders")).json()).data.at(-1);
+    const made = await (
+      await page.request.post("/api/v1/contracts", { data: { orderId: order.id } })
+    ).json();
+    await card.getByRole("button", { name: "Confirm" }).click();
+    await expect(card.getByRole("alert")).toContainText(
+      `${made.number} was generated on the current price`,
+    );
+    await expect(card).toHaveAttribute("data-status", "pending");
+    await expect(card.getByRole("button", { name: "Confirm" })).toBeEnabled();
+    await axe(page);
+
+    await page.request.delete(`/api/v1/contracts/${made.id}`);
+    await card.getByRole("button", { name: "Confirm" }).click();
+    await expect(page.getByTestId("confirm-status")).toHaveText("Confirmed");
+  });
+
   test("Cancel leaves everything untouched", async ({ page }) => {
     await openAssistant(page);
     for (const m of [
