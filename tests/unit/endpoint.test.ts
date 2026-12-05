@@ -115,7 +115,9 @@ describe("toRoute", () => {
 
 describe("invoke (chatbot path)", () => {
   it("produces a chatbot-sourced log event and structured errors", async () => {
-    const ctx = { requestId: "r1", sid: "s", ip: "1.1.1.1", store: {} as never, params: {} };
+    const { getStore } = await import("@/lib/store");
+    // A real store: every call is now checked against the session's profile first.
+    const ctx = { requestId: "r1", sid: "s", ip: "1.1.1.1", store: getStore(), params: {} };
     const ok = await invoke(echo, ctx, { name: "x" });
     expect(ok.event).toMatchObject({
       source: "chatbot",

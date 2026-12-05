@@ -295,7 +295,9 @@ export function AccessManager() {
                     {s.description ? (
                       <p className="mt-1 text-sm text-muted-foreground">{s.description}</p>
                     ) : null}
-                    <p className="mt-1 text-sm">{s.permissions.length} permissions</p>
+                    <p className="mt-1 text-sm">
+                      {s.permissions.length} permission{s.permissions.length === 1 ? "" : "s"}
+                    </p>
                   </div>
                   <div className="flex gap-1">
                     <Button

@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 test.use({ viewport: { width: 390, height: 780 } });
 
 test("pages do not scroll sideways on a phone and pass axe", async ({ page }) => {
+  test.slow();
   await page.goto("/quote-to-cash/account");
   await expect(page.getByLabel("Company name")).not.toHaveValue("");
   const accounts = await (await page.request.get("/api/v1/accounts")).json();
@@ -24,6 +25,7 @@ test("pages do not scroll sideways on a phone and pass axe", async ({ page }) =>
     "/quote-to-cash/reports/std_stages",
     "/quote-to-cash/admin/objects",
     "/quote-to-cash/admin/workflows",
+    "/quote-to-cash/admin/access",
     "/quote-to-cash/tasks",
     "/quote-to-cash/orders",
     "/quote-to-cash/contracts",

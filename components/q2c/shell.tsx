@@ -34,7 +34,7 @@ import { JourneyBar } from "@/components/q2c/journey-bar";
 import { AboutDrawer } from "@/components/about/about-drawer";
 import { ChatDrawer, ChatToggle } from "@/components/q2c/chat/chat-drawer";
 import { CommandPalette } from "@/components/q2c/command-palette";
-import { RunAs, RunAsBanner } from "@/components/q2c/access/run-as";
+import { RunAs, RunAsBanner, usePhone } from "@/components/q2c/access/run-as";
 import { useAccess } from "@/components/q2c/access/use-access";
 import { Toaster } from "@/components/q2c/toaster";
 import { useSettings } from "@/lib/q2c/settings";
@@ -135,6 +135,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
   const [resetError, setResetError] = useState<string | null>(null);
   const settings = useSettings();
   const { access, can } = useAccess();
+  const phone = usePhone();
   const navItems = useNavItems().filter((i) => {
     const need = navPermission(i.key);
     return !i.hidden && (!need || can(need));
@@ -203,7 +204,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
               {resetError}
             </p>
           ) : null}
-          <RunAs access={access} />
+          {phone ? null : <RunAs access={access} />}
           <CommandPalette />
           <Button
             variant="outline"
@@ -222,6 +223,11 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
           </Button>
         </div>
         <div className="print:hidden">
+          {phone && access ? (
+            <div className="flex justify-end border-b border-border px-4 py-1.5">
+              <RunAs access={access} />
+            </div>
+          ) : null}
           <RunAsBanner access={access} />
           <JourneyBar />
         </div>

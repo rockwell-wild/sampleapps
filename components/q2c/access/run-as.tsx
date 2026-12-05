@@ -1,11 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { UserCog } from "lucide-react";
 import { apiFetch } from "@/lib/api/client";
 import { DEFAULT_PROFILE } from "@/lib/access/model";
 import { cn } from "@/lib/utils";
 import type { AccessView } from "./use-access";
+
+const PHONE = "(max-width: 639px)";
+/** True on phone-width screens. Server and first paint assume false. */
+export function usePhone(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia(PHONE);
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    },
+    () => window.matchMedia(PHONE).matches,
+    () => false,
+  );
+}
 
 /**
  * Run as: act as another profile to see what they can do. Every API call, the assistant included, is then
