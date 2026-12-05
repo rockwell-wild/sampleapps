@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
 import { ApiError, conflict, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
+import { need } from "@/lib/access/enforce";
 import {
   auditEvent,
   contractCount,
@@ -303,6 +304,13 @@ export const transitionContract = defineEndpoint({
       });
     }
     if (to === "approved") {
+      // Approving a contract the approval rule flags is a deal desk decision, not an edit: it needs
+      // `order:approve` (Sales Manager, System Administrator), whoever invited whom to review.
+      if (c.status !== "draft") {
+        const order = await getRecord<Order>(ctx, "order", c.orderId);
+        const rule = order ? contractApproval(c, order) : { required: true, reasons: [] };
+        if (rule.required) await need(ctx, "order:approve");
+      }
       const pending = pendingChangeCount(parseDoc(c.doc));
       if (pending > 0) {
         throw new ApiError(

@@ -128,6 +128,44 @@ test("a rep cannot approve a discount but can ask for approval", async ({ page }
   expect((await decide("request")).status()).not.toBe(403);
 });
 
+test("a rep sends a large contract for approval; Approve is disabled with the reason", async ({
+  page,
+}) => {
+  await page.goto("/quote-to-cash/accounts");
+  await page.request.put("/api/v1/access", { data: { profile: "rep", sets: [] } });
+  const acct = await (await page.request.post("/api/v1/accounts", { data: {} })).json();
+  const order = await (
+    await page.request.post("/api/v1/orders", { data: { accountId: acct.id } })
+  ).json();
+  await page.request.post(`/api/v1/orders/${order.id}/lines`, {
+    data: { productId: "pinecrest-analytics", qty: 2000, termMonths: 36 },
+  });
+  const c = await (
+    await page.request.post("/api/v1/contracts", { data: { orderId: order.id } })
+  ).json();
+  await page.request.post(`/api/v1/contracts/${c.id}/transition`, { data: { to: "in_review" } });
+
+  await page.goto(`/quote-to-cash/contracts/${c.id}`);
+  const approve = page.getByRole("button", { name: "Approve", exact: true });
+  await expect(approve).toBeDisabled();
+  await expect(page.locator("#approve-blocked")).toContainText(
+    "Sales Rep is not allowed to approve discounts and contracts.",
+  );
+  await expect(approve).toHaveAttribute("aria-describedby", "approve-blocked");
+  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(r.violations.map((v) => v.id)).toEqual([]);
+  const refused = await page.request.post(`/api/v1/contracts/${c.id}/transition`, {
+    data: { to: "approved" },
+  });
+  expect(refused.status()).toBe(403);
+
+  await runAs(page, "Morgan Lee, Sales Manager");
+  await expect(approve).toBeEnabled();
+  await expect(page.locator("#approve-blocked")).toHaveCount(0);
+  await approve.click();
+  await expect(page.getByRole("button", { name: "Sign" })).toBeVisible();
+});
+
 test.describe("ownership", () => {
   const load = (page: Page) => page.request.post("/api/v1/samples", { data: { kind: "deals" } });
 
