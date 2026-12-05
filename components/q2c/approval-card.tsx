@@ -47,7 +47,7 @@ export function ApprovalCard({
   /** True when a contract was generated from the order (decisions are refused then). */
   locked?: boolean;
 }) {
-  const { can, why } = useAccess();
+  const { why } = useAccess();
   const state = approvalState(order);
   const lines = approvalLines(order);
   const [comment, setComment] = useState("");
@@ -130,8 +130,8 @@ export function ApprovalCard({
                 <Button
                   size="sm"
                   onClick={() => void act("approve")}
-                  disabled={busy || !can("order:approve")}
-                  title={why("order:approve")}
+                  disabled={busy}
+                  blockedReason={why("order:approve")}
                 >
                   Approve
                 </Button>
@@ -139,8 +139,8 @@ export function ApprovalCard({
                   size="sm"
                   variant="outline"
                   onClick={() => void act("reject")}
-                  disabled={busy || !can("order:approve")}
-                  title={why("order:approve")}
+                  disabled={busy}
+                  blockedReason={why("order:approve")}
                 >
                   Reject
                 </Button>
@@ -149,8 +149,8 @@ export function ApprovalCard({
               <Button
                 size="sm"
                 onClick={() => void act("request")}
-                disabled={busy || !can("order:edit")}
-                title={why("order:edit")}
+                disabled={busy}
+                blockedReason={why("order:edit")}
               >
                 Request approval
               </Button>

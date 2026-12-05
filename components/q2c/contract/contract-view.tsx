@@ -249,8 +249,9 @@ export function ContractView({
             {contract.status === "draft" ? (
               <Button
                 onClick={() => setShowReview(true)}
-                disabled={busy || dirty || Boolean(whyNotEdit("contract", contract.ownerId))}
-                title={whyNotEdit("contract", contract.ownerId) ?? saveFirst}
+                disabled={busy || dirty}
+                blockedReason={whyNotEdit("contract", contract.ownerId)}
+                title={saveFirst}
                 {...reviewGuide}
               >
                 <Send aria-hidden className="size-4" />
@@ -261,8 +262,9 @@ export function ContractView({
               <Button
                 variant="outline"
                 onClick={() => void signNow()}
-                disabled={busy || dirty || Boolean(whyNotEdit("contract", contract.ownerId))}
-                title={whyNotEdit("contract", contract.ownerId) ?? saveFirst}
+                disabled={busy || dirty}
+                blockedReason={whyNotEdit("contract", contract.ownerId)}
+                title={saveFirst}
               >
                 <PenLine aria-hidden className="size-4" />
                 Send for signature
@@ -284,8 +286,9 @@ export function ContractView({
                 </Button>
                 <Button
                   onClick={() => void transition("approved")}
-                  disabled={busy || dirty || Boolean(approveBlocked)}
-                  title={approveBlocked ?? saveFirst}
+                  disabled={busy || dirty}
+                  blockedReason={approveBlocked}
+                  title={saveFirst}
                   aria-describedby={approveBlocked ? "approve-blocked" : undefined}
                 >
                   Approve
@@ -310,8 +313,7 @@ export function ContractView({
             {contract.status === "active" && contract.kind === "master" ? (
               <Button
                 onClick={() => setShowAmend(true)}
-                disabled={Boolean(whyNotEdit("contract", contract.ownerId))}
-                title={whyNotEdit("contract", contract.ownerId)}
+                blockedReason={whyNotEdit("contract", contract.ownerId)}
                 aria-describedby={
                   whyNotEdit("contract", contract.ownerId) ? "amend-blocked" : undefined
                 }

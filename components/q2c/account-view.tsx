@@ -56,7 +56,7 @@ function validate(f: AccountFields): Errors {
 
 /** One account's record: the editable details on the left, related records and history on the right. */
 export function AccountView({ accountId }: { accountId: string }) {
-  const { can, why, whyNotEdit } = useAccess();
+  const { why, whyNotEdit } = useAccess();
   const router = useRouter();
   const [account, setAccount] = useState<Account | null>(null);
   const orderGuide = useGuideProps(true);
@@ -233,16 +233,16 @@ export function AccountView({ accountId }: { accountId: string }) {
               <Button
                 variant="outline"
                 onClick={regenerate}
-                disabled={disabled || Boolean(whyNotEdit("account", account.ownerId))}
-                title={whyNotEdit("account", account.ownerId)}
+                disabled={disabled}
+                blockedReason={whyNotEdit("account", account.ownerId)}
               >
                 <Dices aria-hidden className="size-4" />
                 Regenerate
               </Button>
               <Button
                 onClick={createOrder}
-                disabled={disabled || !can("order:create")}
-                title={why("order:create")}
+                disabled={disabled}
+                blockedReason={why("order:create")}
                 {...orderGuide}
               >
                 <FilePlus2 aria-hidden className="size-4" />
