@@ -8,6 +8,7 @@ import {
 import { deepestDiscountBps } from "./approval";
 import { repriceLine } from "./lines";
 import type { Order, OrderLine } from "./types";
+import { listOf } from "@/lib/pricing/list";
 
 export type PlanEdit = { lineId: string; adjust: PriceAdjust | null };
 
@@ -129,7 +130,7 @@ function build(
     if (bps === undefined || bps === curBps(l)) {
       net += l.pricing.netTotalMinor;
       cost += l.pricing.costTotalMinor;
-      list += l.pricing.grossListMinor;
+      list += listOf(l.pricing);
       maxBps = Math.max(maxBps, deepestDiscountBps(l));
       continue;
     }
@@ -138,7 +139,7 @@ function build(
     edits.push({ lineId: l.id, adjust: p.adjust });
     net += p.line.pricing.netTotalMinor;
     cost += p.line.pricing.costTotalMinor;
-    list += p.line.pricing.grossListMinor;
+    list += listOf(p.line.pricing);
     maxBps = Math.max(maxBps, deepestDiscountBps(p.line));
     const m = marginOf(p.line.pricing.netTotalMinor, p.line.pricing.costTotalMinor);
     if (m !== null && m < floorBps) below++;
@@ -279,7 +280,7 @@ export interface WonDeal {
 
 /** Summarize a signed order as a prior won deal (money in the order's own currency). */
 export function toWonDeal(o: Order, account: string): WonDeal {
-  const list = o.lines.reduce((a, l) => a + l.pricing.grossListMinor, 0);
+  const list = o.lines.reduce((a, l) => a + listOf(l.pricing), 0);
   const net = o.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
   return {
     orderNumber: o.number,

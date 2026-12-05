@@ -109,6 +109,12 @@ export interface PricedLine {
   selection?: Record<string, string[]>;
   /** List plus adders, before ramp/uplift and discounts. */
   grossListMinor: number;
+  /**
+   * List after the ramp or uplift schedule: what this term costs before any discount, and what savings
+   * are measured from. Equal to `grossListMinor` for products without a schedule. Lines stored before
+   * this field existed lack it; read it with `listOf`.
+   */
+  scheduledListMinor?: number;
   netTotalMinor: number;
   rebateMinor: number;
   effectiveNetTotalMinor: number;

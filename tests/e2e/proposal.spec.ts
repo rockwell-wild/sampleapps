@@ -69,3 +69,19 @@ test("a proposal with an unapproved discount cannot be accepted", async ({ page 
   await expect(page.getByRole("button", { name: "Accept and continue" })).toBeDisabled();
   await expect(page.getByRole("note")).toContainText("waiting on approval");
 });
+
+test("an uplift line with no discount shows no saving on the proposal (P2-10)", async ({
+  page,
+}) => {
+  await page.goto("/quote-to-cash/account");
+  await expect(page.getByLabel("Company name")).not.toHaveValue("");
+  const accountId = /acc_[a-z0-9]{8}/.exec(page.url())![0];
+  const order = await (await page.request.post("/api/v1/orders", { data: { accountId } })).json();
+  await page.request.post(`/api/v1/orders/${order.id}/lines`, {
+    data: { productId: "tidewell-vault", qty: 5, termMonths: 48 },
+  });
+  await page.goto(`/quote-to-cash/orders/${order.id}/proposal`);
+  await expect(page.getByText("Tidewell").first()).toBeVisible();
+  await expect(page.getByTestId("proposal-saving")).toHaveCount(0);
+  await expect(page.getByText(/You save -/)).toHaveCount(0);
+});

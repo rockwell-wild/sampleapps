@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { getProduct, localizeProduct, PRODUCTS } from "@/lib/catalog";
 import type { Currency } from "@/lib/money";
 import { priceLine, type PriceInput, type PricedLine } from "@/lib/pricing";
+import { listOf } from "@/lib/pricing/list";
 
 const AS_OF = "2026-12-02";
 const price = (
@@ -214,6 +215,34 @@ describe("ramp deal", () => {
     const l = ok(priceLine(p, "USD", { qty: 100, termMonths: 36, asOf: AS_OF }));
     expect(l.schedule.map((r) => r.unitListMinor)).toEqual([11_520, 12_960, 14_400]);
     expect(l.costTotalMinor).toBe(4_200 * 100 * 3);
+  });
+});
+
+describe("scheduled list: what savings are measured from (P2-10)", () => {
+  it("an uplift line with no discount saves nothing, though its gross list is lower than net", () => {
+    const l = ok(price("tidewell-vault", { qty: 5, termMonths: 48 }));
+    expect(l.grossListMinor).toBeLessThan(l.netTotalMinor);
+    expect(l.scheduledListMinor).toBe(l.netTotalMinor);
+    expect(listOf(l) - l.netTotalMinor).toBe(0);
+  });
+
+  it("a ramp line's list is the ramped amount, and a discount saves from there", () => {
+    const l = ok(price("tidewell-growth", { qty: 200, termMonths: 36 }));
+    expect(l.scheduledListMinor).toBe(6_480_000);
+    const d = ok(
+      price("tidewell-growth", {
+        qty: 200,
+        termMonths: 36,
+        adjust: { discountBps: 1000, discountReason: "Competitive" },
+      }),
+    );
+    expect(listOf(d) - d.netTotalMinor).toBe(648_000);
+  });
+
+  it("equals the gross list without a schedule, and older stored lines fall back to it", () => {
+    const l = ok(price("marlowe-care", { qty: 250, termMonths: 12 }));
+    expect(l.scheduledListMinor).toBe(l.grossListMinor);
+    expect(listOf({ grossListMinor: 123 })).toBe(123);
   });
 });
 
