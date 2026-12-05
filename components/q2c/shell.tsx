@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import {
   Boxes,
   FileSignature,
@@ -14,7 +14,7 @@ import {
   Trash2,
   ListOrdered,
   PackageCheck,
-  RotateCcw,
+  RefreshCw,
   UserRound,
   Wrench,
   ClipboardCheck,
@@ -131,10 +131,10 @@ function NavLink({
 export function QtcShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [resetting, setResetting] = useState(false);
-  const [resetError, setResetError] = useState<string | null>(null);
+  const [epoch, setEpoch] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const settings = useSettings();
-  const { access, can } = useAccess();
+  const { access, can, reload } = useAccess();
   const phone = usePhone();
   const navItems = useNavItems().filter((i) => {
     const need = navPermission(i.key);
@@ -143,24 +143,13 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
   const panelInsets = usePanelInsets();
   const insets = settings.apiPanel ? panelInsets : undefined;
 
-  async function reset() {
-    if (
-      !window.confirm(
-        "Reset to blank? This deletes every record in your session, including the example data. Other visitors are not affected.",
-      )
-    )
-      return;
-    setResetting(true);
-    setResetError(null);
-    try {
-      await apiFetch("/api/v1/session/reset", { method: "POST" });
-      // Full reload so every client-side cache and component state starts fresh.
-      if (pathname === "/quote-to-cash/accounts") window.location.reload();
-      else router.push("/quote-to-cash/accounts");
-    } catch (e) {
-      setResetError(e instanceof Error ? e.message : "Reset failed");
-      setResetting(false);
-    }
+  /** Refetches what is on screen: remounts the page content (every view loads its own data) and the access state. */
+  function refresh() {
+    setRefreshing(true);
+    setEpoch((n) => n + 1);
+    router.refresh();
+    void reload();
+    window.setTimeout(() => setRefreshing(false), 600);
   }
 
   return (
@@ -199,11 +188,6 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="glass sticky top-0 z-30 flex print:hidden flex-wrap items-center justify-end gap-3 border-b border-border px-4 py-2 sm:px-6">
-          {resetError ? (
-            <p role="alert" className="text-sm text-danger">
-              {resetError}
-            </p>
-          ) : null}
           {phone ? null : <RunAs access={access} />}
           <CommandPalette />
           <Button
@@ -217,9 +201,15 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
           </Button>
           <AboutDrawer app="q2c" iconOnlyOnPhone />
           {settings.assistant ? <ChatToggle /> : null}
-          <Button variant="outline" size="sm" onClick={reset} disabled={resetting}>
-            <RotateCcw aria-hidden className="size-4" />
-            <span className="max-sm:sr-only">Reset to blank</span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={refresh}
+            disabled={refreshing}
+            data-testid="refresh-records"
+          >
+            <RefreshCw aria-hidden className={cn("size-4", refreshing && "animate-spin")} />
+            <span className="max-sm:sr-only">Refresh</span>
           </Button>
         </div>
         <div className="print:hidden">
@@ -232,7 +222,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
           <JourneyBar />
         </div>
         <main id="main" className="min-w-0 flex-1 px-6 py-8 pb-24 print:p-0">
-          {children}
+          <Fragment key={epoch}>{children}</Fragment>
         </main>
       </div>
       <div className="print:hidden">

@@ -242,3 +242,14 @@ test.describe("empty states", () => {
     await expect(box.getByRole("button")).toHaveCount(0);
   });
 });
+
+test("Refresh in the top bar pulls in a record created elsewhere", async ({ page }) => {
+  await page.goto("/quote-to-cash/accounts");
+  await expect(page.getByTestId("refresh-records")).toHaveCount(1);
+  const res = await page.request.post("/api/v1/accounts", { data: {} });
+  expect(res.ok()).toBe(true);
+  const created = (await res.json()) as { id: string; name: string };
+  await expect(page.getByText(created.name)).toHaveCount(0);
+  await page.getByTestId("refresh-records").click();
+  await expect(page.getByText(created.name).first()).toBeVisible();
+});

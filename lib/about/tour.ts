@@ -29,7 +29,7 @@ export const TOURS: TourDef[] = [
       {
         id: "samples",
         title: "Look at the example data, or start blank",
-        body: "Overview is a dashboard of reports: pipeline, closed-won deals and discounting, filterable by industry, account and date, with drill-down. Customize copies it so you can add components, and Reports has a builder for tabular, summary and matrix reports over any object, with charts and Excel export. Use Reset to blank in the top bar to wipe your own session and start empty (nobody else is affected); Settings can load the examples back, including a 240 line order.",
+        body: "Overview is a dashboard of reports: pipeline, closed-won deals and discounting, filterable by industry, account and date, with drill-down. Customize copies it so you can add components, and Reports has a builder for tabular, summary and matrix reports over any object, with charts and Excel export. Use Reset to blank in Settings to wipe your own session and start empty (nobody else is affected); Settings can also load the examples back, including a 240 line order.",
         href: "/quote-to-cash",
         cta: "Open Overview",
         seconds: 25,

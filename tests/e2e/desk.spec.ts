@@ -331,6 +331,8 @@ test.describe("3D desk configurator", () => {
     await expect(viewer).toHaveAttribute("data-mode", "3d");
     const canvas = page.getByTestId("desk-canvas").locator("canvas");
     await expect(canvas).toBeVisible();
+    // data-light is written on the first frame, so the context listeners are attached by then
+    await expect(canvas).toHaveAttribute("data-light", /.+/);
     await page.getByTestId("scene-picker").getByRole("button", { name: "Home office" }).click();
     const lost = await canvas.evaluate((el) => {
       const gl =
