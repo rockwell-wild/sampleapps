@@ -111,6 +111,26 @@ export async function signContract(
     const order = await getRecord<Order>(ctx, "order", c.orderId);
     if (!order) throw new ApiError(404, "not_found", "Order not found");
     await createAssetsForOrder(ctx, order, c, c.effectiveDate);
+    // Signing a renewal closes the contract it renews to further renewals.
+    const renewed = order.renewsContractId
+      ? await getRecord<Contract>(ctx, "contract", order.renewsContractId)
+      : null;
+    if (renewed && !renewed.renewedByContractId)
+      await putRecord(
+        ctx,
+        "contract",
+        {
+          ...renewed,
+          renewedByContractId: c.id,
+          audit: [
+            ...renewed.audit,
+            auditEvent("renewed", `Renewed by ${c.number} from ${c.effectiveDate}`, "System", t),
+          ],
+          rev: renewed.rev + 1,
+          updatedAt: t,
+        } satisfies Contract,
+        false,
+      );
     await putRecord(
       ctx,
       "order",

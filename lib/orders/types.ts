@@ -36,6 +36,11 @@ export interface Order {
   contractId?: string | null;
   /** Set on a renewal quote: the signed contract it renews. */
   renewsContractId?: string;
+  /**
+   * Renewal orders: the day the new term starts, which is the day the renewed term ends (term ends
+   * are exclusive), or today when it has already ended. The renewal contract takes effect on it.
+   */
+  startsOn?: string;
   lines: OrderLine[];
   /** Discount approval history, oldest first. */
   approvals?: ApprovalEntry[];
