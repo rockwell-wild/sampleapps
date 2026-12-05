@@ -44,6 +44,27 @@ export function newId(prefix: string): string {
 }
 
 /**
+ * A stable id for a record that is defined by other records (an asset is one line of one contract),
+ * so writing it twice, by a retry or a repeated request, replaces it instead of adding a copy.
+ * FNV-1a over the seed, in the same alphabet and length as `newId`.
+ */
+export function derivedId(prefix: string, seed: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < seed.length; i++) {
+    const c = seed.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ c, 0x811c9dc5) >>> 0;
+  }
+  let s = "";
+  for (let i = 0; i < 8; i++) {
+    const n = i < 4 ? h1 >>> (i * 8) : h2 >>> ((i - 4) * 8);
+    s += ((n & 0xff) % 36).toString(36);
+  }
+  return `${prefix}_${s}`;
+}
+
+/**
  * Soft deletion: a record in the recycle bin carries `deletedAt` (and `deletedVia`, the id of the record
  * whose deletion took it along). Normal reads treat such a record as absent, so every endpoint and the
  * assistant return "not found" for it without further checks. Only the bin endpoints read it back.

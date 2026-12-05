@@ -1,4 +1,5 @@
 import "server-only";
+import { withLock } from "@/lib/data/lock";
 import { z } from "zod";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
@@ -97,35 +98,37 @@ export const decideChatAction = defineEndpoint({
   method: "POST",
   path: "/api/v1/chat/actions/:id",
   input: z.strictObject({ decision: z.enum(["confirm", "cancel"]) }),
-  async run(ctx, input) {
-    const a = await getPending(ctx.store, ctx.sid, ctx.params.id!);
-    if (!a) throw notFound("Action");
-    if (a.status !== "pending") {
-      throw new ApiError(
-        409,
-        `already_${a.status}`,
-        a.status === "expired"
-          ? "This confirmation has expired. Ask the assistant again."
-          : `This action was already ${a.status}.`,
-        view(a),
+  run: (ctx, input) =>
+    withLock(ctx, `action:${ctx.params.id}`, async () => {
+      const a = await getPending(ctx.store, ctx.sid, ctx.params.id!);
+      if (!a) throw notFound("Action");
+      if (a.status !== "pending") {
+        throw new ApiError(
+          409,
+          `already_${a.status}`,
+          a.status === "expired"
+            ? "This confirmation has expired. Ask the assistant again."
+            : `This action was already ${a.status}.`,
+          view(a),
+        );
+      }
+      if (input.decision === "cancel") {
+        const next: PendingAction = { ...a, status: "cancelled" };
+        await updatePending(ctx.store, ctx.sid, next);
+        return json({ action: view(next), events: [] as ApiLogEvent[] });
+      }
+      // The lock above makes the check and this mark one step; marking first also keeps a later
+      // request from running it again after this one finishes.
+      await updatePending(ctx.store, ctx.sid, { ...a, status: "confirmed" });
+      const events: ApiLogEvent[] = [];
+      const result = await executePending(
+        { sid: ctx.sid, did: ctx.did, ip: ctx.ip, store: ctx.store, emit: (e) => events.push(e) },
+        a,
       );
-    }
-    if (input.decision === "cancel") {
-      const next: PendingAction = { ...a, status: "cancelled" };
+      const next: PendingAction = result.ok
+        ? { ...a, status: "confirmed", card: result.card }
+        : { ...a, status: "failed", error: result.error };
       await updatePending(ctx.store, ctx.sid, next);
-      return json({ action: view(next), events: [] as ApiLogEvent[] });
-    }
-    // Mark first so a double click cannot run it twice.
-    await updatePending(ctx.store, ctx.sid, { ...a, status: "confirmed" });
-    const events: ApiLogEvent[] = [];
-    const result = await executePending(
-      { sid: ctx.sid, did: ctx.did, ip: ctx.ip, store: ctx.store, emit: (e) => events.push(e) },
-      a,
-    );
-    const next: PendingAction = result.ok
-      ? { ...a, status: "confirmed", card: result.card }
-      : { ...a, status: "failed", error: result.error };
-    await updatePending(ctx.store, ctx.sid, next);
-    return json({ action: view(next), events });
-  },
+      return json({ action: view(next), events });
+    }),
 });

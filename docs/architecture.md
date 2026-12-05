@@ -13,6 +13,7 @@ One Next.js App Router project on Vercel. `proxy.ts` mints a signed anonymous se
 - `lib/api/client.ts`: the single UI fetch wrapper; records every call in the API log store for the developer panel.
 - `lib/store`: Upstash Redis or in-memory. `lib/rate-limit`: Upstash sliding window or in-memory, centralized policies in `policies.ts`.
 - `lib/rng`: seeded deterministic RNG.
+- Racing requests (two tabs, two devices on a shared workspace, a click and an assistant confirm, a retry): every guard that reads, checks and then writes runs inside `withLock` (`lib/data/lock.ts`), a per-workspace `SET NX EX` lock released by compare-and-delete. A second caller gets `409 in_progress` instead of passing the same check. Locks: `order:<id>` for contract generation and every signature on the order (master or amendment, since both change its asset ledger), `contract:<id>` for starting an amendment or a renewal, `amendment:<id>` for its contract, `action:<id>` for an assistant confirmation. Join codes are redeemed with `GETDEL`. Asset ids are derived from contract and line (`derivedId`), so a repeated write replaces instead of duplicating.
 
 ## Pricing engine (`lib/pricing`)
 
