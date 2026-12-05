@@ -3,6 +3,7 @@ import { checkBotId } from "botid/server";
 import { z } from "zod";
 import { clientIp, readBodyLimited } from "@/lib/api/endpoint";
 import { ApiError } from "@/lib/api/errors";
+import { assertJsonContentType, assertSameOrigin } from "@/lib/api/request-guard";
 import { consume } from "@/lib/rate-limit";
 import { BODY_LIMITS, type PolicyName } from "@/lib/rate-limit/policies";
 import { resolveSession } from "@/lib/session/server";
@@ -82,6 +83,13 @@ export async function admit(req: Request, requestId: string): Promise<Admitted> 
 
   const ip = clientIp(req);
   await limit("apiIp", ip);
+  try {
+    assertSameOrigin(req);
+    assertJsonContentType(req);
+  } catch (e) {
+    if (e instanceof ApiError) throw new Refusal(e.status, e.code, e.message);
+    throw e;
+  }
 
   const session = await resolveSession(req);
   if (!session) throw new Refusal(401, "no_session", "No valid session");
