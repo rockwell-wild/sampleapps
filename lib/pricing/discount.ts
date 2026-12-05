@@ -12,3 +12,12 @@ export const effectiveDiscountBps = (adjust: PriceAdjust | null | undefined): nu
   const flat = adjust?.discountBps ?? 0;
   return Math.max(flat, ...(adjust?.periodDiscountBps ?? []).map((p) => stackBps(flat, p)));
 };
+
+/**
+ * The discount a line is approved on: its manual discount stacked with any shortfall of an edited
+ * ramp or uplift against the catalog schedule (`scheduleDiscountBps`, from the priced line).
+ */
+export const lineDiscountBps = (
+  adjust: PriceAdjust | null | undefined,
+  pricing: { scheduleDiscountBps?: number } | null | undefined,
+): number => stackBps(effectiveDiscountBps(adjust), pricing?.scheduleDiscountBps ?? 0);

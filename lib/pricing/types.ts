@@ -67,6 +67,8 @@ export interface InvoiceRow {
 export const APPROVAL_DISCOUNT_BPS = 2000;
 export const MAX_MANUAL_DISCOUNT_BPS = 4000;
 export const MAX_UPLIFT_BPS = 2000;
+/** Each period of an edited ramp commits at least this share of the full quantity (or price). */
+export const RAMP_FLOOR_BPS = 1000;
 
 export type StepKind =
   "list" | "adder" | "ramp" | "uplift" | "volume" | "promo" | "discount" | "net" | "rebate";
@@ -109,6 +111,11 @@ export interface PricedLine {
   selection?: Record<string, string[]>;
   /** List plus adders, before ramp/uplift and discounts. */
   grossListMinor: number;
+  /**
+   * How far an edited ramp or uplift brings the price below the catalog schedule, as a discount in
+   * basis points. It counts toward the approval limit. Absent when there is no shortfall.
+   */
+  scheduleDiscountBps?: number;
   netTotalMinor: number;
   rebateMinor: number;
   effectiveNetTotalMinor: number;
