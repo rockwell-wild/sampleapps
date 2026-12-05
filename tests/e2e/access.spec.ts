@@ -183,4 +183,38 @@ test.describe("ownership", () => {
     await expect(page.getByTestId("as-of")).toContainText("As of");
     await expect(region).not.toHaveText(before);
   });
+
+  test("a manager changes an owner from the record, the assistant is held to the same rule", async ({
+    page,
+  }) => {
+    await page.goto("/quote-to-cash/accounts");
+    expect((await load(page)).ok()).toBe(true);
+    const accounts = (await (await page.request.get("/api/v1/accounts")).json()).data as {
+      id: string;
+      ownerId: string;
+    }[];
+    const acct = accounts[0]!;
+
+    // A rep gets no control, and the assistant is refused.
+    await runAs(page, "Avery Chen, Sales Rep");
+    await page.goto(`/quote-to-cash/accounts/${acct.id}`);
+    await expect(
+      page.getByTestId("record-title").or(page.getByRole("heading").first()),
+    ).toBeVisible();
+    await expect(page.getByTestId("owner-control")).toHaveCount(0);
+    await page.getByTestId("chat-toggle").click();
+    await page.getByLabel("Message the assistant").fill(`reassign ${acct.id} to Riley`);
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(page.getByTestId("chat-drawer")).toContainText("not allowed", { timeout: 15_000 });
+
+    // A manager changes it on the page.
+    await page.getByTestId("chat-toggle").click();
+    await runAs(page, "Morgan Lee, Sales Manager");
+    await page.goto(`/quote-to-cash/accounts/${acct.id}`);
+    const reload = page.waitForEvent("load");
+    await page.getByLabel("Change account owner").selectOption({ label: "Riley Okafor" });
+    await reload;
+    const after = await (await page.request.get(`/api/v1/accounts/${acct.id}`)).json();
+    expect(after.ownerId).toBe("u_rep2");
+  });
 });

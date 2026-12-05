@@ -19,6 +19,7 @@ import dynamic from "next/dynamic";
 import { ScheduleTable, TraceTable } from "@/components/q2c/trace-table";
 import { LinePricingDialog } from "@/components/q2c/line-pricing-dialog";
 import { userName } from "@/lib/access/model";
+import { OwnerControl } from "@/components/q2c/access/owner-control";
 import { DeleteRecord } from "@/components/q2c/delete-record";
 import { SelectBox } from "@/components/ui/select-box";
 import { Badge } from "@/components/ui/badge";
@@ -243,6 +244,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         }
         actions={
           <>
+            <OwnerControl kind="order" id={order.id} ownerId={order.ownerId} />
             <Button asChild variant="outline" size="sm" {...addGuide}>
               <Link href={`/quote-to-cash/catalog?order=${order.id}`}>
                 <Plus aria-hidden className="size-4" /> Add products

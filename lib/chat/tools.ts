@@ -1,3 +1,5 @@
+import { transferOwner } from "@/lib/api/endpoints/transfer";
+import { userName } from "@/lib/access/model";
 import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
@@ -957,6 +959,7 @@ export function buildTools(rc: RunCtx, counter: Counter) {
               data: b.data.slice(-20).map((o) => ({
                 id: o.id,
                 number: o.number,
+                owner: userName(o.ownerId),
                 status: o.status,
                 lines: o.lines.length,
               })),
@@ -975,6 +978,22 @@ export function buildTools(rc: RunCtx, counter: Counter) {
             }));
         }
       }),
+    }),
+
+    change_owner: tool({
+      description:
+        "Give an account, order or contract to another person. Needs the manager or administrator profile. For an account, cascade also moves its orders and contracts. People: u_mgr Morgan Lee (manager), u_rep1 Avery Chen and u_rep2 Riley Okafor (sales reps), u_admin Jordan Reyes (administrator), u_sup Sam Novak (support).",
+      inputSchema: z.strictObject({
+        kind: z.enum(["account", "order", "contract"]),
+        id: z.string().regex(/^[a-z]{3}_[a-z0-9]{8}$/),
+        owner: z.enum(["u_admin", "u_mgr", "u_rep1", "u_rep2", "u_sup"]),
+        cascade: z.boolean().optional(),
+      }),
+      execute: guarded(async (i: { kind: string; id: string; owner: string; cascade?: boolean }) =>
+        call<{ ownerName: string; moved: unknown[] }>(transferOwner, i, {}, (b) => ({
+          data: { owner: b.ownerName, moved: b.moved.length },
+        })),
+      ),
     }),
 
     list_related: tool({

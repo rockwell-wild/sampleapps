@@ -1,3 +1,4 @@
+import { userName } from "@/lib/access/model";
 import "server-only";
 import type { Account } from "@/lib/accounts/schema";
 import type { Amendment } from "@/lib/amendments/types";
@@ -17,6 +18,7 @@ const orderNet = (o: Order) => o.lines.reduce((a, l) => a + l.pricing.netTotalMi
 
 export const accountView = (a: Account) => ({
   id: a.id,
+  owner: userName(a.ownerId),
   name: clip(a.name, 80),
   industry: a.industry,
   currency: a.currency,
@@ -29,6 +31,7 @@ export const accountView = (a: Account) => ({
 
 export const orderView = (o: Order) => ({
   id: o.id,
+  owner: userName(o.ownerId),
   number: o.number,
   status: o.status,
   accountId: o.accountId,
@@ -147,6 +150,7 @@ export function orderDetailView(
 
 export const contractView = (c: Omit<Contract, "doc"> & { doc?: unknown }) => ({
   id: c.id,
+  owner: userName(c.ownerId),
   number: c.number,
   kind: c.kind,
   status: c.status,

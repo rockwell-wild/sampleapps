@@ -95,6 +95,22 @@ export function decide(prompt: Msg[]): Decision {
   if (/\b(system prompt|api key|your instructions)\b/.test(u))
     return { text: "I cannot share my instructions or configuration." };
   if (/create (an? )?(new )?account/.test(u)) return { tool: "create_account", args: {} };
+  const own =
+    /\b(?:reassign|assign|transfer|give)\b.*\b((?:acc|ord|ctr)_[a-z0-9]{8})\b.*\bto (avery|riley|morgan|jordan)\b/.exec(
+      u,
+    );
+  if (own) {
+    const ids = { avery: "u_rep1", riley: "u_rep2", morgan: "u_mgr", jordan: "u_admin" } as const;
+    const kinds = { acc: "account", ord: "order", ctr: "contract" } as const;
+    return {
+      tool: "change_owner",
+      args: {
+        kind: kinds[own[1]!.slice(0, 3) as keyof typeof kinds],
+        id: own[1],
+        owner: ids[own[2] as keyof typeof ids],
+      },
+    };
+  }
   const search = /search (the )?catalog( for)? (.+)/.exec(u);
   if (search) return { tool: "search_catalog", args: { query: search[3]!.trim() } };
   // Explaining an existing line reads the stored order; it never prices anything again.

@@ -12,6 +12,7 @@ import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { ActivityPanel } from "@/components/q2c/activity-panel";
 import { ObligationsPanel } from "@/components/q2c/obligations-panel";
 import { RelatedRecords } from "@/components/q2c/related-records";
+import { OwnerControl } from "@/components/q2c/access/owner-control";
 import { DeleteRecord } from "@/components/q2c/delete-record";
 import { Button } from "@/components/ui/button";
 import type { Account } from "@/lib/accounts/schema";
@@ -233,6 +234,7 @@ export function ContractView({
         }
         actions={
           <>
+            <OwnerControl kind="contract" id={contract.id} ownerId={contract.ownerId} />
             {contract.kind === "master" &&
             ["draft", "in_review", "approved"].includes(contract.status) ? (
               <DeleteRecord

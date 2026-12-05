@@ -78,6 +78,10 @@ const GROUPS: Record<string, { words: RegExp; tools: string[] }> = {
       "run_report",
     ],
   },
+  owner: {
+    words: /\b(owner\w*|owns?|assign\w*|reassign\w*|transfer\w*|belongs?|hand\s?over)\b/i,
+    tools: ["change_owner", "list_records", "list_related"],
+  },
   amend: {
     words: /\b(amend\w*|upgrade|remove|co-?term|renew\w*|assets?|active|reduce|increase)\b/i,
     tools: ["amend_contract", "amend_lines", "list_related"],
@@ -92,6 +96,7 @@ export const KEYWORD_ONLY = [
   "add_to_dashboard",
   "create_custom_object",
   "add_object_record",
+  "change_owner",
 ];
 
 /** Always available and small. */

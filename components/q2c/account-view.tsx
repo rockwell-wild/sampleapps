@@ -12,6 +12,7 @@ import { HistoryPanel } from "@/components/q2c/history-panel";
 import { ActivityPanel } from "@/components/q2c/activity-panel";
 import { ObligationsPanel } from "@/components/q2c/obligations-panel";
 import { RelatedRecords } from "@/components/q2c/related-records";
+import { OwnerControl } from "@/components/q2c/access/owner-control";
 import { DeleteRecord } from "@/components/q2c/delete-record";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -228,6 +229,7 @@ export function AccountView({ accountId }: { accountId: string }) {
           meta={`A fictional customer owned by ${userName(account.ownerId)}. Edit anything, or regenerate a new one.`}
           actions={
             <>
+              <OwnerControl kind="account" id={account.id} ownerId={account.ownerId} />
               <Button
                 variant="outline"
                 onClick={regenerate}
