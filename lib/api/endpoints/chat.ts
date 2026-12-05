@@ -1,5 +1,7 @@
 import "server-only";
 import { withLock } from "@/lib/data/lock";
+import { loadAccess } from "@/lib/access/enforce";
+import { userName } from "@/lib/access/model";
 import { z } from "zod";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
@@ -116,6 +118,25 @@ export const decideChatAction = defineEndpoint({
         const next: PendingAction = { ...a, status: "cancelled" };
         await updatePending(ctx.store, ctx.sid, next);
         return json({ action: view(next), events: [] as ApiLogEvent[] });
+      }
+      // Only whoever asked can confirm: the same device, running as the same person. The action stays
+      // pending, so they can still confirm it, and anyone can cancel it.
+      if (a.did && a.did !== ctx.did)
+        throw new ApiError(
+          409,
+          "wrong_device",
+          "This was asked for on another device. Confirm it there, or ask the assistant again here.",
+          view(a),
+        );
+      if (a.userId) {
+        const now = (await loadAccess(ctx)).state.user;
+        if (now !== a.userId)
+          throw new ApiError(
+            409,
+            "wrong_signer",
+            `This was asked for while running as ${userName(a.userId)}. Switch Run as back to confirm it, or ask the assistant again.`,
+            view(a),
+          );
       }
       const events: ApiLogEvent[] = [];
       const rc = {
