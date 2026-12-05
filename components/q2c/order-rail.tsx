@@ -9,6 +9,7 @@ import { formatMoney } from "@/lib/money";
 import { orderStage, STAGE_LABEL } from "@/lib/orders/stage";
 import type { Order } from "@/lib/orders/types";
 import { useGuide } from "@/lib/q2c/guide";
+import { orderNet } from "@/lib/orders/totals";
 
 /**
  * Shown while configuring for an order: which order, its stage, what is on it and the running total,
@@ -33,7 +34,7 @@ export function OrderRail({ orderId, refreshKey = 0 }: { orderId: string; refres
   }, [orderId, refreshKey, publish]);
 
   if (!order) return null;
-  const net = order.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
+  const net = orderNet(order);
   return (
     <aside
       aria-label={`Order ${order.number}`}

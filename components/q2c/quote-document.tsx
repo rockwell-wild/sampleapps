@@ -14,6 +14,7 @@ import type { Order, OrderLine } from "@/lib/orders/types";
 import { DeskFigure } from "@/components/q2c/desk/desk-figure";
 import { deskVisuals } from "@/lib/desk/order-visual";
 import { listOf } from "@/lib/pricing/list";
+import { totalsOf } from "@/lib/orders/totals";
 
 const VALID_DAYS = 30;
 const SELLER = {
@@ -76,9 +77,7 @@ export function QuoteDocument({ orderId }: { orderId: string }) {
     );
 
   const cur = order.currency;
-  const net = order.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
-  const list = order.lines.reduce((a, l) => a + listOf(l.pricing), 0);
-  const rebate = order.lines.reduce((a, l) => a + l.pricing.rebateMinor, 0);
+  const { net, list, rebate } = totalsOf(order.lines);
   const approval = approvalState(order);
   const pending = approval === "required" || approval === "pending" || approval === "rejected";
   const quoteNo = `QUO-${order.number.replace(/\D/g, "")}`;

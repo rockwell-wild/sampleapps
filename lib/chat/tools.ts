@@ -128,6 +128,7 @@ import {
 } from "./summarize";
 import type { ChatCard, PendingCard, ToolOutput } from "./types";
 import { newId } from "@/lib/data/records";
+import { orderNet } from "@/lib/orders/totals";
 
 const id = (prefix: string) =>
   z.string().regex(new RegExp(`^${prefix}_[a-z0-9]{8}$`), `Expected an id like ${prefix}_xxxxxxxx`);
@@ -741,12 +742,7 @@ export function buildTools(rc: RunCtx, counter: Counter) {
           );
         const hash = await currentDocHash(rc, c.id);
         const order = await readAs<Order>(rc, "order", c.orderId);
-        const net = order
-          ? formatMoney(
-              order.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0),
-              order.currency,
-            )
-          : "n/a";
+        const net = order ? formatMoney(orderNet(order), order.currency) : "n/a";
         return pendingOutput({
           kind: "sign",
           summary: `Sign ${c.number} as ${i.typedName}`,

@@ -4,6 +4,7 @@ import { APPROVAL_DISCOUNT_BPS } from "@/lib/pricing/types";
 import { APPROVAL_REVIEW_DISCOUNT_BPS } from "@/lib/contracts/approval-rule";
 import { deepestDiscountBps } from "./approval";
 import type { Order, OrderLine } from "./types";
+import { marginBps, totalsOf } from "@/lib/orders/totals";
 
 export interface Outcome {
   netMinor: number;
@@ -15,13 +16,10 @@ export interface Outcome {
   reasons: string[];
 }
 
-const settle = (lines: OrderLine[]): { net: number; cost: number } => ({
-  net: lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0),
-  cost: lines.reduce((a, l) => a + l.pricing.costTotalMinor, 0),
-});
-
-const margin = (net: number, cost: number) =>
-  net > 0 ? Math.round(((net - cost) / net) * 10_000) : null;
+const settle = (lines: OrderLine[]): { net: number; cost: number } => {
+  const { net, cost } = totalsOf(lines);
+  return { net, cost };
+};
 
 /** The outcome for an order exactly as it stands. */
 export function currentOutcome(order: Order): Outcome {
@@ -31,7 +29,7 @@ export function currentOutcome(order: Order): Outcome {
   return {
     netMinor: net,
     costMinor: cost,
-    marginBps: margin(net, cost),
+    marginBps: marginBps(net, cost),
     path: deepest > APPROVAL_DISCOUNT_BPS ? "approval" : rule.required ? "review" : "none",
     reasons: rule.reasons,
   };
@@ -62,7 +60,7 @@ export function whatIf(order: Order, discountBps: number): Outcome | null {
   return {
     netMinor: net,
     costMinor: cost,
-    marginBps: margin(net, cost),
+    marginBps: marginBps(net, cost),
     path: discountBps > APPROVAL_DISCOUNT_BPS ? "approval" : rule.required ? "review" : "none",
     reasons: rule.reasons,
   };
