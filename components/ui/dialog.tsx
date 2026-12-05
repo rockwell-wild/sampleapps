@@ -27,6 +27,14 @@ export function Dialog({
     if (open && !d.open) d.showModal();
     if (!open && d.open) d.close();
   }, [open]);
+  // A parent that unmounts the dialog while it is open (instead of setting open to false) must not
+  // leave a closed-over modal behind: close it so the page stops being inert.
+  useEffect(() => {
+    const d = ref.current;
+    return () => {
+      if (d?.open) d.close();
+    };
+  }, []);
   return (
     <dialog
       ref={ref}
