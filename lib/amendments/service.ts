@@ -77,6 +77,8 @@ export async function applyAmendment(
           termEnd: plan.termEnd,
           customerType: account.customerType,
           origin: { type: "amendment", id: amendment.id },
+          netMinor: plan.netMinor,
+          netBasisDays: plan.netBasisDays,
         });
         asset.revisions.push({
           at: t,
@@ -127,7 +129,7 @@ export async function applyAmendment(
             configSummary: product
               ? summarizeSelection(product, plan.pricing.selection ?? asset.config ?? undefined)
               : asset.configSummary,
-            netPriceMinor: plan.pricing.netTotalMinor,
+            netPriceMinor: plan.netMinor,
             pricing: plan.pricing,
             revisions: [
               ...asset.revisions,
@@ -141,7 +143,7 @@ export async function applyAmendment(
                 qtyBefore: asset.qty,
                 qtyAfter: plan.pricing.qty,
                 netBeforeMinor: asset.netPriceMinor,
-                netAfterMinor: plan.pricing.netTotalMinor,
+                netAfterMinor: plan.netMinor,
               },
             ],
             updatedAt: t,

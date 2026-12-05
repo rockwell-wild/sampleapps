@@ -523,6 +523,37 @@ describe("amend line items (assets ledger, delta, proration, sign)", () => {
     expect(stale.status).toBe(422); // already removed
   });
 
+  it("a co-termed add removed the same day credits exactly what it charged (P1-6)", async () => {
+    const { contract, a } = await linesAmendment();
+    async function signAmendment(id: string) {
+      const gen = await call(
+        ep.createAmendmentContract,
+        "POST",
+        `/api/v1/amendments/${id}/contract`,
+        undefined,
+        { id },
+      );
+      await tr(gen.body.contract.id, "in_review");
+      expect((await sign((await tr(gen.body.contract.id, "approved")).body)).status).toBe(200);
+    }
+    const add = await patch(a.id, {
+      ops: [{ op: "add", productId: "pinecrest-workflow", qty: 10, termMonths: 12, coTerm: true }],
+    });
+    const charged = add.body.delta.totalMinor;
+    expect(charged).toBeGreaterThan(0);
+    await signAmendment(a.id);
+
+    const added = (await assetsOf()).find((x) => x.productId === "pinecrest-workflow");
+    // The ledger holds what the co-termed period costs, not the 12-month price.
+    expect(added.netPriceMinor).toBe(charged);
+    expect(added.netBasisDays).toBe(365);
+
+    const b = (await amend(contract.id, { mode: "lines" })).body;
+    const rm = await patch(b.id, { ops: [{ op: "remove", assetId: added.id }] });
+    expect(rm.status).toBe(200);
+    expect(rm.body.delta.totalMinor).toBe(-charged);
+  });
+
   it("cannot create an empty amendment contract", async () => {
     const { a } = await linesAmendment();
     expect(

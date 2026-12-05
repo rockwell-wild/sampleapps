@@ -33,8 +33,13 @@ export interface Asset {
   /** Null for one-time products (no term). */
   termEnd: string | null;
   currency: Currency;
-  /** Full-term net price at the current qty and configuration. */
+  /** Full-term net price at the current qty and configuration, for this asset's own term. */
   netPriceMinor: number;
+  /**
+   * Co-termed assets: `pricing` is a 12-month price, and covers this many days (365). `netPriceMinor`
+   * is that price scaled to the asset's own, shorter term, which is what was charged.
+   */
+  netBasisDays?: number;
   customerType: CustomerType;
   status: "active" | "removed";
   origin: { type: "order" | "amendment"; id: string };

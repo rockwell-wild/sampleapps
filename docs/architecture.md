@@ -102,7 +102,7 @@ Price and model update in the same React render because both derive from one `se
 Proration rules (all integer math, rounded half away from zero, days not months):
 
 - remove, change quantity or upgrade a recurring asset: `(new full-term net - old full-term net) x remainingDays / termDays`, so only the unexpired part of the term is charged or credited;
-- add with co-term: the 12-month net of the new item `x remainingDays / 365`, ending with the latest recurring end date on the contract;
+- add with co-term: the 12-month net of the new item `x remainingDays / 365`, ending with the latest recurring end date on the contract. That prorated amount is stored as the asset's full-term net (with `netBasisDays: 365`), so removing it the same day credits exactly what it charged and a later quantity change scales the 12-month price the same way;
 - add without co-term: the full new-term net;
 - hardware is never prorated: it can be added or increased, not removed.
 

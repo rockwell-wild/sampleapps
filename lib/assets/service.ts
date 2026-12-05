@@ -25,6 +25,9 @@ export function buildAsset(args: {
   termEnd?: string | null;
   customerType: Asset["customerType"];
   origin: Asset["origin"];
+  /** What the term costs when `pricing` covers a different period (co-termed adds). */
+  netMinor?: number;
+  netBasisDays?: number;
 }): Asset {
   const product = getProduct(args.productId);
   const t = now();
@@ -50,7 +53,8 @@ export function buildAsset(args: {
           ? addMonths(args.termStart, args.pricing.termMonths)
           : null,
     currency: args.pricing.currency,
-    netPriceMinor: args.pricing.netTotalMinor,
+    netPriceMinor: args.netMinor ?? args.pricing.netTotalMinor,
+    ...(args.netBasisDays ? { netBasisDays: args.netBasisDays } : {}),
     customerType: args.customerType,
     status: "active",
     origin: args.origin,

@@ -15,6 +15,8 @@ import type { AmendmentDelta, AmendmentOp, DeltaLine } from "./types";
  *  - remove / changeQty / upgrade on a recurring asset: delta = (new full-term net - old full-term net)
  *    x remainingDays / termDays, i.e. only the unexpired part of the term is charged or credited.
  *  - add with co-term: the 12-month net of the new item x remainingDays / 365 (a 365-day year basis).
+ *    That prorated amount is the asset's full-term net, so removing it the same day credits exactly
+ *    what was charged, and a later change scales the 12-month price the same way.
  *  - add without co-term: the full new-term net.
  *  - one-time (hardware) items are never prorated; they can only be added or increased.
  *
@@ -39,9 +41,13 @@ export type OpPlan =
       pricing: PricedLine;
       termStart: string;
       termEnd: string | null;
+      /** The asset's full-term net: the prorated amount when co-termed. */
+      netMinor: number;
+      /** Co-termed: the days `pricing` covers (365). */
+      netBasisDays?: number;
     }
   | { kind: "remove"; assetId: string }
-  | { kind: "update"; assetId: string; pricing: PricedLine };
+  | { kind: "update"; assetId: string; pricing: PricedLine; netMinor: number };
 
 export type DeltaResult =
   | { ok: true; delta: AmendmentDelta; plans: Array<OpPlan | undefined> }
@@ -49,6 +55,27 @@ export type DeltaResult =
 
 const sel = (s: Selection | Record<string, string[]> | undefined): Selection | undefined =>
   s as Selection | undefined;
+
+/**
+ * The days an asset's `pricing` covers when they differ from its own term (co-termed adds). Assets
+ * co-termed before `netBasisDays` was stored are recognised by a term that is not their priced length.
+ */
+function basisDays(a: Asset): number | undefined {
+  if (a.netBasisDays) return a.netBasisDays;
+  const coTermed =
+    a.origin.type === "amendment" &&
+    a.termEnd !== null &&
+    a.termMonths > 0 &&
+    addMonths(a.termStart, a.termMonths) !== a.termEnd;
+  return coTermed ? YEAR_DAYS : undefined;
+}
+
+/** What the asset's whole term costs. Older co-termed assets stored the 12-month price instead. */
+function ledgerNet(a: Asset, totalDays: number): number {
+  return !a.netBasisDays && basisDays(a)
+    ? mulDiv(a.netPriceMinor, totalDays, YEAR_DAYS)
+    : a.netPriceMinor;
+}
 
 export function computeDelta({
   assets,
@@ -109,6 +136,8 @@ export function computeDelta({
           pricing: r,
           termStart: effectiveDate,
           termEnd: coTermEnd,
+          netMinor: prorated,
+          netBasisDays: YEAR_DAYS,
         };
         return;
       }
@@ -142,6 +171,7 @@ export function computeDelta({
         pricing: r,
         termStart: effectiveDate,
         termEnd: product.billing === "annual" ? addMonths(effectiveDate, op.termMonths) : null,
+        netMinor: r.netTotalMinor,
       };
       return;
     }
@@ -168,7 +198,8 @@ export function computeDelta({
     if (op.op === "remove") {
       if (!isRecurring)
         return err(`${asset.productName} is delivered hardware and cannot be removed`);
-      const credit = -mulDiv(asset.netPriceMinor, remaining, total);
+      const net = ledgerNet(asset, total);
+      const credit = -mulDiv(net, remaining, total);
       lines.push({
         opIndex: i,
         kind: "removed",
@@ -179,7 +210,7 @@ export function computeDelta({
         qtyAfter: 0,
         proration: { remainingDays: remaining, totalDays: total },
         deltaMinor: credit,
-        note: `Credit ${money(asset.netPriceMinor)} x ${remaining}/${total} days remaining`,
+        note: `Credit ${money(net)} x ${remaining}/${total} days remaining`,
       });
       plans[i] = { kind: "remove", assetId: asset.id };
       return;
@@ -216,11 +247,15 @@ export function computeDelta({
         deltaMinor: r.netTotalMinor - asset.netPriceMinor,
         note: "One-time, not prorated",
       });
-      plans[i] = { kind: "update", assetId: asset.id, pricing: r };
+      plans[i] = { kind: "update", assetId: asset.id, pricing: r, netMinor: r.netTotalMinor };
       return;
     }
-    const oldRemaining = mulDiv(asset.netPriceMinor, remaining, total);
-    const newRemaining = mulDiv(r.netTotalMinor, remaining, total);
+    // A co-termed asset's price covers a year; its full-term net is that price over its own term.
+    const basis = basisDays(asset);
+    const newFullTerm = basis ? mulDiv(r.netTotalMinor, total, basis) : r.netTotalMinor;
+    const oldNet = ledgerNet(asset, total);
+    const oldRemaining = mulDiv(oldNet, remaining, total);
+    const newRemaining = mulDiv(newFullTerm, remaining, total);
     lines.push({
       opIndex: i,
       kind: "changed",
@@ -234,9 +269,9 @@ export function computeDelta({
       qtyAfter: newQty,
       proration: { remainingDays: remaining, totalDays: total },
       deltaMinor: newRemaining - oldRemaining,
-      note: `(${money(r.netTotalMinor)} - ${money(asset.netPriceMinor)}) x ${remaining}/${total} days remaining`,
+      note: `(${money(newFullTerm)} - ${money(oldNet)}) x ${remaining}/${total} days remaining`,
     });
-    plans[i] = { kind: "update", assetId: asset.id, pricing: r };
+    plans[i] = { kind: "update", assetId: asset.id, pricing: r, netMinor: newFullTerm };
   });
 
   if (errors.length) return { ok: false, errors };
