@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadExamples } from "@/components/q2c/load-examples";
 import { userName } from "@/lib/access/model";
 import { useAccess } from "@/components/q2c/access/use-access";
 import Link from "next/link";
@@ -202,13 +203,9 @@ export function AccountsList() {
         </p>
       ) : null}
       {rows && rows.length === 0 ? (
-        <p className="mt-4 text-muted-foreground" data-testid="accounts-empty">
-          No accounts yet. Choose New account to create one, or load example data in{" "}
-          <Link href="/quote-to-cash/settings" className="text-link underline">
-            Settings
-          </Link>
-          .
-        </p>
+        <div className="mt-4" data-testid="accounts-empty">
+          <LoadExamples lead="No accounts yet. Choose New account to create one." />
+        </div>
       ) : null}
       {rows && rows.length > 0 ? (
         <DataList

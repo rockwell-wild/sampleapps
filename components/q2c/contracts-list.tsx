@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadExamples } from "@/components/q2c/load-examples";
 import { userName } from "@/lib/access/model";
 import { useAccess } from "@/components/q2c/access/use-access";
 import { StatusChip } from "@/components/ui/status-chip";
@@ -116,6 +117,11 @@ export function ContractsList() {
           </Link>{" "}
           with at least one line and choose &ldquo;Generate contract&rdquo;.
         </p>
+      ) : null}
+      {rows && rows.length === 0 ? (
+        <div className="mt-3">
+          <LoadExamples lead="Or start from examples." />
+        </div>
       ) : null}
       {rows && rows.length > 0 ? (
         <DataList

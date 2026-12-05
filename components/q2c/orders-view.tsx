@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadExamples } from "@/components/q2c/load-examples";
 import { userName } from "@/lib/access/model";
 import { useAccess } from "@/components/q2c/access/use-access";
 import { StatusChip } from "@/components/ui/status-chip";
@@ -137,6 +138,11 @@ export function OrdersView() {
           </Link>
           .
         </p>
+      ) : null}
+      {orders && orders.length === 0 ? (
+        <div className="mt-3">
+          <LoadExamples lead="Or start from examples." />
+        </div>
       ) : null}
       {orders && byCurrency.size > 1 ? (
         <dl

@@ -101,6 +101,29 @@ test("overview, reports and admin stills", async ({ page }) => {
   await page.waitForTimeout(800);
   await page.screenshot({ path: path.join(OUT, "admin-workflows.png") });
 
+  await page.request.post("/api/v1/access/permission-sets", {
+    data: {
+      name: "Can export",
+      description: "Lets a rep download all data.",
+      permissions: ["data:export"],
+    },
+  });
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await page.goto("/quote-to-cash/admin/access");
+  await expect(page.getByTestId("people")).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: path.join(OUT, "access.png") });
+
+  // As a rep: the owner column, My orders, and the Run as banner.
+  await page.request.put("/api/v1/access", { data: { user: "u_rep1", sets: [] } });
+  await page.setViewportSize({ width: 1100, height: 860 });
+  await page.goto("/quote-to-cash/orders");
+  await expect(page.getByTestId("orders-table")).toBeVisible();
+  await page.getByTestId("mine-toggle").click();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: path.join(OUT, "my-orders.png") });
+  await page.request.put("/api/v1/access", { data: { user: "u_admin", sets: [] } });
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/quote-to-cash");
   await expect(page.getByRole("region", { name: "Open pipeline" })).toBeVisible();
