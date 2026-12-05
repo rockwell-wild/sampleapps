@@ -66,9 +66,9 @@ test("pricing sheet: hundreds of lines, in-place edits, bulk discount, filters, 
   // sort by net, descending
   await page.getByRole("button", { name: "Net" }).click();
   await page.getByRole("button", { name: /^Net/ }).click();
-  // The sheet's own header (it has a column index); an open ramp panel has a "Net" column too.
+  // Scoped to the grid: a line's ramp panel, when open, has its own "Net" column header.
   await expect(
-    page.locator('[role="columnheader"][aria-colindex]').filter({ hasText: /^Net/ }),
+    page.getByTestId("pricing-grid").getByRole("columnheader", { name: /Net/ }),
   ).toHaveAttribute("aria-sort", "descending");
 
   // paste import, with a bad row rejected as a whole
