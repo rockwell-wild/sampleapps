@@ -25,6 +25,7 @@ export interface Admitted {
   requestId: string;
   ip: string;
   sid: string;
+  did: string;
   store: Store;
   message: string;
   context: PageContext | undefined;
@@ -130,5 +131,14 @@ export async function admit(req: Request, requestId: string): Promise<Admitted> 
       { reason: reservation.reason },
     );
   }
-  return { requestId, ip, sid: session.sid, store, message, context, reservation };
+  return {
+    requestId,
+    ip,
+    sid: session.sid,
+    did: session.did,
+    store,
+    message,
+    context,
+    reservation,
+  };
 }

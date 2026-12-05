@@ -6,6 +6,7 @@ import { getStore, NotConfiguredError, type Store } from "@/lib/store";
 import { resolveSession } from "@/lib/session/server";
 import { authorize } from "@/lib/access/enforce";
 import { ensureBootstrapped } from "@/lib/seed/bootstrap";
+import { markWrite } from "@/lib/workspace";
 import { ApiError } from "./errors";
 import {
   HEADER_REQUEST_ID,
@@ -18,6 +19,8 @@ import {
 export interface HandlerCtx {
   requestId: string;
   sid: string;
+  /** The browser making the call (empty for internal calls). Run as is kept per device. */
+  did?: string;
   ip: string;
   source: ApiSource;
   /** Set when automation (a flow) acts on the visitor's behalf, so field history says so. */
@@ -33,6 +36,8 @@ export interface HandlerCtx {
 export interface HandlerResult<T = unknown> {
   status: number;
   body: T;
+  /** Raw Set-Cookie header values (used only when a device moves to another workspace). */
+  cookies?: string[];
 }
 
 export const json = <T>(body: T, status = 200): HandlerResult<T> => ({ status, body });
@@ -143,18 +148,23 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
     const source: ApiSource = req.headers.get(HEADER_SOURCE) === "chatbot" ? "chatbot" : "ui";
     let rl: LimitResult | null = null;
 
-    const respond = (status: number, body: unknown, extra: Record<string, string> = {}) =>
-      new Response(JSON.stringify(body), {
-        status,
-        headers: {
-          "content-type": "application/json; charset=utf-8",
-          "cache-control": "no-store",
-          [HEADER_REQUEST_ID]: requestId,
-          "server-timing": `app;dur=${Date.now() - started}`,
-          ...rateHeaders(rl),
-          ...extra,
-        },
+    const respond = (
+      status: number,
+      body: unknown,
+      extra: Record<string, string> = {},
+      cookies: string[] = [],
+    ) => {
+      const headers = new Headers({
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        [HEADER_REQUEST_ID]: requestId,
+        "server-timing": `app;dur=${Date.now() - started}`,
+        ...rateHeaders(rl),
+        ...extra,
       });
+      for (const c of cookies) headers.append("set-cookie", c);
+      return new Response(JSON.stringify(body), { status, headers });
+    };
 
     try {
       const ip = clientIp(req);
@@ -170,8 +180,12 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
         const created = await consume("sessionCreateIp", ip);
         if (!created.ok) throw tooMany("sessionCreateIp", created);
       }
-      const sLimit = await consume("apiSession", session.sid);
-      if (!sLimit.ok) throw tooMany("apiSession", sLimit);
+      // The shared-workspace poll has its own per-device budget, so it cannot eat the session's.
+      const polling = def.name === "workspace.status";
+      const sLimit = polling
+        ? await consume("workspacePoll", `${session.sid}:${session.did}`)
+        : await consume("apiSession", session.sid);
+      if (!sLimit.ok) throw tooMany(polling ? "workspacePoll" : "apiSession", sLimit);
       if (isWrite) {
         const wLimit = await consume("apiWriteSession", session.sid);
         if (!wLimit.ok) throw tooMany("apiWriteSession", wLimit);
@@ -215,6 +229,7 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
       const ctx: HandlerCtx = {
         requestId,
         sid: session.sid,
+        did: session.did,
         ip,
         source,
         store: getStore(),
@@ -223,7 +238,9 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
       if (def.name !== "session.reset") await ensureBootstrapped(ctx);
       await authorize(ctx, def.name);
       const result = await def.run(ctx, input as never);
-      return respond(result.status, result.body);
+      if (isWrite && result.status < 400 && !def.name.startsWith("workspace."))
+        await markWrite(ctx).catch(() => {});
+      return respond(result.status, result.body, {}, result.cookies);
     } catch (err) {
       if (err instanceof ApiError) {
         const body: ApiErrorBody = {
@@ -282,6 +299,7 @@ export async function invoke<S extends z.ZodType | undefined, O>(
     const full = { ...ctx, source: "chatbot" as const };
     await authorize(full, def.name);
     result = await def.run(full, input as never);
+    if (def.method !== "GET" && result.status < 400) await markWrite(full).catch(() => {});
   } catch (err) {
     const e = err instanceof ApiError ? err : new ApiError(500, "internal_error", "Internal error");
     result = {

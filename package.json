@@ -40,6 +40,7 @@
     "prosemirror-tables": "^1.8.5",
     "prosemirror-transform": "^1.12.7",
     "prosemirror-view": "^1.44.0",
+    "qrcode-generator": "^2.0.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "recharts": "^3.11.3",

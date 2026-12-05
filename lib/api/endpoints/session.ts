@@ -2,6 +2,7 @@ import "server-only";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
 import { markBlank } from "@/lib/seed/bootstrap";
 import { SESSION_TTL_SECONDS } from "@/lib/session/sign";
+import { markShared } from "@/lib/workspace";
 
 /** GET /api/v1/session: confirms the anonymous session and reports its TTL. */
 export const getSession = defineEndpoint({
@@ -26,8 +27,11 @@ export const resetSession = defineEndpoint({
   method: "POST",
   path: "/api/v1/session/reset",
   async run(ctx) {
+    // A shared workspace stays shared: the other devices see it go blank instead of losing the link.
+    const shared = (await ctx.store.hget(`s:${ctx.sid}:meta`, "shared")) === "1";
     await ctx.store.deleteByPrefix(`s:${ctx.sid}:`);
     await markBlank(ctx);
+    if (shared) await markShared(ctx);
     return json({ ok: true });
   },
 });

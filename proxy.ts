@@ -1,5 +1,7 @@
 import { NextResponse, after, type NextRequest } from "next/server";
 import {
+  DEVICE_COOKIE,
+  DEVICE_ID_RE,
   SESSION_COOKIE,
   SESSION_TTL_SECONDS,
   newSessionId,
@@ -20,6 +22,7 @@ import { appCsp, cspHeaderName, themeScriptSource } from "@/lib/csp";
 export async function proxy(req: NextRequest) {
   const requestHeaders = new Headers(req.headers);
   requestHeaders.delete("x-sid-new");
+  requestHeaders.delete("x-did-new");
   const requestId = req.headers.get("x-request-id") ?? crypto.randomUUID();
   requestHeaders.set("x-request-id", requestId);
 
@@ -52,6 +55,12 @@ export async function proxy(req: NextRequest) {
     }
   }
 
+  let deviceCookie: string | null = null;
+  if (hasSession && !DEVICE_ID_RE.test(req.cookies.get(DEVICE_COOKIE)?.value ?? "")) {
+    deviceCookie = newSessionId();
+    requestHeaders.set("x-did-new", deviceCookie);
+  }
+
   // A brand-new visitor opening a page: start loading their sample data now, so it is ready (or nearly)
   // by the time the app makes its first API call.
   const newSid = requestHeaders.get("x-sid-new");
@@ -72,6 +81,15 @@ export async function proxy(req: NextRequest) {
       sameSite: "lax",
       path: "/",
       maxAge: SESSION_TTL_SECONDS,
+    });
+  }
+  if (deviceCookie) {
+    res.cookies.set(DEVICE_COOKIE, deviceCookie, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
     });
   }
   return res;

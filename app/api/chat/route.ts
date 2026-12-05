@@ -66,7 +66,7 @@ export async function POST(req: Request): Promise<Response> {
       { status: 500, headers: { ...HEADERS, "x-request-id": requestId } },
     );
   }
-  const { ip, sid, store, message, context, reservation } = admitted;
+  const { ip, sid, did, store, message, context, reservation } = admitted;
 
   try {
     const sent = await countMessage(store, sid);
@@ -114,6 +114,7 @@ export async function POST(req: Request): Promise<Response> {
         const tools = buildTools(
           {
             sid,
+            did,
             ip,
             store,
             emit: (e) => writer.write({ type: "data-apilog", data: e, transient: true }),

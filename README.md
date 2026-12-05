@@ -11,7 +11,7 @@ Each app has an **About this app** drawer with an architecture diagram, the stac
 
 ## What to look at in 5 minutes
 
-Everything is fictional and each visitor gets their own session, so click freely. Reset to blank is under Settings in Quote-to-Cash, and Refresh in the top bar reloads the records on screen. Three paths, in order of how much they show:
+Everything is fictional and each visitor gets their own session, so click freely. Settings also has Devices: share a workspace with a code or QR so a phone and a laptop (or two people, each with their own Run as) work on the same records and notes, live. Reset to blank is under Settings in Quote-to-Cash, and Refresh in the top bar reloads the records on screen. Three paths, in order of how much they show:
 
 ![The golden path: account, proposal order, desk configurator with room scenes, deal health, customer view, CRM sync, contract](docs/media/golden-path.gif)
 

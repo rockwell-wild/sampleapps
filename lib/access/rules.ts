@@ -12,6 +12,11 @@ export const RULES: Record<string, Rule> = {
   "session.reset": null,
   "access.get": null,
   "access.put": null,
+  // Sharing a workspace with another device is the visitor's own demo plumbing, like Run as.
+  "workspace.status": null,
+  "workspace.share": null,
+  "workspace.join": null,
+  "workspace.leave": null,
   "catalog.search": null,
   "catalog.get": null,
   "catalog.configure": null,

@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
-import { ACCESS_ID, loadAccess, type StoredPermset } from "@/lib/access/enforce";
+import { accessIdFor, loadAccess, type StoredPermset } from "@/lib/access/enforce";
 import {
   ALL_PERMISSIONS,
   MAX_ASSIGNED_SETS,
@@ -74,12 +74,12 @@ export const putAccess = defineEndpoint({
     const known = new Set((await loadAccess(ctx)).sets.map((s) => s.id));
     const sets = [...new Set(input.sets)].filter((id) => known.has(id));
     if (user.id === DEFAULT_ACCESS.user && sets.length === 0)
-      await deleteRecord(ctx, "access", ACCESS_ID);
+      await deleteRecord(ctx, "access", accessIdFor(ctx));
     else
       await putRecord(
         ctx,
         "access",
-        { id: ACCESS_ID, createdAt: now(), profile, user: user.id, sets },
+        { id: accessIdFor(ctx), createdAt: now(), profile, user: user.id, sets },
         false,
       );
     return json(await view(ctx));

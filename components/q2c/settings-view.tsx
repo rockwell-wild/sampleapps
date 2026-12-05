@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { Download, Globe, Handshake, RotateCcw, Table2 } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
+import { DevicesCard } from "@/components/q2c/workspace/devices-card";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api/client";
 import { updateSettings, useSettings, type Settings } from "@/lib/q2c/settings";
@@ -340,6 +341,12 @@ export function SettingsView() {
               </p>
             ) : null}
           </div>
+        </Card>
+        <Card
+          title="Devices"
+          hint="Open the same records and notes on your phone and laptop, or demo two people at once. Each device keeps its own Run as, so one can be a rep and the other a manager."
+        >
+          <DevicesCard />
         </Card>
         <Card
           title="Reset to blank"

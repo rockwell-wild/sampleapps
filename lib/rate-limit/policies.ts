@@ -16,6 +16,10 @@ export const POLICIES = {
   apiWriteSession: { limit: 30, windowSeconds: 60 },
   /** Minting new anonymous sessions, per IP. */
   sessionCreateIp: { limit: 10, windowSeconds: 3600 },
+  /** Joining a workspace with a code, per IP: the code space is large, but guessing is still capped. */
+  workspaceJoin: { limit: 10, windowSeconds: 600 },
+  /** The shared-workspace poll, per device. Kept apart from apiSession so polling cannot starve real work. */
+  workspacePoll: { limit: 40, windowSeconds: 60 },
   /** Chatbot, per IP. */
   chatIpHour: { limit: 10, windowSeconds: 3600 },
   chatIpDay: { limit: 40, windowSeconds: 86400 },

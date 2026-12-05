@@ -37,6 +37,9 @@ import { CommandPalette } from "@/components/q2c/command-palette";
 import { RunAs, RunAsBanner, usePhone } from "@/components/q2c/access/run-as";
 import { useAccess } from "@/components/q2c/access/use-access";
 import { Toaster } from "@/components/q2c/toaster";
+import { useWorkspaceSync } from "@/components/q2c/workspace/use-workspace";
+import { WorkspaceStrip } from "@/components/q2c/workspace/workspace-strip";
+import { useToasts } from "@/lib/q2c/toasts";
 import { useSettings } from "@/lib/q2c/settings";
 import { cn } from "@/lib/utils";
 
@@ -152,6 +155,14 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
     window.setTimeout(() => setRefreshing(false), 600);
   }
 
+  // Another device changed something: refetch quietly and say so.
+  useWorkspaceSync(() => {
+    setEpoch((n) => n + 1);
+    router.refresh();
+    void reload();
+    useToasts.getState().push({ message: "Updated from another device." });
+  });
+
   return (
     <div className="flex min-h-[calc(100vh-4rem)] flex-1 flex-col md:flex-row" style={insets}>
       <aside className="border-b border-border print:hidden md:sticky md:top-0 md:max-h-screen md:w-56 md:shrink-0 md:self-start md:overflow-y-auto md:border-b-0 md:border-r">
@@ -219,6 +230,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
             </div>
           ) : null}
           <RunAsBanner access={access} />
+          <WorkspaceStrip />
           <JourneyBar />
         </div>
         <main id="main" className="min-w-0 flex-1 px-6 py-8 pb-24 print:p-0">
