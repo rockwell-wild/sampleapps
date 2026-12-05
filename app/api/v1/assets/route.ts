@@ -1,4 +1,4 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { listAssets } from "@/lib/api/endpoints/assets";
 
-export const GET = toRoute(listAssets);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({ GET: listAssets });

@@ -1,5 +1,7 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { createObligationEndpoint, listObligations } from "@/lib/api/endpoints/obligations";
 
-export const GET = toRoute(listObligations);
-export const POST = toRoute(createObligationEndpoint);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({
+  GET: listObligations,
+  POST: createObligationEndpoint,
+});

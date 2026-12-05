@@ -1,6 +1,8 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { deleteDashboard, getDashboard, patchDashboard } from "@/lib/api/endpoints/dashboards";
 
-export const GET = toRoute(getDashboard);
-export const PATCH = toRoute(patchDashboard);
-export const DELETE = toRoute(deleteDashboard);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({
+  GET: getDashboard,
+  PATCH: patchDashboard,
+  DELETE: deleteDashboard,
+});

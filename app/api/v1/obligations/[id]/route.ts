@@ -1,5 +1,7 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { deleteObligation, patchObligation } from "@/lib/api/endpoints/obligations";
 
-export const DELETE = toRoute(deleteObligation);
-export const PATCH = toRoute(patchObligation);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({
+  PATCH: patchObligation,
+  DELETE: deleteObligation,
+});

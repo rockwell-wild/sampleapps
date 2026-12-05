@@ -1,4 +1,4 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { transferOwner } from "@/lib/api/endpoints/transfer";
 
-export const POST = toRoute(transferOwner);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({ POST: transferOwner });

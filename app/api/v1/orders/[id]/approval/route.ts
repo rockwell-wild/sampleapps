@@ -1,4 +1,6 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { decideOrderApproval } from "@/lib/api/endpoints/orders";
 
-export const POST = toRoute(decideOrderApproval);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({
+  POST: decideOrderApproval,
+});
