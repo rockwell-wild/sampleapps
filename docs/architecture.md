@@ -160,6 +160,8 @@ A permission is `<resource>:<action>` (resources: accounts, orders, contracts, a
 
 **Limits, stated plainly.** Run as is open to every profile on purpose (the visitor owns the demo and needs a way back), so it is a simulation of a user, not a security boundary. There is no field-level security and no record sharing or ownership; those are the next layer. Workflows run as the system and are not restricted by the profile that triggered them. In the browser, `useAccess` hides sidebar items and the Admin link, and `apiFetch` shows the server's reason as a toast for any refused write.
 
+**Bundle weight.** Measured on a production build (raw JS per route, headless Chromium): every page shares about 480KB (React, Next, a small client). Recharts is a 439KB chunk, so column, line and donut charts load it through `next/dynamic` (`plot-chart.tsx`, `ssr: false`) after the page is usable; bars, funnels, gauges and metrics are plain HTML and need none of it. That took the report builder from 1,279KB to 795KB on first load. The 3D desk (three.js, about 550KB) loads only on the configurator, and the AI SDK and ProseMirror only on the assistant and contract pages.
+
 ## Assistant (`app/api/chat`, `lib/chat`, `components/q2c/chat`)
 
 A tool-calling chatbot built with the Vercel AI SDK (v7) and the direct `@ai-sdk/groq` provider, authenticated with `GROQ_API_KEY`. The key is read in one server-only function (`lib/chat/model.ts`), never logged, never sent to the browser, and never included in a response.
