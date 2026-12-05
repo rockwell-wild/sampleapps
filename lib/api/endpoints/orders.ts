@@ -14,7 +14,7 @@ import {
 } from "@/lib/orders/approval";
 import { assertDraft, buildLine, repriceLine } from "@/lib/orders/lines";
 import { smartPrice, solveTarget, toWonDeal, type SmartEvidence } from "@/lib/orders/price-plan";
-import { need } from "@/lib/access/enforce";
+import { assertOwner, need } from "@/lib/access/enforce";
 import { adjustSchema, groupName, lineInputSchema } from "./schemas";
 
 const now = () => new Date().toISOString();
@@ -334,6 +334,8 @@ export const decideOrderApproval = defineEndpoint({
     await need(ctx, input.action === "request" ? "order:edit" : "order:approve");
     const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
     if (!order) throw notFound("Order");
+    // Asking for approval is a change to the order, so it takes its owner (or a manager).
+    if (input.action === "request") await assertOwner(ctx, "order", order);
     await assertDraft(ctx, order);
     const state = approvalState(order);
     const allowed =

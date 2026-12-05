@@ -252,3 +252,99 @@ describe("amendments follow the owner of the contract they amend (P1-9)", () => 
     expect((await tr(ac.id, "in_review")).status).toBe(200);
   });
 });
+
+describe("records made from a colleague's deal (P2-11)", () => {
+  const draft = async (user: string, discountBps = 0) => {
+    await as(user);
+    const a = await newAccount();
+    const o = (await call(ep.createOrder, "POST", "/api/v1/orders", { accountId: a.id })).body;
+    const withLine = (
+      await call(
+        ep.addOrderLine,
+        "POST",
+        `/api/v1/orders/${o.id}/lines`,
+        { productId: "pinecrest-analytics", qty: 10, termMonths: 12 },
+        { id: o.id },
+      )
+    ).body;
+    if (discountBps)
+      await call(
+        ep.adjustOrderLine,
+        "PATCH",
+        `/api/v1/orders/${o.id}/lines/${withLine.lines[0].id}`,
+        { discountBps, discountReason: "Competitive" },
+        { id: o.id, lineId: withLine.lines[0].id },
+      );
+    return o;
+  };
+  const generate = (orderId: string) =>
+    call(ep.createContract, "POST", "/api/v1/contracts", { orderId });
+  const request = (id: string) =>
+    call(
+      ep.decideOrderApproval,
+      "POST",
+      `/api/v1/orders/${id}/approval`,
+      { action: "request" },
+      { id },
+    );
+
+  it("only the order's owner or a manager can ask for approval", async () => {
+    const o = await draft("u_rep1", 2500);
+    await as("u_rep2");
+    const r = await request(o.id);
+    expect(r.status).toBe(403);
+    expect(r.body.error.message).toMatch(/belongs to Avery Chen/);
+    await as("u_rep1");
+    expect((await request(o.id)).status).toBe(200);
+  });
+
+  it("a rep cannot generate a contract from a colleague's order; a manager's belongs to the owner", async () => {
+    const o = await draft("u_rep1");
+    await as("u_rep2");
+    expect((await generate(o.id)).status).toBe(403);
+    await as("u_mgr");
+    const c = await generate(o.id);
+    expect(c.status).toBe(201);
+    expect(c.body.ownerId).toBe("u_rep1");
+  });
+
+  it("a rep cannot renew a colleague's contract; a manager's renewal belongs to the owner", async () => {
+    const o = await draft("u_rep1");
+    const c = (await generate(o.id)).body;
+    const tr = (to: string) =>
+      call(
+        ep.transitionContract,
+        "POST",
+        `/api/v1/contracts/${c.id}/transition`,
+        { to },
+        {
+          id: c.id,
+        },
+      );
+    await tr("in_review");
+    const ready = (await tr("approved")).body;
+    expect(
+      (
+        await call(
+          ep.signContractEndpoint,
+          "POST",
+          `/api/v1/contracts/${c.id}/sign`,
+          {
+            typedName: "Pat Example",
+            consent: true,
+            documentHash: await hashDocument(parseDoc(ready.doc).toJSON()),
+          },
+          { id: c.id },
+        )
+      ).status,
+    ).toBe(200);
+    const renew = () =>
+      call(ep.startRenewal, "POST", `/api/v1/contracts/${c.id}/renewal`, {}, { id: c.id });
+    await as("u_rep2");
+    expect((await renew()).status).toBe(403);
+    await as("u_mgr");
+    const r = await renew();
+    expect(r.status).toBe(201);
+    expect(r.body.ownerId).toBe("u_rep1");
+  });
+});
