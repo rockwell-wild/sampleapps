@@ -325,7 +325,14 @@ export function ContractView({
             {contract.status === "active" &&
             contract.kind === "master" &&
             !contract.renewedByContractId ? (
-              <Button variant="outline" onClick={() => setShowRenew(true)}>
+              <Button
+                variant="outline"
+                onClick={() => setShowRenew(true)}
+                blockedReason={whyNotEdit("contract", contract.ownerId)}
+                aria-describedby={
+                  whyNotEdit("contract", contract.ownerId) ? "amend-blocked" : undefined
+                }
+              >
                 <RefreshCw aria-hidden className="size-4" />
                 Renew
               </Button>
@@ -349,8 +356,8 @@ export function ContractView({
       contract.kind === "master" &&
       whyNotEdit("contract", contract.ownerId) ? (
         <p id="amend-blocked" className="mt-3 text-sm text-muted-foreground">
-          {whyNotEdit("contract", contract.ownerId)} An amendment changes the assets this contract
-          created.
+          {whyNotEdit("contract", contract.ownerId)} Amending changes the assets this contract
+          created, and renewing starts its next term.
         </p>
       ) : null}
       {contract.status === "in_review" && approveBlocked ? (

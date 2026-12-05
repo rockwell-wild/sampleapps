@@ -10,6 +10,7 @@ import type { Order } from "@/lib/orders/types";
 import type { PricedLine } from "@/lib/pricing/types";
 import { CHAT } from "./config";
 import type { ChatCard } from "./types";
+import { listOf } from "@/lib/pricing/list";
 
 /** Compact views of records for the model and the chat cards. Documents and traces never go to the model. */
 
@@ -60,7 +61,7 @@ function lineDetail(o: Order, l: Order["lines"][number], trace: number | null | 
     sku: l.sku,
     qty: l.qty,
     termMonths: l.termMonths,
-    list: formatMoney(p.grossListMinor, o.currency),
+    list: formatMoney(listOf(p), o.currency),
     net: formatMoney(p.netTotalMinor, o.currency),
     ...(p.rebateMinor ? { effectiveNet: formatMoney(p.effectiveNetTotalMinor, o.currency) } : {}),
     ...(l.adjust?.discountBps
@@ -191,7 +192,7 @@ export const quoteView = (r: PricedLine) => ({
   currency: r.currency,
   qty: r.qty,
   termMonths: r.termMonths,
-  list: formatMoney(r.grossListMinor, r.currency),
+  list: formatMoney(listOf(r), r.currency),
   net: formatMoney(r.netTotalMinor, r.currency),
   rebate: r.rebateMinor ? formatMoney(r.rebateMinor, r.currency) : null,
   effectiveNet: formatMoney(r.effectiveNetTotalMinor, r.currency),
@@ -274,7 +275,7 @@ export const quoteCard = (r: PricedLine, name: string): ChatCard => ({
   title: `Price for ${name}`,
   subtitle: `${r.qty} unit${r.qty === 1 ? "" : "s"}${r.termMonths ? `, ${r.termMonths} months` : ""}`,
   facts: [
-    `List ${formatMoney(r.grossListMinor, r.currency)}`,
+    `List ${formatMoney(listOf(r), r.currency)}`,
     `Net ${formatMoney(r.netTotalMinor, r.currency)}`,
     ...(r.rebateMinor
       ? [`Effective after rebate ${formatMoney(r.effectiveNetTotalMinor, r.currency)}`]

@@ -8,6 +8,7 @@ import { authorize } from "@/lib/access/enforce";
 import { ensureBootstrapped } from "@/lib/seed/bootstrap";
 import { markWrite } from "@/lib/workspace";
 import { ApiError } from "./errors";
+import { assertJsonContentType, assertSameOrigin } from "./request-guard";
 import {
   HEADER_REQUEST_ID,
   HEADER_SOURCE,
@@ -172,6 +173,7 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
       const ipLimit = await consume("apiIp", ip);
       rl = ipLimit;
       if (!ipLimit.ok) throw tooMany("apiIp", ipLimit);
+      assertSameOrigin(req);
 
       const session = await resolveSession(req);
       if (!session) throw new ApiError(401, "no_session", "No valid session");
@@ -197,6 +199,7 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
       } else {
         const text = await readBodyLimited(req, def.maxBodyBytes ?? BODY_LIMITS.default);
         if (text !== null) {
+          assertJsonContentType(req);
           try {
             raw = JSON.parse(text);
           } catch {

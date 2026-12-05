@@ -1,6 +1,6 @@
 import "server-only";
 import { formatMoney } from "@/lib/money";
-import { effectiveDiscountBps } from "@/lib/pricing/discount";
+import { lineDiscountBps } from "@/lib/pricing/discount";
 import { APPROVAL_DISCOUNT_BPS } from "@/lib/pricing/types";
 import { repriceLine } from "./lines";
 import type { Order, OrderLine } from "./types";
@@ -56,7 +56,7 @@ export function planDiscount(
       continue;
     }
     edits.push({ lineId: l.id, adjust });
-    deepest = Math.max(deepest, effectiveDiscountBps(adjust));
+    deepest = Math.max(deepest, lineDiscountBps(adjust, r.line.pricing));
     netBefore += l.pricing.netTotalMinor;
     netAfter += r.line.pricing.netTotalMinor;
     if (r.line.pricing.netTotalMinor < r.line.pricing.costTotalMinor) belowCost++;

@@ -1,4 +1,4 @@
-import { effectiveDiscountBps } from "@/lib/pricing/discount";
+import { lineDiscountBps } from "@/lib/pricing/discount";
 import { APPROVAL_DISCOUNT_BPS } from "@/lib/pricing/types";
 import type { Order, OrderLine } from "./types";
 
@@ -18,8 +18,11 @@ export type ApprovalState = "not_required" | "required" | "pending" | "approved"
 export const MAX_APPROVAL_ENTRIES = 40;
 export const APPROVAL_COMMENT_MAX = 300;
 
-/** The deepest effective discount on the line (line discount stacked with any period discount). */
-export const deepestDiscountBps = (l: OrderLine): number => effectiveDiscountBps(l.adjust);
+/**
+ * The deepest effective discount on the line: line discount stacked with any period discount, and with
+ * any shortfall of an edited ramp or uplift against the catalog schedule.
+ */
+export const deepestDiscountBps = (l: OrderLine): number => lineDiscountBps(l.adjust, l.pricing);
 
 /** Index of the ramp period with the deepest period discount, or -1 when no period discount applies. */
 export const deepestPeriodIndex = (l: OrderLine): number => {

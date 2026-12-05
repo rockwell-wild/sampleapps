@@ -530,6 +530,38 @@ describe("amend line items (assets ledger, delta, proration, sign)", () => {
     expect((await patch(a.id, { ops: [], rev: 99 })).body.error.code).toBe("conflict");
   });
 
+  it("the effective date falls within the contract term (P2-7)", async () => {
+    const { a, by, assets } = await linesAmendment();
+    const start = assets.map((x) => x.termStart).sort()[0]!;
+    const end = assets
+      .map((x) => x.termEnd)
+      .filter(Boolean)
+      .sort()
+      .at(-1)!;
+    const ops = [
+      { op: "add", productId: "pinecrest-workflow", qty: 10, termMonths: 12, coTerm: true },
+      { op: "changeQty", assetId: by("pinecrest-analytics").id, qty: 150 },
+    ];
+    for (const [effectiveDate, msg] of [
+      ["2020-01-01", `before the contract took effect on ${start}`],
+      [end, `before the contract term ends on ${end}`],
+      ["2099-01-01", `before the contract term ends on ${end}`],
+    ] as const) {
+      const r = await patch(a.id, { ops, effectiveDate });
+      expect(r.status, effectiveDate).toBe(422);
+      expect(r.body.error.details.errors, effectiveDate).toEqual([expect.stringContaining(msg)]);
+    }
+    expect((await patch(a.id, { ops, effectiveDate: start })).status).toBe(200);
+  });
+
+  it("a new amendment cannot start outside the contract term (P2-7)", async () => {
+    const { contract } = await activeContract();
+    const r = await amend(contract.id, { mode: "terms", effectiveDate: "2020-01-01" });
+    expect(r.status).toBe(422);
+    expect(r.body.error.code).toBe("invalid_amendment");
+    expect((await amend(contract.id, { mode: "terms" })).status).toBe(201);
+  });
+
   it("generates an amendment document listing the changes, then applies them on signature", async () => {
     const { contract, a, by } = await linesAmendment();
     const analytics = by("pinecrest-analytics");

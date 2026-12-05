@@ -57,6 +57,13 @@ export interface PendingAction {
   args: Record<string, unknown>;
   /** Document hash the user was shown (sign only); must still match on confirm. */
   docHash?: string;
+  /**
+   * Who asked: the device and the person it ran as. Only they can confirm, so on a shared workspace a
+   * colleague cannot confirm (and be recorded as having asked for) someone else's signature. Absent on
+   * actions stored before this was kept.
+   */
+  did?: string;
+  userId?: string;
   createdAt: string;
   expiresAt: string;
   card?: ChatCard;

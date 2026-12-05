@@ -15,6 +15,7 @@ import { deskVisuals } from "@/lib/desk/order-visual";
 import { formatMoney } from "@/lib/money";
 import { APPROVAL_LABEL, approvalState, canGenerateContract } from "@/lib/orders/approval";
 import type { Order } from "@/lib/orders/types";
+import { listOf } from "@/lib/pricing/list";
 
 /**
  * The proposal as the buyer would see it: what they are getting, the price, and two choices.
@@ -65,7 +66,7 @@ export function ProposalView({ orderId }: { orderId: string }) {
     );
 
   const net = order.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
-  const list = order.lines.reduce((a, l) => a + l.pricing.grossListMinor, 0);
+  const list = order.lines.reduce((a, l) => a + listOf(l.pricing), 0);
   const visuals = deskVisuals(order.lines);
   const ready = order.lines.length > 0 && canGenerateContract(order);
 
@@ -169,7 +170,7 @@ export function ProposalView({ orderId }: { orderId: string }) {
             ))}
           </ul>
           <dl className="mt-3 ml-auto grid max-w-xs gap-1">
-            {list !== net ? (
+            {list > net ? (
               <div className="flex justify-between gap-6 text-muted-foreground">
                 <dt>You save</dt>
                 <dd className="tabular-nums" data-testid="proposal-saving">

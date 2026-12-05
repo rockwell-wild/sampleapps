@@ -13,6 +13,7 @@ import { APPROVAL_LABEL, approvalState, discountSummary } from "@/lib/orders/app
 import type { Order, OrderLine } from "@/lib/orders/types";
 import { DeskFigure } from "@/components/q2c/desk/desk-figure";
 import { deskVisuals } from "@/lib/desk/order-visual";
+import { listOf } from "@/lib/pricing/list";
 
 const VALID_DAYS = 30;
 const SELLER = {
@@ -76,7 +77,7 @@ export function QuoteDocument({ orderId }: { orderId: string }) {
 
   const cur = order.currency;
   const net = order.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
-  const list = order.lines.reduce((a, l) => a + l.pricing.grossListMinor, 0);
+  const list = order.lines.reduce((a, l) => a + listOf(l.pricing), 0);
   const rebate = order.lines.reduce((a, l) => a + l.pricing.rebateMinor, 0);
   const approval = approvalState(order);
   const pending = approval === "required" || approval === "pending" || approval === "rejected";
@@ -226,7 +227,7 @@ export function QuoteDocument({ orderId }: { orderId: string }) {
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">{term(l)}</td>
                   <td className="px-3 py-2 text-right tabular-nums">
-                    {formatMoney(l.pricing.grossListMinor, cur)}
+                    {formatMoney(listOf(l.pricing), cur)}
                   </td>
                   <td className="py-2 pl-3 text-right font-medium tabular-nums">
                     {formatMoney(l.pricing.netTotalMinor, cur)}

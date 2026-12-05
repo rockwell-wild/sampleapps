@@ -128,6 +128,15 @@ export const getObject = defineEndpoint({
   },
 });
 
+/** The values that belong to one of `fields`. */
+function currentValues(
+  fields: ObjectDef["fields"],
+  values: ObjectRecord["values"],
+): ObjectRecord["values"] {
+  const ids = new Set(fields.map((f) => f.id));
+  return Object.fromEntries(Object.entries(values).filter(([k]) => ids.has(k)));
+}
+
 export const patchObject = defineEndpoint({
   name: "objects.patch",
   method: "PATCH",
@@ -165,6 +174,15 @@ export const patchObject = defineEndpoint({
       updatedAt: now(),
     };
     await putRecord(ctx, "objdef", next, false);
+    // Values of a removed field go with it, so the object's records stay editable.
+    const kept = new Set(fields.map((f) => f.id));
+    if (def.fields.some((f) => !kept.has(f.id))) {
+      const recs = (await listRecords<ObjectRecord>(ctx, "objrec")).filter(
+        (r) => r.objectId === def.id && Object.keys(r.values).some((k) => !kept.has(k)),
+      );
+      for (const r of recs)
+        await putRecord(ctx, "objrec", { ...r, values: currentValues(fields, r.values) }, false);
+    }
     return json(next);
   },
 });
@@ -288,7 +306,8 @@ export const patchObjectRecord = defineEndpoint({
     if (input.name === undefined && input.values === undefined)
       throw new ApiError(422, "validation_failed", "Nothing to change");
     const def = await loadObject(ctx, rec.objectId);
-    const merged = { ...rec.values, ...(input.values ?? {}) };
+    // Stored values of a field removed before removal cleaned them up are dropped, not rejected.
+    const merged = { ...currentValues(def.fields, rec.values), ...(input.values ?? {}) };
     const { values, errors } = validateValues(def.fields, merged);
     if (Object.keys(errors).length) invalid(errors);
     await checkLookups(ctx, def, values);

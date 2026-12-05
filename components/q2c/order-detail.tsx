@@ -40,6 +40,7 @@ import { useGuideProps } from "@/components/q2c/guide-cue";
 import { formatBps, formatMoney } from "@/lib/money";
 import type { Order } from "@/lib/orders/types";
 import { useQtcUi } from "@/lib/q2c/store";
+import { useAccess } from "@/components/q2c/access/use-access";
 
 const termsLabel = (o: Order) => {
   const t = [...new Set(o.lines.map((l) => l.termMonths))];
@@ -62,6 +63,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const showMargin = useQtcUi((s) => s.showMargin);
   const router = useRouter();
   const [generating, setGenerating] = useState(false);
+  const { why, whyNotEdit } = useAccess();
   const [pricingLine, setPricingLine] = useState<string | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -211,6 +213,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         Loading order…
       </p>
     );
+
+  // Generating locks the order, so the server asks for its owner (or a manager) and contract:create.
+  const generateBlocked = why("contract:create") ?? whyNotEdit("order", order.ownerId);
 
   // Lines and pricing change only while no contract was generated from the order (as the API enforces).
   const open = isOrderOpen(order, contracts ?? []);
@@ -591,12 +596,23 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                   className="mt-3 w-full"
                   {...generateGuide}
                   onClick={generateContract}
-                  disabled={generating || order.lines.length === 0 || !canGenerateContract(order)}
+                  disabled={
+                    generating ||
+                    order.lines.length === 0 ||
+                    !canGenerateContract(order) ||
+                    Boolean(generateBlocked)
+                  }
+                  aria-describedby={generateBlocked ? "generate-blocked" : undefined}
                 >
                   <FileSignature aria-hidden className="size-4" />
                   {generating ? "Generating…" : "Generate contract"}
                 </Button>
               )}
+              {!generated && generateBlocked ? (
+                <p id="generate-blocked" className="mt-2 text-sm text-muted-foreground">
+                  {generateBlocked}
+                </p>
+              ) : null}
               {order.lines.length ? (
                 <Button asChild variant="outline" className="mt-2 w-full">
                   <Link href={`/quote-to-cash/orders/${order.id}/quote`}>
