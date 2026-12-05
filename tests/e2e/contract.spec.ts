@@ -96,12 +96,13 @@ test.describe("contract generation", () => {
       page.getByTestId("status-stepper").getByRole("listitem").filter({ hasText: "Draft" }),
     ).toHaveAttribute("aria-current", "step");
 
-    // the order now links to its contract; a second generate goes to the existing one
+    // the order now links to its contract, and offers to open it instead of generating another
     await page.goto(`/quote-to-cash/orders/${order.id}`);
     await expect(
       page.getByTestId("related-records").getByRole("link", { name: "CTR-0002", exact: true }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Generate contract" }).click();
+    await expect(page.getByRole("button", { name: "Generate contract" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Open CTR-0002" }).click();
     await page.waitForURL(/\/contracts\/ctr_/);
   });
 

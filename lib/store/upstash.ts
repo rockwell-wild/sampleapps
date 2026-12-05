@@ -1,6 +1,10 @@
 import { Redis } from "@upstash/redis";
 import type { Store } from "./types";
 
+/** Compare-and-delete, atomic on the server. */
+const DEL_IF_EQUALS =
+  'if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1]) else return 0 end';
+
 export function createUpstashStore(redis: Redis): Store {
   return {
     async hget(key, field) {
@@ -46,6 +50,16 @@ export function createUpstashStore(redis: Redis): Store {
     },
     async expire(key, ttlSeconds) {
       await redis.expire(key, ttlSeconds);
+    },
+    async setNx(key, value, ttlSeconds) {
+      return (await redis.set(key, value, { nx: true, ex: ttlSeconds })) === "OK";
+    },
+    async delIfEquals(key, value) {
+      await redis.eval(DEL_IF_EQUALS, [key], [value]);
+    },
+    async getDel(key) {
+      const v = await redis.getdel<unknown>(key);
+      return v == null ? null : typeof v === "string" ? v : JSON.stringify(v);
     },
     async deleteByPrefix(prefix) {
       let cursor = "0";

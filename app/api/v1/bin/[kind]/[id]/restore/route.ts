@@ -1,4 +1,4 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { binRestore } from "@/lib/api/endpoints/bin";
 
-export const POST = toRoute(binRestore);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({ POST: binRestore });

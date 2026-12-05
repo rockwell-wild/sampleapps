@@ -1,9 +1,19 @@
 import type { Metadata } from "next";
-import { shareMeta } from "@/lib/site";
+import { shareMeta, SITE_NAME } from "@/lib/site";
 import { QtcShell } from "@/components/q2c/shell";
 
+/**
+ * Pages below this layout set a bare title ("Orders") and get "Orders | Quote-to-Cash | Sample Apps".
+ * The overview page shares this layout's segment, so a template here does not reach it; it sets
+ * "Overview | Quote-to-Cash" and the root template adds the site name.
+ *
+ * Canonical and og:url point at /quote-to-cash on purpose for every page that shows session data
+ * (records, lists, admin): those URLs only mean something inside the visitor's own session, so a
+ * shared or indexed link should land on the app's entry page. Pages whose content is the same for
+ * everyone (the catalog) set their own canonical with `shareMeta`.
+ */
 export const metadata: Metadata = {
-  title: "Quote-to-Cash",
+  title: { default: "Quote-to-Cash", template: `%s | Quote-to-Cash | ${SITE_NAME}` },
   ...shareMeta({
     title: "Quote-to-Cash",
     description:

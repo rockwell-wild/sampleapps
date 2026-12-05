@@ -1,4 +1,6 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { resolveContractChange } from "@/lib/api/endpoints/contracts";
 
-export const POST = toRoute(resolveContractChange);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({
+  POST: resolveContractChange,
+});

@@ -142,6 +142,9 @@ describe("ownership", () => {
     expect(all.status).toBe(200);
     expect(all.body.result.groups.length).toBeGreaterThan(1);
     await as("u_rep1");
+    // Sample owners are hashed from random ids, so rep1 may own none of them: give rep1 one order.
+    const own = await newAccount();
+    await call(ep.createOrder, "POST", "/api/v1/orders", { accountId: own.id });
     const mine = await run("mine");
     expect(mine.status).toBe(200);
     expect(mine.body.result.groups.map((r: { label: string }) => r.label)).toEqual(["Avery Chen"]);

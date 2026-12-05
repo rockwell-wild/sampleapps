@@ -1,4 +1,4 @@
-import { NextResponse, after, type NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import {
   DEVICE_COOKIE,
   DEVICE_ID_RE,
@@ -61,15 +61,8 @@ export async function proxy(req: NextRequest) {
     requestHeaders.set("x-did-new", deviceCookie);
   }
 
-  // A brand-new visitor opening a page: start loading their sample data now, so it is ready (or nearly)
-  // by the time the app makes its first API call.
-  const newSid = requestHeaders.get("x-sid-new");
-  if (newSid && !req.nextUrl.pathname.startsWith("/api/")) {
-    after(async () => {
-      const { warmSession } = await import("@/lib/seed/warm");
-      await warmSession(newSid);
-    });
-  }
+  // No store access here: a page view (a crawler, a link preview, a script in a loop) costs nothing.
+  // The example data loads on the session's first API call, which is rate limited (lib/seed/bootstrap.ts).
 
   const res = NextResponse.next({ request: { headers: requestHeaders } });
   res.headers.set("x-request-id", requestId);

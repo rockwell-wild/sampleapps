@@ -1,5 +1,7 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { createFlow, listFlows } from "@/lib/api/endpoints/flows";
 
-export const GET = toRoute(listFlows);
-export const POST = toRoute(createFlow);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({
+  GET: listFlows,
+  POST: createFlow,
+});

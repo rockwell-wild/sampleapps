@@ -1,5 +1,6 @@
 import type { Order } from "@/lib/orders/types";
 import "server-only";
+import { withLock } from "@/lib/data/lock";
 import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
 import { computeDelta } from "@/lib/amendments/engine";
@@ -84,57 +85,63 @@ export const createAmendment = defineEndpoint({
   method: "POST",
   path: "/api/v1/contracts/:id/amendments",
   input: z.strictObject({ mode: z.enum(["terms", "lines"]), effectiveDate: iso.optional() }),
-  async run(ctx, input) {
-    const parent = await getRecord<Contract>(ctx, "contract", ctx.params.id!);
-    if (!parent) throw notFound("Contract");
-    if (parent.kind !== "master" || parent.status !== "active") {
-      throw new ApiError(409, "not_amendable", "Only an active (signed) contract can be amended");
-    }
-    const existing = await listRecords<Amendment>(ctx, "amendment");
-    const open = existing.find((a) => a.parentContractId === parent.id && a.status === "draft");
-    if (open)
-      throw new ApiError(409, "amendment_in_progress", "Finish or sign the open amendment first", {
-        amendmentId: open.id,
-        contractId: open.contractId,
-      });
-    const t = now();
-    const effectiveDate = input.effectiveDate ?? todayIso();
-    const forParent = existing.filter((a) => a.parentContractId === parent.id).length;
-    const amendment: Amendment = {
-      id: newId("amd"),
-      number: `AMD-${String(existing.length + 1).padStart(4, "0")}`,
-      mode: input.mode,
-      status: "draft",
-      parentContractId: parent.id,
-      contractId: null,
-      accountId: parent.accountId,
-      orderId: parent.orderId,
-      effectiveDate,
-      ops: [],
-      delta: null,
-      rev: 1,
-      createdAt: t,
-      updatedAt: t,
-      appliedAt: null,
-    };
-    if (input.mode === "terms") {
-      // The amendment contract starts as an exact copy of the signed document, so every edit is a redline against it.
-      const c = await createContractRecord(ctx, {
-        kind: "amendment",
-        number: `${parent.number}-A${forParent + 1}`,
-        orderId: parent.orderId,
-        accountId: parent.accountId,
-        doc: parent.doc,
-        effectiveDate,
+  run: (ctx, input) =>
+    withLock(ctx, `contract:${ctx.params.id}`, async () => {
+      const parent = await getRecord<Contract>(ctx, "contract", ctx.params.id!);
+      if (!parent) throw notFound("Contract");
+      if (parent.kind !== "master" || parent.status !== "active") {
+        throw new ApiError(409, "not_amendable", "Only an active (signed) contract can be amended");
+      }
+      const existing = await listRecords<Amendment>(ctx, "amendment");
+      const open = existing.find((a) => a.parentContractId === parent.id && a.status === "draft");
+      if (open)
+        throw new ApiError(
+          409,
+          "amendment_in_progress",
+          "Finish or sign the open amendment first",
+          {
+            amendmentId: open.id,
+            contractId: open.contractId,
+          },
+        );
+      const t = now();
+      const effectiveDate = input.effectiveDate ?? todayIso();
+      const forParent = existing.filter((a) => a.parentContractId === parent.id).length;
+      const amendment: Amendment = {
+        id: newId("amd"),
+        number: `AMD-${String(existing.length + 1).padStart(4, "0")}`,
+        mode: input.mode,
+        status: "draft",
         parentContractId: parent.id,
-        amendmentId: amendment.id,
-        note: `Copied from signed ${parent.number} for terms amendment`,
-      });
-      amendment.contractId = c.id;
-    }
-    await putRecord(ctx, "amendment", amendment, true);
-    return json(amendment, 201);
-  },
+        contractId: null,
+        accountId: parent.accountId,
+        orderId: parent.orderId,
+        effectiveDate,
+        ops: [],
+        delta: null,
+        rev: 1,
+        createdAt: t,
+        updatedAt: t,
+        appliedAt: null,
+      };
+      if (input.mode === "terms") {
+        // The amendment contract starts as an exact copy of the signed document, so every edit is a redline against it.
+        const c = await createContractRecord(ctx, {
+          kind: "amendment",
+          number: `${parent.number}-A${forParent + 1}`,
+          orderId: parent.orderId,
+          accountId: parent.accountId,
+          doc: parent.doc,
+          effectiveDate,
+          parentContractId: parent.id,
+          amendmentId: amendment.id,
+          note: `Copied from signed ${parent.number} for terms amendment`,
+        });
+        amendment.contractId = c.id;
+      }
+      await putRecord(ctx, "amendment", amendment, true);
+      return json(amendment, 201);
+    }),
 });
 
 /** Set the line-item changes and effective date. The server recomputes the prorated delta. */
@@ -177,35 +184,37 @@ export const createAmendmentContract = defineEndpoint({
   name: "amendments.createContract",
   method: "POST",
   path: "/api/v1/amendments/:id/contract",
-  async run(ctx) {
-    const a = await loadAmendment(ctx);
-    if (a.mode !== "lines")
-      throw new ApiError(409, "not_lines_mode", "Terms amendments already have a contract");
-    if (a.contractId)
-      throw new ApiError(409, "contract_exists", "The amendment contract already exists", {
-        contractId: a.contractId,
+  run: (ctx) =>
+    withLock(ctx, `amendment:${ctx.params.id}`, async () => {
+      const a = await loadAmendment(ctx);
+      if (a.mode !== "lines")
+        throw new ApiError(409, "not_lines_mode", "Terms amendments already have a contract");
+      if (a.contractId)
+        throw new ApiError(409, "contract_exists", "The amendment contract already exists", {
+          contractId: a.contractId,
+        });
+      if (a.ops.length === 0)
+        throw new ApiError(409, "no_changes", "Add at least one change first");
+      const { delta, account } = await priceOps(ctx, a, a.ops, a.effectiveDate);
+      const parent = await getRecord<Contract>(ctx, "contract", a.parentContractId);
+      if (!parent) throw notFound("Contract");
+      const forParent = (await listRecords<Amendment>(ctx, "amendment")).filter(
+        (x) => x.parentContractId === parent.id,
+      ).length;
+      const doc = generateAmendmentDoc({ account, parent, amendment: a, delta });
+      const c = await createContractRecord(ctx, {
+        kind: "amendment",
+        number: `${parent.number}-A${forParent}`,
+        orderId: parent.orderId,
+        accountId: parent.accountId,
+        doc,
+        effectiveDate: a.effectiveDate,
+        parentContractId: parent.id,
+        amendmentId: a.id,
+        note: `Generated from ${a.number} line changes`,
       });
-    if (a.ops.length === 0) throw new ApiError(409, "no_changes", "Add at least one change first");
-    const { delta, account } = await priceOps(ctx, a, a.ops, a.effectiveDate);
-    const parent = await getRecord<Contract>(ctx, "contract", a.parentContractId);
-    if (!parent) throw notFound("Contract");
-    const forParent = (await listRecords<Amendment>(ctx, "amendment")).filter(
-      (x) => x.parentContractId === parent.id,
-    ).length;
-    const doc = generateAmendmentDoc({ account, parent, amendment: a, delta });
-    const c = await createContractRecord(ctx, {
-      kind: "amendment",
-      number: `${parent.number}-A${forParent}`,
-      orderId: parent.orderId,
-      accountId: parent.accountId,
-      doc,
-      effectiveDate: a.effectiveDate,
-      parentContractId: parent.id,
-      amendmentId: a.id,
-      note: `Generated from ${a.number} line changes`,
-    });
-    const next: Amendment = { ...a, delta, contractId: c.id, rev: a.rev + 1, updatedAt: now() };
-    await putRecord(ctx, "amendment", next, false);
-    return json({ amendment: next, contract: c }, 201);
-  },
+      const next: Amendment = { ...a, delta, contractId: c.id, rev: a.rev + 1, updatedAt: now() };
+      await putRecord(ctx, "amendment", next, false);
+      return json({ amendment: next, contract: c }, 201);
+    }),
 });

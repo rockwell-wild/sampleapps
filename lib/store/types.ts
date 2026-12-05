@@ -17,6 +17,12 @@ export interface Store {
   set(key: string, value: string, ttlSeconds: number): Promise<void>;
   del(...keys: string[]): Promise<void>;
   expire(key: string, ttlSeconds: number): Promise<void>;
+  /** Set only if the key does not exist (Redis `SET NX EX`). True when this call set it. */
+  setNx(key: string, value: string, ttlSeconds: number): Promise<boolean>;
+  /** Delete the key only if it still holds `value` (releases a lock this caller owns). */
+  delIfEquals(key: string, value: string): Promise<void>;
+  /** Read and delete in one step (Redis `GETDEL`): at most one caller gets the value. */
+  getDel(key: string): Promise<string | null>;
   /** Delete every key beginning with the prefix (used by "Reset demo"). */
   deleteByPrefix(prefix: string): Promise<void>;
 }

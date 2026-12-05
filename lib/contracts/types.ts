@@ -93,6 +93,12 @@ export interface Contract {
   effectiveDate: string;
   parentContractId: string | null;
   amendmentId: string | null;
+  /**
+   * Master contracts: the order's `rev` when the document was generated. Signing and restoring from
+   * the bin refuse when the order has moved since, so a contract always shows its order's deal.
+   * Absent on records stored before this field existed.
+   */
+  orderRev?: number;
   /** Set on a master contract when the renewal of it is signed. It cannot be renewed again. */
   renewedByContractId?: string;
   signature: Signature | null;

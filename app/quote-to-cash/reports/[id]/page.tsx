@@ -1,6 +1,6 @@
 import { ReportBuilder } from "@/components/q2c/reports/report-builder";
 
-export const metadata = { title: "Report | Quote-to-Cash" };
+export const metadata = { title: "Report" };
 
 export default async function Page({
   params,

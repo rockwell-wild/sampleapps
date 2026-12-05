@@ -69,6 +69,21 @@ export function createMemoryStore(now: () => number = Date.now): Store {
       const e = live(key);
       if (e) e.expiresAt = now() + ttlSeconds * 1000;
     },
+    async setNx(key, value, ttlSeconds) {
+      if (live(key)) return false;
+      data.set(key, { value, expiresAt: now() + ttlSeconds * 1000 });
+      return true;
+    },
+    async delIfEquals(key, value) {
+      const e = live(key);
+      if (e && e.value === value) data.delete(key);
+    },
+    async getDel(key) {
+      const e = live(key);
+      if (!e || typeof e.value !== "string") return null;
+      data.delete(key);
+      return e.value;
+    },
     async deleteByPrefix(prefix) {
       for (const k of [...data.keys()]) if (k.startsWith(prefix)) data.delete(k);
     },

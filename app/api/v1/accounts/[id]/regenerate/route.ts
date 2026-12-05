@@ -1,4 +1,4 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { regenerateAccount } from "@/lib/api/endpoints/accounts";
 
-export const POST = toRoute(regenerateAccount);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({ POST: regenerateAccount });

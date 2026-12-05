@@ -74,6 +74,7 @@ export const addOrderLine = defineEndpoint({
   async run(ctx, input) {
     const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
     if (!order) throw notFound("Order");
+    await assertDraft(ctx, order);
     if (order.lines.length >= MAX_LINES_PER_ORDER)
       throw new ApiError(409, "limit_reached", `At most ${MAX_LINES_PER_ORDER} lines per order`);
     const account = await getRecord<Account>(ctx, "account", order.accountId);
@@ -125,6 +126,7 @@ export const removeOrderLine = defineEndpoint({
   async run(ctx) {
     const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
     if (!order) throw notFound("Order");
+    await assertDraft(ctx, order);
     if (!order.lines.some((l) => l.id === ctx.params.lineId)) throw notFound("Line");
     const updated: Order = {
       ...order,

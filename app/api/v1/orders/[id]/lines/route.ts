@@ -1,5 +1,7 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { addOrderLine, editOrderLinesBatch } from "@/lib/api/endpoints/orders";
 
-export const POST = toRoute(addOrderLine);
-export const PATCH = toRoute(editOrderLinesBatch);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({
+  POST: addOrderLine,
+  PATCH: editOrderLinesBatch,
+});

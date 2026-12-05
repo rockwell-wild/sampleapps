@@ -1,8 +1,10 @@
 import "server-only";
+import { withLock } from "@/lib/data/lock";
 import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
 import { ApiError, conflict, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
+import { need } from "@/lib/access/enforce";
 import {
   auditEvent,
   contractCount,
@@ -168,53 +170,55 @@ export const createContract = defineEndpoint({
     /** Optional clauses to include (ids from the optional terms library). */
     terms: z.array(z.enum(TERM_IDS)).max(TERM_IDS.length).optional(),
   }),
-  async run(ctx, input) {
-    const order = await getRecord<Order>(ctx, "order", input.orderId);
-    if (!order) throw notFound("Order");
-    if (order.lines.length === 0)
-      throw new ApiError(
-        409,
-        "order_empty",
-        "Add at least one line to the order before generating a contract",
+  run: (ctx, input) =>
+    withLock(ctx, `order:${input.orderId}`, async () => {
+      const order = await getRecord<Order>(ctx, "order", input.orderId);
+      if (!order) throw notFound("Order");
+      if (order.lines.length === 0)
+        throw new ApiError(
+          409,
+          "order_empty",
+          "Add at least one line to the order before generating a contract",
+        );
+      if (!canGenerateContract(order))
+        throw new ApiError(
+          409,
+          "approval_required",
+          "Discounts above the approval limit need approval before a contract can be generated",
+          { state: approvalState(order) },
+        );
+      const existing = (await listRecords<Contract>(ctx, "contract")).find(
+        (c) => c.orderId === order.id && c.kind === "master",
       );
-    if (!canGenerateContract(order))
-      throw new ApiError(
-        409,
-        "approval_required",
-        "Discounts above the approval limit need approval before a contract can be generated",
-        { state: approvalState(order) },
-      );
-    const existing = (await listRecords<Contract>(ctx, "contract")).find(
-      (c) => c.orderId === order.id && c.kind === "master",
-    );
-    if (existing)
-      throw new ApiError(409, "contract_exists", "A contract already exists for this order", {
-        contractId: existing.id,
-      });
-    const account = await getRecord<Account>(ctx, "account", order.accountId);
-    if (!account) throw notFound("Account");
+      if (existing)
+        throw new ApiError(409, "contract_exists", "A contract already exists for this order", {
+          contractId: existing.id,
+        });
+      const account = await getRecord<Account>(ctx, "account", order.accountId);
+      if (!account) throw notFound("Account");
 
-    const n = (await contractCount(ctx)) + 1;
-    // A renewal takes effect when the term it renews ends; anything else from today.
-    const effectiveDate = order.startsOn ?? todayIso();
-    const contract = await createContractRecord(ctx, {
-      kind: "master",
-      number: `CTR-${String(n).padStart(4, "0")}`,
-      orderId: order.id,
-      accountId: account.id,
-      doc: generateContractDoc({
-        account,
-        order,
+      const n = (await contractCount(ctx)) + 1;
+      // A renewal takes effect when the term it renews ends; anything else from today.
+      const effectiveDate = order.startsOn ?? todayIso();
+      const contract = await createContractRecord(ctx, {
+        kind: "master",
+        number: `CTR-${String(n).padStart(4, "0")}`,
+        orderId: order.id,
+        accountId: account.id,
+        doc: generateContractDoc({
+          account,
+          order,
+          effectiveDate,
+          terms: input.terms,
+        }),
         effectiveDate,
-        terms: input.terms,
-      }),
-      effectiveDate,
-      note: input.terms?.length
-        ? `Generated from template with ${input.terms.length} optional term${input.terms.length === 1 ? "" : "s"}`
-        : "Generated from template",
-    });
-    return json(contract, 201);
-  },
+        orderRev: order.rev,
+        note: input.terms?.length
+          ? `Generated from template with ${input.terms.length} optional term${input.terms.length === 1 ? "" : "s"}`
+          : "Generated from template",
+      });
+      return json(contract, 201);
+    }),
 });
 
 /** Save the editor's current state as a new version. */
@@ -305,6 +309,13 @@ export const transitionContract = defineEndpoint({
       });
     }
     if (to === "approved") {
+      // Approving a contract the approval rule flags is a deal desk decision, not an edit: it needs
+      // `order:approve` (Sales Manager, System Administrator), whoever invited whom to review.
+      if (c.status !== "draft") {
+        const order = await getRecord<Order>(ctx, "order", c.orderId);
+        const rule = order ? contractApproval(c, order) : { required: true, reasons: [] };
+        if (rule.required) await need(ctx, "order:approve");
+      }
       const pending = pendingChangeCount(parseDoc(c.doc));
       if (pending > 0) {
         throw new ApiError(
@@ -369,66 +380,67 @@ export const startRenewal = defineEndpoint({
   input: z.strictObject({
     upliftAnnualBps: z.number().int().min(0).max(MAX_UPLIFT_BPS).optional(),
   }),
-  async run(ctx, input) {
-    const c = await loadContract(ctx);
-    if (c.kind !== "master" || c.status !== "active")
-      throw new ApiError(409, "not_renewable", "Only an active master contract can be renewed");
-    if (c.renewedByContractId)
-      throw new ApiError(409, "already_renewed", "This contract has already been renewed", {
-        contractId: c.renewedByContractId,
-      });
-    const [orders, assets] = await Promise.all([
-      listRecords<Order>(ctx, "order"),
-      listRecords<Asset>(ctx, "asset"),
-    ]);
-    const open = orders.find((o) => o.renewsContractId === c.id && o.status === "draft");
-    if (open)
-      throw new ApiError(409, "renewal_in_progress", "A renewal quote is already open", {
-        orderId: open.id,
-      });
-    const contractAssets = assets.filter((a) => a.contractId === c.id && a.termMonths > 0);
-    const lines = renewalLines(contractAssets, input.upliftAnnualBps);
-    if (!lines.length)
-      throw new ApiError(
-        422,
-        "nothing_to_renew",
-        "This contract has no active subscription or term based items to renew",
-      );
-    if (lines.length > MAX_LINES_PER_ORDER)
-      throw new ApiError(409, "limit_reached", `At most ${MAX_LINES_PER_ORDER} lines per order`);
-    const account = await getRecord<Account>(ctx, "account", c.accountId);
-    if (!account) throw notFound("Account");
-    const t = new Date().toISOString();
-    // The new term starts the day the current one ends (ends are exclusive), so they never overlap.
-    const ends = contractAssets.map((a) => a.termEnd).filter((d): d is string => Boolean(d));
-    const startsOn = [todayIso(), ...ends].sort().at(-1)!;
-    let order: Order = {
-      id: newId("ord"),
-      number: `ORD-${String(orders.length + 1).padStart(4, "0")}`,
-      accountId: account.id,
-      currency: contractAssets[0]!.currency,
-      status: "draft",
-      renewsContractId: c.id,
-      startsOn,
-      lines: [],
-      rev: 1,
-      createdAt: t,
-      updatedAt: t,
-    };
-    const built = lines.map((l) => {
-      const line = buildLine(order, account, l.input, t);
-      if (!l.adjust) return line;
-      const r = repriceLine(order, line, { adjust: l.adjust });
-      if (!r.ok)
-        throw new ApiError(422, "invalid_configuration", "A renewal line could not be priced", {
-          errors: r.errors,
+  run: (ctx, input) =>
+    withLock(ctx, `contract:${ctx.params.id}`, async () => {
+      const c = await loadContract(ctx);
+      if (c.kind !== "master" || c.status !== "active")
+        throw new ApiError(409, "not_renewable", "Only an active master contract can be renewed");
+      if (c.renewedByContractId)
+        throw new ApiError(409, "already_renewed", "This contract has already been renewed", {
+          contractId: c.renewedByContractId,
         });
-      return r.line;
-    });
-    order = { ...order, lines: built };
-    await putRecord(ctx, "order", order, true);
-    return json(order, 201);
-  },
+      const [orders, assets] = await Promise.all([
+        listRecords<Order>(ctx, "order"),
+        listRecords<Asset>(ctx, "asset"),
+      ]);
+      const open = orders.find((o) => o.renewsContractId === c.id && o.status === "draft");
+      if (open)
+        throw new ApiError(409, "renewal_in_progress", "A renewal quote is already open", {
+          orderId: open.id,
+        });
+      const contractAssets = assets.filter((a) => a.contractId === c.id && a.termMonths > 0);
+      const lines = renewalLines(contractAssets, input.upliftAnnualBps);
+      if (!lines.length)
+        throw new ApiError(
+          422,
+          "nothing_to_renew",
+          "This contract has no active subscription or term based items to renew",
+        );
+      if (lines.length > MAX_LINES_PER_ORDER)
+        throw new ApiError(409, "limit_reached", `At most ${MAX_LINES_PER_ORDER} lines per order`);
+      const account = await getRecord<Account>(ctx, "account", c.accountId);
+      if (!account) throw notFound("Account");
+      const t = new Date().toISOString();
+      // The new term starts the day the current one ends (ends are exclusive), so they never overlap.
+      const ends = contractAssets.map((a) => a.termEnd).filter((d): d is string => Boolean(d));
+      const startsOn = [todayIso(), ...ends].sort().at(-1)!;
+      let order: Order = {
+        id: newId("ord"),
+        number: `ORD-${String(orders.length + 1).padStart(4, "0")}`,
+        accountId: account.id,
+        currency: contractAssets[0]!.currency,
+        status: "draft",
+        renewsContractId: c.id,
+        startsOn,
+        lines: [],
+        rev: 1,
+        createdAt: t,
+        updatedAt: t,
+      };
+      const built = lines.map((l) => {
+        const line = buildLine(order, account, l.input, t);
+        if (!l.adjust) return line;
+        const r = repriceLine(order, line, { adjust: l.adjust });
+        if (!r.ok)
+          throw new ApiError(422, "invalid_configuration", "A renewal line could not be priced", {
+            errors: r.errors,
+          });
+        return r.line;
+      });
+      order = { ...order, lines: built };
+      await putRecord(ctx, "order", order, true);
+      return json(order, 201);
+    }),
 });
 
 const MAX_REVIEWERS = 10;
@@ -581,23 +593,27 @@ export const signContractEndpoint = defineEndpoint({
     mark: signatureMarkSchema.optional(),
   }),
   async run(ctx, input) {
-    const c = await loadContract(ctx);
-    if (c.status !== "approved") {
-      throw new ApiError(
-        409,
-        "not_approved",
-        c.status === "signed" || c.status === "active"
-          ? "This contract is already signed"
-          : "Only an approved contract can be signed",
-        { status: c.status },
-      );
-    }
-    const signed = await signContract(ctx, c, {
-      name: input.typedName,
-      documentHash: input.documentHash,
-      mark: input.mark,
+    // Every signature on an order changes its asset ledger: one at a time, checked inside the lock.
+    const { orderId } = await loadContract(ctx);
+    return withLock(ctx, `order:${orderId}`, async () => {
+      const c = await loadContract(ctx);
+      if (c.status !== "approved") {
+        throw new ApiError(
+          409,
+          "not_approved",
+          c.status === "signed" || c.status === "active"
+            ? "This contract is already signed"
+            : "Only an approved contract can be signed",
+          { status: c.status },
+        );
+      }
+      const signed = await signContract(ctx, c, {
+        name: input.typedName,
+        documentHash: input.documentHash,
+        mark: input.mark,
+      });
+      await fireContractSigned(ctx, signed);
+      return json(signed);
     });
-    await fireContractSigned(ctx, signed);
-    return json(signed);
   },
 });
