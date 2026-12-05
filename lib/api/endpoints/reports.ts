@@ -2,7 +2,15 @@ import "server-only";
 import { z } from "zod";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
-import { deleteRecord, getRecord, listRecords, newId, putRecord } from "@/lib/data/records";
+import {
+  deleteRecord,
+  getRecord,
+  listRecords,
+  newId,
+  putRecord,
+  expectRev,
+  revField,
+} from "@/lib/data/records";
 import { allSources, buildRows, sourceMeta } from "@/lib/reports/catalog";
 import { measureMeta } from "@/lib/reports/engine";
 import { runReport } from "@/lib/reports/engine";
@@ -198,12 +206,13 @@ export const patchReport = defineEndpoint({
   name: "reports.patch",
   method: "PATCH",
   path: "/api/v1/reports/:id",
-  input: z.strictObject(
-    Object.fromEntries(Object.entries(body).map(([k, v]) => [k, v.optional()])) as {
+  input: z.strictObject({
+    ...(Object.fromEntries(Object.entries(body).map(([k, v]) => [k, v.optional()])) as {
       [K in keyof typeof body]: z.ZodOptional<(typeof body)[K]>;
-    },
-  ),
-  async run(ctx, input) {
+    }),
+    rev: revField,
+  }),
+  async run(ctx, { rev, ...input }) {
     const id = ctx.params.id!;
     if (isStandardId(id))
       throw new ApiError(
@@ -213,6 +222,7 @@ export const patchReport = defineEndpoint({
       );
     const cur = await getRecord<StoredReport>(ctx, "report", id);
     if (!cur) throw notFound("Report");
+    expectRev(ctx, "report", cur, rev);
     const next = { ...cur, ...input, updatedAt: now() } as StoredReport;
     check(next, await objects(ctx));
     await putRecord(ctx, "report", next, false);

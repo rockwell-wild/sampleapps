@@ -2,7 +2,7 @@ import "server-only";
 import { withLock } from "@/lib/data/lock";
 import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
-import { ApiError, conflict, notFound } from "@/lib/api/errors";
+import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
 import { assertOwner, need } from "@/lib/access/enforce";
 import {
@@ -33,7 +33,7 @@ import {
   type Reply,
   type Reviewer,
 } from "@/lib/contracts/types";
-import { getRecord, listRecords, newId, putRecord, todayIso } from "@/lib/data/records";
+import { getRecord, listRecords, newId, putRecord, todayIso, expectRev } from "@/lib/data/records";
 import {
   changeIdGenerator,
   listChanges,
@@ -242,8 +242,7 @@ export const saveDocument = defineEndpoint({
   async run(ctx, input) {
     const c = await loadContract(ctx);
     assertEditable(c);
-    if (input.rev !== c.rev)
-      throw conflict("This contract was changed elsewhere. Reload and try again.");
+    expectRev(ctx, "contract", c, input.rev);
     let node;
     try {
       node = parseDoc(input.doc);

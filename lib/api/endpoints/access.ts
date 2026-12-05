@@ -15,7 +15,7 @@ import {
   isPermission,
   userById,
 } from "@/lib/access/model";
-import { deleteRecord, getRecord, newId, putRecord } from "@/lib/data/records";
+import { deleteRecord, getRecord, newId, putRecord, expectRev, revField } from "@/lib/data/records";
 
 const now = () => new Date().toISOString();
 
@@ -134,12 +134,14 @@ export const patchPermset = defineEndpoint({
     name: body.name.optional(),
     description: body.description.optional(),
     permissions: body.permissions.optional(),
+    rev: revField,
   }),
-  async run(ctx, input) {
+  async run(ctx, { rev, ...input }) {
     const cur = await getRecord<StoredPermset>(ctx, "permset", ctx.params.id!);
     if (!cur) throw notFound("Permission set");
     if (Object.keys(input).length === 0)
       throw new ApiError(422, "validation_failed", "Nothing to change");
+    expectRev(ctx, "permset", cur, rev);
     const next: StoredPermset = {
       ...cur,
       name: input.name ?? cur.name,

@@ -12,7 +12,15 @@ import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
 import { createContractRecord } from "@/lib/contracts/service";
 import type { Contract } from "@/lib/contracts/types";
 import { isIsoDate } from "@/lib/dates";
-import { getRecord, listRecords, newId, putRecord, todayIso } from "@/lib/data/records";
+import {
+  getRecord,
+  listRecords,
+  newId,
+  putRecord,
+  todayIso,
+  expectRev,
+  revField,
+} from "@/lib/data/records";
 import { selectionSchema } from "./schemas";
 
 const now = () => new Date().toISOString();
@@ -159,7 +167,7 @@ export const patchAmendment = defineEndpoint({
   input: z.strictObject({
     effectiveDate: iso.optional(),
     ops: z.array(opSchema).max(MAX_OPS).optional(),
-    rev: z.number().int().nonnegative().optional(),
+    rev: revField,
   }),
   async run(ctx, input) {
     const a = await loadAmendment(ctx);
@@ -171,12 +179,7 @@ export const patchAmendment = defineEndpoint({
         "locked",
         "The amendment contract has been created; edit its document instead",
       );
-    if (input.rev !== undefined && input.rev !== a.rev)
-      throw new ApiError(
-        409,
-        "conflict",
-        "This amendment changed elsewhere. Reload and try again.",
-      );
+    expectRev(ctx, "amendment", a, input.rev);
     const ops = (input.ops ?? a.ops) as AmendmentOp[];
     const effectiveDate = input.effectiveDate ?? a.effectiveDate;
     const { delta } = await priceOps(ctx, a, ops, effectiveDate);

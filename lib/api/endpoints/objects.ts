@@ -5,7 +5,15 @@ import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
 import { fireRecordEvent } from "@/lib/obligations/engine";
 import type { Flow } from "@/lib/obligations/flows";
-import { deleteRecord, getRecord, listRecords, newId, putRecord } from "@/lib/data/records";
+import {
+  deleteRecord,
+  getRecord,
+  listRecords,
+  newId,
+  putRecord,
+  expectRev,
+  revField,
+} from "@/lib/data/records";
 import {
   API_NAME,
   FIELD_ID,
@@ -146,11 +154,13 @@ export const patchObject = defineEndpoint({
     plural: common.plural.optional(),
     description: common.description.optional(),
     fields: z.array(fieldSchema).max(MAX_FIELDS).optional(),
+    rev: revField,
   }),
-  async run(ctx, input) {
+  async run(ctx, { rev, ...input }) {
     const def = await loadObject(ctx, ctx.params.id!);
     if (Object.keys(input).length === 0)
       throw new ApiError(422, "validation_failed", "Nothing to change");
+    expectRev(ctx, "objdef", def, rev);
     let fields = def.fields;
     if (input.fields) {
       fields = checkFields(input.fields);
@@ -299,12 +309,14 @@ export const patchObjectRecord = defineEndpoint({
   input: z.strictObject({
     name: z.string().trim().min(1).max(120).optional(),
     values: z.record(z.string(), z.unknown()).optional(),
+    rev: revField,
   }),
   async run(ctx, input) {
     const rec = await getRecord<ObjectRecord>(ctx, "objrec", ctx.params.id!);
     if (!rec) throw notFound("Record");
     if (input.name === undefined && input.values === undefined)
       throw new ApiError(422, "validation_failed", "Nothing to change");
+    expectRev(ctx, "objrec", rec, input.rev);
     const def = await loadObject(ctx, rec.objectId);
     // Stored values of a field removed before removal cleaned them up are dropped, not rejected.
     const merged = { ...currentValues(def.fields, rec.values), ...(input.values ?? {}) };

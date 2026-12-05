@@ -1,5 +1,6 @@
 import "server-only";
-import { ApiError } from "@/lib/api/errors";
+import { z } from "zod";
+import { ApiError, conflict } from "@/lib/api/errors";
 import type { HandlerCtx } from "@/lib/api/endpoint";
 import {
   TRACKED,
@@ -75,8 +76,11 @@ export interface SoftDeletable {
   deletedVia?: string;
 }
 
+const readKey = (kind: Kind, id: string) => `${kind}:${id}`;
+
 export async function getRecordAny<T>(ctx: HandlerCtx, kind: Kind, id: string): Promise<T | null> {
   const raw = await ctx.store.hget(key(ctx.sid, kind), id);
+  if (raw) ctx.reads?.set(readKey(kind, id), raw);
   return raw ? (JSON.parse(raw) as T) : null;
 }
 
@@ -91,8 +95,11 @@ export async function listRecords<T extends { createdAt: string }>(
   scope: "live" | "deleted" = "live",
 ): Promise<T[]> {
   const all = await ctx.store.hgetall(key(ctx.sid, kind));
-  return Object.values(all)
-    .map((v) => JSON.parse(v) as T & SoftDeletable)
+  return Object.entries(all)
+    .map(([id, v]) => {
+      ctx.reads?.set(readKey(kind, id), v);
+      return JSON.parse(v) as T & SoftDeletable;
+    })
     .filter((r) => (scope === "live" ? !r.deletedAt : Boolean(r.deletedAt)))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
@@ -143,14 +150,59 @@ export async function insertRecords<T extends { id: string }>(
 ): Promise<void> {
   if (recs.length === 0) return;
   await assertRoomFor(ctx, recs.length, what);
-  for (const rec of recs) stampOwner(ctx, kind, rec);
+  for (const rec of recs) {
+    stampOwner(ctx, kind, rec);
+    (rec as { rev?: number }).rev ??= 1;
+  }
   const k = key(ctx.sid, kind);
   await ctx.store.hset(k, Object.fromEntries(recs.map((r) => [r.id, JSON.stringify(r)])));
   await ctx.store.expire(k, SESSION_TTL_SECONDS);
   await ctx.store.expire(`s:${ctx.sid}:meta`, SESSION_TTL_SECONDS);
 }
 
-/** Insert or replace a record. New records count against the per-session cap. Refreshes the sliding TTL. */
+/**
+ * Optimistic concurrency. Kinds whose handlers number their own versions (`rev` is part of their
+ * contract with the UI) keep the rev they set; every other kind gets `rev` bumped on each update.
+ */
+const OWN_REV: ReadonlySet<Kind> = new Set(["account", "order", "contract", "amendment"]);
+
+/**
+ * Optional `rev` in a PATCH or PUT body: the version the client last saw. A record stored before
+ * versions were kept on every kind has none, and counts as rev 1, the version it was created at.
+ */
+export const revField = z.number().int().nonnegative().optional();
+
+const NOUN: Partial<Record<Kind, string>> = {
+  objdef: "object",
+  objrec: "record",
+  permset: "permission set",
+  navcfg: "navigation",
+};
+const changedElsewhere = (kind: Kind) =>
+  conflict(`This ${NOUN[kind] ?? kind} was changed elsewhere. Reload and try again.`);
+
+/**
+ * A request that carried `rev`: refuse now if the record has moved on, and have the write to it
+ * check again atomically, so two saves from the same version cannot both succeed.
+ */
+export function expectRev(
+  ctx: HandlerCtx,
+  kind: Kind,
+  current: { id: string; rev?: number },
+  rev: number | undefined,
+): void {
+  if (rev === undefined) return;
+  if ((current.rev ?? 1) !== rev) throw changedElsewhere(kind);
+  ctx.expect = { kind, id: current.id, rev, checked: false };
+}
+
+/**
+ * Insert or replace a record. New records count against the per-session cap. Refreshes the sliding TTL.
+ *
+ * An update is a compare-and-set against the value this request read (or, if it read none, the value
+ * stored now): if another request wrote the record in between, this one is refused with 409 instead
+ * of silently overwriting that change.
+ */
 export async function putRecord<T extends { id: string }>(
   ctx: HandlerCtx,
   kind: Kind,
@@ -159,11 +211,21 @@ export async function putRecord<T extends { id: string }>(
 ): Promise<void> {
   if (isNew && (await totalRecords(ctx)) >= MAX_RECORDS_PER_SESSION) throw limitReached();
   if (isNew) stampOwner(ctx, kind, rec);
-  if (!isNew && TRACKED.includes(kind)) {
-    // Field history: compare with what is stored and append what changed. Done here so every
-    // writer (UI, API, assistant) is covered the same way.
-    const before = await getRecordAny<{ history?: FieldChange[] }>(ctx, kind, rec.id);
-    if (before) {
+  const k = key(ctx.sid, kind);
+  const r = rec as T & { rev?: number; history?: FieldChange[] };
+  let raw: string | null = null;
+  if (!isNew) {
+    raw = ctx.reads?.get(readKey(kind, rec.id)) ?? (await ctx.store.hget(k, rec.id));
+    const before = raw ? (JSON.parse(raw) as { rev?: number; history?: FieldChange[] }) : null;
+    const exp = ctx.expect;
+    if (exp && !exp.checked && exp.kind === kind && exp.id === rec.id) {
+      exp.checked = true;
+      if ((before?.rev ?? 1) !== exp.rev) throw changedElsewhere(kind);
+    }
+    if (before && !OWN_REV.has(kind)) r.rev = (before.rev ?? 1) + 1;
+    if (before && TRACKED.includes(kind)) {
+      // Field history: compare with what is stored and append what changed. Done here so every
+      // writer (UI, API, assistant) is covered the same way.
       const changes = diffRecord(
         kind as TrackedKind,
         before,
@@ -171,19 +233,28 @@ export async function putRecord<T extends { id: string }>(
         ctx.actor ?? (ctx.source === "chatbot" ? "Assistant" : "You"),
         new Date().toISOString(),
       );
-      (rec as { history?: FieldChange[] }).history = changes.length
-        ? appendHistory(before.history, changes)
-        : before.history;
+      r.history = changes.length ? appendHistory(before.history, changes) : before.history;
     }
+  } else if (r.rev === undefined) {
+    r.rev = 1;
   }
-  const k = key(ctx.sid, kind);
-  await ctx.store.hset(k, { [rec.id]: JSON.stringify(rec) });
+  const value = JSON.stringify(rec);
+  if (raw === null) {
+    await ctx.store.hset(k, { [rec.id]: value });
+  } else if (!(await ctx.store.hsetIfEquals(k, rec.id, raw, value))) {
+    // Refused by the store. Compare as this client reads values back: a record that is unchanged
+    // here was not written by anyone else, so the write goes ahead.
+    if ((await ctx.store.hget(k, rec.id)) !== raw) throw changedElsewhere(kind);
+    await ctx.store.hset(k, { [rec.id]: value });
+  }
+  ctx.reads?.set(readKey(kind, rec.id), value);
   await ctx.store.expire(k, SESSION_TTL_SECONDS);
   await ctx.store.expire(`s:${ctx.sid}:meta`, SESSION_TTL_SECONDS);
 }
 
 export async function deleteRecord(ctx: HandlerCtx, kind: Kind, id: string): Promise<void> {
   await ctx.store.hdel(key(ctx.sid, kind), id);
+  ctx.reads?.delete(readKey(kind, id));
 }
 
 /** ISO date (UTC) of "today", used as the pricing asOf at the API boundary. */

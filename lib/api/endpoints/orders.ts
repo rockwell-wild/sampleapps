@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
-import { getRecord, listRecords, newId, putRecord } from "@/lib/data/records";
+import { getRecord, listRecords, newId, putRecord, expectRev, revField } from "@/lib/data/records";
 import { MAX_LINES_PER_ORDER, type Order, type OrderLine } from "@/lib/orders/types";
 import {
   APPROVAL_COMMENT_MAX,
@@ -97,10 +97,11 @@ export const adjustOrderLine = defineEndpoint({
   name: "orders.adjustLine",
   method: "PATCH",
   path: "/api/v1/orders/:id/lines/:lineId",
-  input: adjustSchema,
-  async run(ctx, input) {
+  input: adjustSchema.extend({ rev: revField }),
+  async run(ctx, { rev, ...input }) {
     const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
     if (!order) throw notFound("Order");
+    expectRev(ctx, "order", order, rev);
     await assertDraft(ctx, order);
     const line = order.lines.find((l) => l.id === ctx.params.lineId);
     if (!line) throw notFound("Line");
@@ -201,10 +202,14 @@ export const editOrderLinesBatch = defineEndpoint({
   name: "orders.editLinesBatch",
   method: "PATCH",
   path: "/api/v1/orders/:id/lines",
-  input: z.strictObject({ edits: z.array(lineEdit).min(1).max(MAX_LINES_PER_ORDER) }),
+  input: z.strictObject({
+    edits: z.array(lineEdit).min(1).max(MAX_LINES_PER_ORDER),
+    rev: revField,
+  }),
   async run(ctx, input) {
     const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
     if (!order) throw notFound("Order");
+    expectRev(ctx, "order", order, input.rev);
     await assertDraft(ctx, order);
     const byId = new Map(order.lines.map((l) => [l.id, l]));
     const errors: Array<{ lineId: string; message: string }> = [];
@@ -274,10 +279,12 @@ export const arrangeOrderLines = defineEndpoint({
     order: z.array(lineId).min(1).max(MAX_LINES_PER_ORDER),
     /** Line id to group name; null takes the line out of its group. Lines not listed keep theirs. */
     groups: z.record(lineId, groupName.nullable()).optional(),
+    rev: revField,
   }),
   async run(ctx, input) {
     const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
     if (!order) throw notFound("Order");
+    expectRev(ctx, "order", order, input.rev);
     await assertDraft(ctx, order);
     const byId = new Map(order.lines.map((l) => [l.id, l]));
     const ids = new Set(input.order);

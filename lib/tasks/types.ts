@@ -21,6 +21,8 @@ export interface TaskEvent {
 export interface ManualTask {
   id: string;
   title: string;
+  /** Set by the store on every write; absent on tasks saved before it was (read as 1). */
+  rev?: number;
   note: string;
   /** ISO date (YYYY-MM-DD) or null. */
   dueDate: string | null;
@@ -47,6 +49,8 @@ export interface TaskItem {
   events?: TaskEvent[];
   /** The customer account the linked record belongs to, so its contact can be edited from the task. */
   accountId?: string | null;
+  /** Manual tasks: the version, for an optional `rev` check on the next edit. */
+  rev?: number;
 }
 
 export const MAX_TASKS = 100;

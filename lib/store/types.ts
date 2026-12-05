@@ -19,6 +19,11 @@ export interface Store {
   expire(key: string, ttlSeconds: number): Promise<void>;
   /** Set only if the key does not exist (Redis `SET NX EX`). True when this call set it. */
   setNx(key: string, value: string, ttlSeconds: number): Promise<boolean>;
+  /**
+   * Write a hash field only if it still holds `expected` (compare-and-set). True when written.
+   * Used for record updates, so a write based on a stale read is refused instead of overwriting.
+   */
+  hsetIfEquals(key: string, field: string, expected: string, value: string): Promise<boolean>;
   /** Delete the key only if it still holds `value` (releases a lock this caller owns). */
   delIfEquals(key: string, value: string): Promise<void>;
   /** Read and delete in one step (Redis `GETDEL`): at most one caller gets the value. */
