@@ -207,6 +207,7 @@ export const createContract = defineEndpoint({
         terms: input.terms,
       }),
       effectiveDate: todayIso(),
+      orderRev: order.rev,
       note: input.terms?.length
         ? `Generated from template with ${input.terms.length} optional term${input.terms.length === 1 ? "" : "s"}`
         : "Generated from template",

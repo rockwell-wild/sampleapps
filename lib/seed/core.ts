@@ -123,6 +123,7 @@ export async function seedSignedOrder(
     accountId: account.id,
     doc: generateContractDoc({ account, order, effectiveDate: start }),
     effectiveDate: start,
+    orderRev: order.rev,
     note: "Generated from template",
     createdAt: created,
   });
