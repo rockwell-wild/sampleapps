@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "@/components/q2c/access/use-access";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -13,6 +14,7 @@ import { apiFetch } from "@/lib/api/client";
 import { displayValue, type ObjectDef, type ObjectRecord } from "@/lib/objects/types";
 
 export function RecordDetail({ api, recordId }: { api: string; recordId: string }) {
+  const { can, why } = useAccess();
   const router = useRouter();
   const names = useAccountNames();
   const [def, setDef] = useState<ObjectDef | null>(null);
@@ -75,10 +77,21 @@ export function RecordDetail({ api, recordId }: { api: string; recordId: string 
           {rec.name}
         </h1>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setEditing(true)} data-testid="edit-record">
+          <Button
+            variant="outline"
+            onClick={() => setEditing(true)}
+            data-testid="edit-record"
+            disabled={!can("record:edit")}
+            title={why("record:edit")}
+          >
             <Pencil aria-hidden className="size-4" /> Edit
           </Button>
-          <Button variant="outline" onClick={() => setConfirming(true)}>
+          <Button
+            variant="outline"
+            onClick={() => setConfirming(true)}
+            disabled={!can("record:delete")}
+            title={why("record:delete")}
+          >
             <Trash2 aria-hidden className="size-4" /> Delete
           </Button>
         </div>

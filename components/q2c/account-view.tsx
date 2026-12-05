@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "@/components/q2c/access/use-access";
 import { KeyFigures, RecordHeader, RecordLayout } from "@/components/q2c/record-layout";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -53,6 +54,7 @@ function validate(f: AccountFields): Errors {
 
 /** One account's record: the editable details on the left, related records and history on the right. */
 export function AccountView({ accountId }: { accountId: string }) {
+  const { can, why } = useAccess();
   const router = useRouter();
   const [account, setAccount] = useState<Account | null>(null);
   const orderGuide = useGuideProps(true);
@@ -225,11 +227,21 @@ export function AccountView({ accountId }: { accountId: string }) {
           meta="A fictional customer. Edit anything, or regenerate a new one."
           actions={
             <>
-              <Button variant="outline" onClick={regenerate} disabled={disabled}>
+              <Button
+                variant="outline"
+                onClick={regenerate}
+                disabled={disabled || !can("account:edit")}
+                title={why("account:edit")}
+              >
                 <Dices aria-hidden className="size-4" />
                 Regenerate
               </Button>
-              <Button onClick={createOrder} disabled={disabled} {...orderGuide}>
+              <Button
+                onClick={createOrder}
+                disabled={disabled || !can("order:create")}
+                title={why("order:create")}
+                {...orderGuide}
+              >
                 <FilePlus2 aria-hidden className="size-4" />
                 Start an order
               </Button>

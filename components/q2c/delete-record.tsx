@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "@/components/q2c/access/use-access";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
@@ -31,6 +32,7 @@ export function DeleteRecord({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const push = useToasts((s) => s.push);
+  const { can } = useAccess();
 
   async function run() {
     setBusy(true);
@@ -65,6 +67,7 @@ export function DeleteRecord({
     }
   }
 
+  if (!can(`${kind}:delete`)) return null;
   return (
     <>
       <Button type="button" variant="outline" onClick={() => setOpen(true)}>

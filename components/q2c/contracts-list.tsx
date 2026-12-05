@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "@/components/q2c/access/use-access";
 import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -15,6 +16,7 @@ import { formatWhen } from "./contract/bubbles";
 type Row = Omit<Contract, "doc">;
 
 export function ContractsList() {
+  const { can } = useAccess();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const names = useAccountNames();
@@ -116,7 +118,7 @@ export function ContractsList() {
           rowKey={(c) => c.id}
           caption="Contracts in this demo session"
           exportName="contracts"
-          bulk={bulk}
+          bulk={can("contract:delete") ? bulk : undefined}
           defaultSort={{ id: "updated", dir: "desc" }}
           filter={{
             label: "Filter by status",

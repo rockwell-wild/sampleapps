@@ -16,7 +16,7 @@ export interface TourDef {
 export const TOURS: TourDef[] = [
   {
     id: "q2c",
-    title: "Quote-to-Cash, about 7 minutes",
+    title: "Quote-to-Cash, about 9 minutes",
     steps: [
       {
         id: "account",
@@ -145,6 +145,30 @@ export const TOURS: TourDef[] = [
         href: "/quote-to-cash/settings",
         cta: "Open Settings",
         seconds: 15,
+      },
+      {
+        id: "reports",
+        title: "Build a report and pin it to a dashboard",
+        body: 'Open Reports, pick Orders by stage and change it: add a grouping, a second measure or a filter, switch the chart, then Save as to keep your copy and Add to dashboard to pin it. Matrix reports put one field across the top and another down the side with totals, and any bar or slice drills into the records behind it. You can also ask the assistant for "closed won by industry" and it builds, runs and saves the same report.',
+        href: "/quote-to-cash/reports",
+        cta: "Open Reports",
+        seconds: 40,
+      },
+      {
+        id: "admin",
+        title: "Configure it without code",
+        body: "Admin has the Object Manager (your own objects with typed fields that get a list, record pages, an API, a sidebar tab and report type), a drag and drop Navigation editor, and a Workflow builder that runs on your records. Create the example Installation object and it appears everywhere at once.",
+        href: "/quote-to-cash/admin",
+        cta: "Open Admin",
+        seconds: 40,
+      },
+      {
+        id: "access",
+        title: "Run as another profile",
+        body: "Use Run as in the top bar to become a Sales Rep, Customer Support or Read Only user. Buttons that profile may not use are disabled with the reason, the sidebar shrinks to what it can read, and the API refuses the rest, the assistant included. Under Admin, Profiles and permission sets you can build a permission set that adds one permission and see it take effect. Switch back to System Administrator to continue.",
+        href: "/quote-to-cash/admin/access",
+        cta: "Open Profiles",
+        seconds: 40,
       },
       {
         id: "api",

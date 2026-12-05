@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "@/components/q2c/access/use-access";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { StatusChip, type Tone } from "@/components/ui/status-chip";
@@ -37,6 +38,7 @@ const TONE: Record<ApprovalState, Tone> = {
 
 /** Discount approval for a draft order: request, then decide. One visitor plays both roles. */
 export function ApprovalCard({ order, onChange }: { order: Order; onChange: (o: Order) => void }) {
+  const { can, why } = useAccess();
   const state = approvalState(order);
   const lines = approvalLines(order);
   const [comment, setComment] = useState("");
@@ -116,20 +118,31 @@ export function ApprovalCard({ order, onChange }: { order: Order; onChange: (o: 
           <div className="flex flex-wrap gap-2">
             {state === "pending" ? (
               <>
-                <Button size="sm" onClick={() => void act("approve")} disabled={busy}>
+                <Button
+                  size="sm"
+                  onClick={() => void act("approve")}
+                  disabled={busy || !can("order:approve")}
+                  title={why("order:approve")}
+                >
                   Approve
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => void act("reject")}
-                  disabled={busy}
+                  disabled={busy || !can("order:approve")}
+                  title={why("order:approve")}
                 >
                   Reject
                 </Button>
               </>
             ) : (
-              <Button size="sm" onClick={() => void act("request")} disabled={busy}>
+              <Button
+                size="sm"
+                onClick={() => void act("request")}
+                disabled={busy || !can("order:edit")}
+                title={why("order:edit")}
+              >
                 Request approval
               </Button>
             )}
