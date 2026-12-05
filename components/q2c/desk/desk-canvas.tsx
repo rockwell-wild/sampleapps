@@ -3,11 +3,20 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { OrbitControls } from "@react-three/drei";
 import { LIGHT_COLOR, type DeskModel } from "@/lib/desk/model";
 import { grainStreaks } from "@/lib/desk/grain";
 import { levelOf, lightAt, step } from "@/lib/desk/light-curve";
-import { BACK_WALL, LEFT_WALL_X, ROOMS, TONE, WALL_Z, type SceneId } from "@/lib/desk/scenes";
+import {
+  BACK_WALL,
+  LEFT_WALL_X,
+  ROOMS,
+  TONE,
+  WALL_Z,
+  type Prop,
+  type SceneId,
+} from "@/lib/desk/scenes";
 
 /** One small grain texture per wood, painted once. Greys near white, so the material colour tints it. */
 const grainCache = new Map<string, THREE.CanvasTexture>();
@@ -263,7 +272,7 @@ function LightRig({
         ref={key}
         position={[3, 5, 3]}
         intensity={1.6}
-        castShadow
+        castShadow={!small}
         shadow-mapSize={small ? [512, 512] : [1024, 1024]}
         shadow-camera-left={-3}
         shadow-camera-right={3}
@@ -347,46 +356,80 @@ function CaptureBridge({ onCapture }: { onCapture: (fn: () => string) => void })
   return null;
 }
 
-/** A room built from a few boxes: floor, back wall, left wall and props. Lit like everything else. */
-function Room({ id }: { id: "office" | "bedroom" }) {
+function propGeometry(p: Prop): THREE.BufferGeometry {
+  const g =
+    p.kind === "box"
+      ? new THREE.BoxGeometry(...(p.size as [number, number, number]))
+      : p.kind === "cylinder"
+        ? new THREE.CylinderGeometry(p.size[0]!, p.size[0]!, p.size[1]!, 24)
+        : p.kind === "cone"
+          ? new THREE.CylinderGeometry(p.size[0]!, p.size[1]!, p.size[2]!, 16)
+          : new THREE.SphereGeometry(p.size[0]!, 24, 16);
+  const o = new THREE.Object3D();
+  o.position.set(...(p.position as [number, number, number]));
+  if (p.rotation) o.rotation.set(...(p.rotation as [number, number, number]));
+  if (p.scale) o.scale.set(...(p.scale as [number, number, number]));
+  o.updateMatrix();
+  g.applyMatrix4(o.matrix);
+  return g;
+}
+
+/**
+ * A room built from a few boxes: floor, back wall, left wall and props. Props of one colour are merged
+ * into a single mesh, so a room with ~100 props is ~20 draw calls and 20 materials. That matters on
+ * phone GPUs, which drop the whole WebGL context when a scene is too heavy.
+ */
+function Room({ id, light }: { id: "office" | "bedroom"; light: boolean }) {
   const r = ROOMS[id];
+  const merged = useMemo(() => {
+    const groups = new Map<
+      string,
+      { color: string; unlit: boolean; geos: THREE.BufferGeometry[] }
+    >();
+    for (const p of r.props) {
+      const k = `${p.color}|${p.unlit ? 1 : 0}`;
+      const grp = groups.get(k) ?? { color: p.color, unlit: Boolean(p.unlit), geos: [] };
+      grp.geos.push(propGeometry(p));
+      groups.set(k, grp);
+    }
+    return [...groups.entries()].map(([key, grp]) => {
+      const geometry = mergeGeometries(grp.geos)!;
+      grp.geos.forEach((g) => g.dispose());
+      return { key, color: grp.color, unlit: grp.unlit, geometry };
+    });
+  }, [r]);
+  useEffect(() => () => merged.forEach((m) => m.geometry.dispose()), [merged]);
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow={!light}>
         <planeGeometry args={[12, 12]} />
         <meshStandardMaterial color={r.floor} roughness={0.9} />
       </mesh>
-      <mesh position={[(BACK_WALL.x0 + BACK_WALL.x1) / 2, 1.6, WALL_Z - 0.01]} receiveShadow>
+      <mesh
+        position={[(BACK_WALL.x0 + BACK_WALL.x1) / 2, 1.6, WALL_Z - 0.01]}
+        receiveShadow={!light}
+      >
         <planeGeometry args={[BACK_WALL.x1 - BACK_WALL.x0, 3.2]} />
         <meshStandardMaterial color={r.wall} roughness={1} />
       </mesh>
-      <mesh position={[LEFT_WALL_X, 1.6, 2]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+      <mesh position={[LEFT_WALL_X, 1.6, 2]} rotation={[0, Math.PI / 2, 0]} receiveShadow={!light}>
         <planeGeometry args={[10, 3.2]} />
         <meshStandardMaterial color={r.wall} roughness={1} />
       </mesh>
-      {r.props.map((p) => (
+      {merged.map((m) => (
         <mesh
-          key={p.id}
-          name={`room-${p.id}`}
-          position={p.position as [number, number, number]}
-          rotation={p.rotation as [number, number, number] | undefined}
-          scale={p.scale as [number, number, number] | undefined}
-          castShadow
-          receiveShadow
+          key={m.key}
+          name={`room-${m.key}`}
+          geometry={m.geometry}
+          castShadow={!light}
+          receiveShadow={!light}
         >
-          {p.kind === "box" ? (
-            <boxGeometry args={p.size as [number, number, number]} />
-          ) : p.kind === "cylinder" ? (
-            <cylinderGeometry args={[p.size[0]!, p.size[0]!, p.size[1]!, 24]} />
-          ) : p.kind === "cone" ? (
-            <cylinderGeometry args={[p.size[0]!, p.size[1]!, p.size[2]!, 16]} />
+          {m.unlit ? (
+            <meshBasicMaterial color={m.color} />
+          ) : light ? (
+            <meshLambertMaterial color={m.color} />
           ) : (
-            <sphereGeometry args={[p.size[0]!, 24, 16]} />
-          )}
-          {p.unlit ? (
-            <meshBasicMaterial color={p.color} />
-          ) : (
-            <meshStandardMaterial color={p.color} roughness={0.85} />
+            <meshStandardMaterial color={m.color} roughness={0.85} />
           )}
         </mesh>
       ))}
@@ -425,7 +468,7 @@ export default function DeskCanvas({
   return (
     <Canvas
       frameloop="demand"
-      shadows
+      shadows={!light}
       dpr={light ? 1 : [1, 2]}
       camera={{
         fov: 40,
@@ -447,7 +490,7 @@ export default function DeskCanvas({
       <color attach="background" args={["#eef1f5"]} />
       <Parts model={model} />
       <LightRig model={model} lit={lightOn} reduced={reduced} scene={scene} small={light} />
-      {room ? <Room id={room} /> : null}
+      {room ? <Room id={room} light={light} /> : null}
       {room ? null : (
         <>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
