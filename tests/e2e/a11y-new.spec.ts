@@ -49,6 +49,11 @@ for (const size of [
       await axe(page, "desk");
       await page.getByTestId("run-demo").click();
       await expect(page.getByTestId("demo-player")).toBeVisible();
+      // The first step creates an account and navigates to it. Quote-to-Cash renders per request, so
+      // during that client navigation the old <title> can be gone before the new one is in place;
+      // axe run in that window reports document-title. Wait for the navigation to settle first.
+      await expect(page).toHaveURL(/\/quote-to-cash\/accounts\/acc_[a-z0-9]+/);
+      await expect(page).toHaveTitle(/\S/);
       await axe(page, "demo player");
     });
   });

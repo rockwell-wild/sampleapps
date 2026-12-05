@@ -139,12 +139,17 @@ test.describe("ownership", () => {
     await runAs(page, "Avery Chen, Sales Rep");
     await expect(page.getByRole("columnheader", { name: /Owner/ })).toBeVisible();
     const rows = page.getByTestId("orders-table").locator("tbody tr");
-    await expect(rows.first()).toBeVisible();
-    const all = await rows.count();
+    // Count against the API, not the first render: the sample deals can still be arriving.
+    const listed = (await (await page.request.get("/api/v1/orders")).json()).data as {
+      ownerId: string;
+    }[];
+    const ownedByAvery = listed.filter((o) => o.ownerId === "u_rep1").length;
+    expect(ownedByAvery).toBeGreaterThan(0);
+    expect(ownedByAvery).toBeLessThan(listed.length);
+    await expect(rows).toHaveCount(listed.length);
     await page.getByTestId("mine-toggle").click();
     await expect(page.getByTestId("mine-toggle")).toHaveAttribute("aria-pressed", "true");
-    const mine = await rows.count();
-    expect(mine).toBeLessThan(all);
+    await expect(rows).toHaveCount(ownedByAvery);
     for (const t of await rows.locator("td:nth-child(4), td:nth-child(3)").allTextContents())
       expect(t).not.toMatch(/Riley Okafor|Morgan Lee/);
 
