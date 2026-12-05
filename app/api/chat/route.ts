@@ -203,8 +203,13 @@ export async function POST(req: Request): Promise<Response> {
         writer.merge(
           ui
             .pipeThrough(
-              ensureAnswerText<InferUIMessageChunk<ChatUIMessage>>(({ finishReason }) =>
-                console.warn("[chat] turn ended without text", { requestId, finishReason, steps }),
+              ensureAnswerText<InferUIMessageChunk<ChatUIMessage>>(({ finishReason, toolCalls }) =>
+                console.warn("[chat] turn ended without a closing message; server summary added", {
+                  requestId,
+                  finishReason,
+                  steps,
+                  toolCalls,
+                }),
               ),
             )
             .pipeThrough(plainDashesStream<InferUIMessageChunk<ChatUIMessage>>()),

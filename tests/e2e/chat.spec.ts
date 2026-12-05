@@ -98,6 +98,15 @@ test.describe("assistant drawer", () => {
     await expect(page.getByTestId("chat-toggle")).toHaveCount(0);
   });
 
+  test("a turn that ends without a closing message still says what happened", async ({ page }) => {
+    await openAssistant(page);
+    await say(page, "[[silent]] set up a new customer");
+    const reply = page.getByTestId("chat-assistant").last();
+    await expect(reply).toContainText("Here is where this message got to:");
+    await expect(reply).toContainText("Done: Create account:");
+    await axe(page);
+  });
+
   test("the page makes room for the drawer instead of being covered", async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await openAssistant(page);
