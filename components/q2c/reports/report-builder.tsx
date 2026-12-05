@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadExamples } from "@/components/q2c/load-examples";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -995,6 +996,11 @@ export function ReportBuilder({
                   ? `, as of ${new Date(shown.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`
                   : ""}
               </p>
+              {r.matched === 0 && def.filters.length === 0 && !mineOnly ? (
+                <div className="mb-3">
+                  <LoadExamples lead="This report type has no records yet." />
+                </div>
+              ) : null}
               {grouped && chartType !== "none" && r.chart.categories.length ? (
                 <div className="mb-4" data-testid="report-chart">
                   {chartType === "bar" ? (

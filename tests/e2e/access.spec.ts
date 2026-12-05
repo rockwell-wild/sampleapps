@@ -218,3 +218,27 @@ test.describe("ownership", () => {
     expect(after.ownerId).toBe("u_rep2");
   });
 });
+
+test.describe("empty states", () => {
+  test("a blank Overview offers examples and fills in without leaving the page", async ({
+    page,
+  }) => {
+    await page.goto("/quote-to-cash");
+    const box = page.getByTestId("dashboard-empty");
+    await expect(box).toBeVisible();
+    await box.getByRole("button", { name: "Load closed-won deals" }).click();
+    await expect(page.getByTestId("dashboard-empty")).toBeHidden();
+    await expect(page.getByRole("region", { name: "Closed won", exact: true })).toBeVisible();
+  });
+
+  test("an empty list offers examples, and a profile without setup is told who can load them", async ({
+    page,
+  }) => {
+    await page.goto("/quote-to-cash/orders");
+    await expect(page.getByTestId("load-examples")).toContainText("Or start from examples");
+    await runAs(page, "Avery Chen, Sales Rep");
+    const box = page.getByTestId("load-examples");
+    await expect(box).toContainText("not allowed to change setup");
+    await expect(box.getByRole("button")).toHaveCount(0);
+  });
+});

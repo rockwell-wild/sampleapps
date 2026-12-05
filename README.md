@@ -23,6 +23,8 @@ Everything is fictional and each visitor gets their own session, so click freely
 <img src="docs/media/overview.png" alt="The Overview dashboard with metrics, a gauge and charts" width="49%">
 <img src="docs/media/report-builder.png" alt="The report builder with a summary report and a funnel chart" width="49%">
 <img src="docs/media/admin-workflows.png" alt="The admin workflow builder" width="49%">
+<img src="docs/media/access.png" alt="Admin page for profiles, people and permission sets" width="49%">
+<img src="docs/media/my-orders.png" alt="Orders list run as a sales rep, showing the Owner column, My orders and the Run as banner" width="49%">
 <img src="docs/media/overview-mobile.png" alt="The Overview dashboard on a phone" width="24%">
 </p>
 

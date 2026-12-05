@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadExamples } from "@/components/q2c/load-examples";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -636,17 +637,9 @@ export function DashboardView({
         </p>
       ) : null}
       {noData ? (
-        <p className="mt-3 rounded-xl bg-muted px-4 py-3 text-sm" data-testid="dashboard-empty">
-          There is no data yet.{" "}
-          <Link className="text-link underline" href="/quote-to-cash/settings">
-            Load the sample portfolio or closed-won deals
-          </Link>{" "}
-          to see the reports fill in, or start with{" "}
-          <Link className="text-link underline" href="/quote-to-cash/accounts">
-            an account
-          </Link>
-          .
-        </p>
+        <div className="mt-3" data-testid="dashboard-empty">
+          <LoadExamples lead="There is no data yet, so every report here is empty." />
+        </div>
       ) : null}
 
       {data ? (
