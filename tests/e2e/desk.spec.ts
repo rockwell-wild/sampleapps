@@ -323,6 +323,34 @@ test.describe("3D desk configurator", () => {
     await expect(canvas).toHaveAttribute("data-light", "1.00", { timeout: 4000 });
   });
 
+  test("a lost GPU context falls back to the static view and 3D can be retried", async ({
+    page,
+  }) => {
+    await page.goto(DESK_URL);
+    const viewer = page.getByTestId("desk-viewer");
+    await expect(viewer).toHaveAttribute("data-mode", "3d");
+    const canvas = page.getByTestId("desk-canvas").locator("canvas");
+    await expect(canvas).toBeVisible();
+    await page.getByTestId("scene-picker").getByRole("button", { name: "Home office" }).click();
+    const lost = await canvas.evaluate((el) => {
+      const gl =
+        (el as HTMLCanvasElement).getContext("webgl2") ??
+        (el as HTMLCanvasElement).getContext("webgl");
+      const ext = gl?.getExtension("WEBGL_lose_context");
+      ext?.loseContext();
+      return Boolean(ext);
+    });
+    test.skip(!lost, "this browser cannot simulate a lost context");
+    await expect(viewer).toHaveAttribute("data-mode", "static");
+    await expect(page.getByTestId("gl-lost")).toBeVisible();
+    await page.getByRole("button", { name: "Try 3D again" }).click();
+    await expect(viewer).toHaveAttribute("data-mode", "3d");
+    await expect(page.getByTestId("desk-canvas").locator("canvas")).toBeVisible();
+    await expect(
+      page.getByTestId("scene-picker").getByRole("button", { name: "Light", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
   test("reduced motion: the light switches without animating", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(`${DESK_URL}?build=studio`);

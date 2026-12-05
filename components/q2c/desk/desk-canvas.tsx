@@ -209,11 +209,13 @@ function LightRig({
   lit,
   reduced,
   scene: sceneId,
+  small,
 }: {
   model: DeskModel;
   lit: boolean;
   reduced: boolean;
   scene: SceneId;
+  small: boolean;
 }) {
   const tone = useMemo(() => {
     const t = TONE[sceneId];
@@ -262,7 +264,7 @@ function LightRig({
         position={[3, 5, 3]}
         intensity={1.6}
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={small ? [512, 512] : [1024, 1024]}
         shadow-camera-left={-3}
         shadow-camera-right={3}
         shadow-camera-top={3}
@@ -404,6 +406,8 @@ export default function DeskCanvas({
   reduced,
   scene = "light",
   onCapture,
+  onLost,
+  light = false,
 }: {
   /** Built with the light off: the canvas animates the light itself, so the bar never pops. */
   model: DeskModel;
@@ -412,24 +416,37 @@ export default function DeskCanvas({
   reduced: boolean;
   scene?: SceneId;
   onCapture?: (fn: () => string) => void;
+  /** The GPU took the context away (common on phones under memory pressure). */
+  onLost?: () => void;
+  /** Lighter render for phones: lower pixel ratio, smaller shadow map, no antialiasing. */
+  light?: boolean;
 }) {
   const room = scene === "office" || scene === "bedroom" ? scene : null;
   return (
     <Canvas
       frameloop="demand"
       shadows
-      dpr={[1, 2]}
+      dpr={light ? 1 : [1, 2]}
       camera={{
         fov: 40,
         near: 0.1,
         far: 50,
         position: presetPosition("perspective"),
       }}
-      gl={{ antialias: true, powerPreference: "low-power" }}
+      gl={{ antialias: !light, powerPreference: "low-power" }}
+      onCreated={({ gl, invalidate }) => {
+        const el = gl.domElement;
+        // Without preventDefault the browser never restores the context and the canvas stays blank.
+        el.addEventListener("webglcontextlost", (e) => {
+          e.preventDefault();
+          onLost?.();
+        });
+        el.addEventListener("webglcontextrestored", () => invalidate());
+      }}
     >
       <color attach="background" args={["#eef1f5"]} />
       <Parts model={model} />
-      <LightRig model={model} lit={lightOn} reduced={reduced} scene={scene} />
+      <LightRig model={model} lit={lightOn} reduced={reduced} scene={scene} small={light} />
       {room ? <Room id={room} /> : null}
       {room ? null : (
         <>

@@ -19,7 +19,7 @@ import type { Selection } from "@/lib/rules";
 import { cn } from "@/lib/utils";
 import type { CameraPreset } from "./desk-canvas";
 import { DeskStatic } from "./desk-static";
-import { usePrefersReducedMotion, useWebGl } from "./use-env";
+import { useCoarsePointer, usePrefersReducedMotion, useWebGl } from "./use-env";
 
 // The three.js bundle is only fetched when the 3D view is actually shown.
 const DeskCanvas = lazy(() => import("./desk-canvas"));
@@ -70,6 +70,10 @@ export function DeskViewer({
     [selection, chair, mat],
   );
   const webgl = useWebGl();
+  const coarse = useCoarsePointer();
+  // Set when the GPU drops the context; the picture falls back to the static view until retried.
+  const [lost, setLost] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const reduced = usePrefersReducedMotion();
   const [optIn, setOptIn] = useState(false);
   const [preset, setPreset] = useState<CameraPreset>("perspective");
@@ -118,7 +122,7 @@ export function DeskViewer({
     }
   }
 
-  const show3d = webgl && (!reduced || optIn);
+  const show3d = webgl && (!reduced || optIn) && !lost;
   const staticView = <DeskStatic model={model} />;
 
   return (
@@ -145,6 +149,9 @@ export function DeskViewer({
                   reduced={reduced}
                   scene={scene}
                   onCapture={onCapture}
+                  onLost={() => setLost(true)}
+                  light={coarse}
+                  key={attempt}
                 />
               </div>
             </Suspense>
@@ -254,6 +261,25 @@ export function DeskViewer({
               <p className="text-xs text-muted-foreground">
                 Interactive 3D is unavailable in this browser, showing a front view.
               </p>
+            ) : lost ? (
+              <>
+                <p role="status" className="text-xs text-muted-foreground" data-testid="gl-lost">
+                  The 3D view stopped because the device ran out of graphics memory. Showing a front
+                  view. Retrying uses the light background, which is the lightest.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setScene("light");
+                    setLost(false);
+                    setAttempt((n) => n + 1);
+                  }}
+                >
+                  <Box aria-hidden className="size-4" />
+                  Try 3D again
+                </Button>
+              </>
             ) : (
               <>
                 <p className="text-xs text-muted-foreground">
