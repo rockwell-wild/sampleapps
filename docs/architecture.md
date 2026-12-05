@@ -26,7 +26,7 @@ Pipeline, each step recorded in the trace (applied or skipped, with a reason):
 
 - **Volume tiers** are "all units": the qualifying tier discounts the whole line, based on committed quantity.
 - **Promotions** are date-windowed (inclusive) with eligibility (min qty, min term, customer type) and compound sequentially on the running total. Ineligible promotions appear in the trace with the reason.
-- **Rebates** are post-sale: net is unchanged, the effective net is shown. The threshold is inclusive and the rebate applies to the whole net (a cliff, covered by tests).
+- **Rebates** are post-sale: net is unchanged, the effective net is shown. The threshold is an annual spend, so a multi-year term is compared per year (rounded down); it is inclusive, and the rebate applies to the whole net (a cliff, covered by tests).
 - **Ramp** (quantity or price per contract year) and **uplift** (percent per renewal, cumulative cap) produce a yearly schedule; net is allocated across years with largest remainder so the parts sum exactly.
 - Margin is reported at every step against total cost.
 - Catalog prices are USD and converted to the account currency at fixed demo rates (`DEMO_FX_BPS`).

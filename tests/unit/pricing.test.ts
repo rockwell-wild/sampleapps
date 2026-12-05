@@ -160,6 +160,27 @@ describe("rebate (waterfall c) and its edge cases", () => {
     expect(short.ok && short.rebateMinor).toBe(0);
   });
 
+  it("a multi-year term is measured per year against the annual threshold (P2-9)", () => {
+    // 105 seats for 24 months is $50,400 in total but $25,200 a year: no rebate.
+    const two = ok(price("marlowe-care", { qty: 105, termMonths: 24 }));
+    expect(two.netTotalMinor).toBe(5_040_000);
+    expect(two.rebateMinor).toBe(0);
+    expect(step(two, "rebate:loyalty").reason).toBe(
+      "Not earned: annual spend $25,200.00 ($50,400.00 over 24 months) is $24,800.00 below the $50,000.00 threshold.",
+    );
+    // 209 seats a year earns it in every term length, on the whole net.
+    for (const termMonths of [12, 24, 36]) {
+      const l = ok(price("marlowe-care", { qty: 209, termMonths }));
+      expect(l.rebateMinor, String(termMonths)).toBe(Math.round(l.netTotalMinor * 0.04));
+    }
+    expect(
+      step(ok(price("marlowe-care", { qty: 209, termMonths: 36 })), "rebate:loyalty").reason,
+    ).toContain(
+      "Annual spend $50,160.00 ($150,480.00 over 36 months) meets the $50,000.00 threshold.",
+    );
+    expect(ok(price("marlowe-care", { qty: 208, termMonths: 36 })).rebateMinor).toBe(0);
+  });
+
   it("warns when the effective net falls below cost", () => {
     const p = { ...localizeProduct(getProduct("marlowe-care")!, "USD"), costUnitMinor: 23_500 };
     const r = priceLine(p, "USD", { qty: 250, termMonths: 12, asOf: AS_OF });
