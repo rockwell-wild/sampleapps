@@ -4,7 +4,7 @@ The deep dive behind the [README](../README.md): how each part is built, what it
 
 ## Overview
 
-One Next.js App Router project on Vercel. `proxy.ts` mints a signed anonymous session cookie for `/api/*` and `/quote-to-cash/*` only. Every `/api/v1/*` route is an `defineEndpoint` handler (`lib/api/endpoint.ts`) that applies per-IP and per-session rate limits, a body size limit and strict zod validation, then runs against a Redis or in-memory store. The assistant calls the same handlers in-process. The Family Tree has no server component at all (see its section). `lib/about/content.ts` holds the About content and diagrams; `lib/about/tour.ts` the tour steps.
+One Next.js App Router project on Vercel. `proxy.ts` mints a signed anonymous session cookie for `/api/*` and `/quote-to-cash/*` only. It never touches the store, so a page view (a crawler, a link preview, a script in a loop) costs nothing. A new session's example data loads on its first API call, after the rate limits, and at most 20 sessions per IP per hour get it (`sessionSeedIp`); past that a session starts empty and its pages offer to load the examples. Every `/api/v1/*` route is an `defineEndpoint` handler (`lib/api/endpoint.ts`) that applies per-IP and per-session rate limits, a body size limit and strict zod validation, then runs against a Redis or in-memory store. The assistant calls the same handlers in-process. The Family Tree has no server component at all (see its section). `lib/about/content.ts` holds the About content and diagrams; `lib/about/tour.ts` the tour steps.
 
 ## Foundations (`proxy.ts`, `lib/api`, `lib/store`)
 

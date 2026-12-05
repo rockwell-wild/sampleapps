@@ -287,12 +287,19 @@ test.describe("empty states", () => {
 });
 
 test("Refresh in the top bar pulls in a record created elsewhere", async ({ page }) => {
+  // The list must have loaded before the record is created elsewhere, or it would already be in it.
+  const listed = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === "/api/v1/accounts" && r.request().method() === "GET",
+  );
   await page.goto("/quote-to-cash/accounts");
+  await listed;
   await expect(page.getByTestId("refresh-records")).toHaveCount(1);
   const res = await page.request.post("/api/v1/accounts", { data: {} });
   expect(res.ok()).toBe(true);
   const created = (await res.json()) as { id: string; name: string };
-  await expect(page.getByText(created.name)).toHaveCount(0);
+  // by id: a generated name can repeat a sample account's
+  const row = page.locator(`a[href="/quote-to-cash/accounts/${created.id}"]`);
+  await expect(row).toHaveCount(0);
   await page.getByTestId("refresh-records").click();
-  await expect(page.getByText(created.name).first()).toBeVisible();
+  await expect(row.first()).toBeVisible();
 });
