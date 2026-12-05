@@ -1,5 +1,7 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { chatHistory, chatClear } from "@/lib/api/endpoints/chat";
 
-export const GET = toRoute(chatHistory);
-export const DELETE = toRoute(chatClear);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({
+  GET: chatHistory,
+  DELETE: chatClear,
+});

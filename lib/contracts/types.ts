@@ -92,6 +92,12 @@ export interface Contract {
   effectiveDate: string;
   parentContractId: string | null;
   amendmentId: string | null;
+  /**
+   * Master contracts: the order's `rev` when the document was generated. Signing and restoring from
+   * the bin refuse when the order has moved since, so a contract always shows its order's deal.
+   * Absent on records stored before this field existed.
+   */
+  orderRev?: number;
   signature: Signature | null;
   /** People invited to review (optional: older records have none). */
   reviewers?: Reviewer[];

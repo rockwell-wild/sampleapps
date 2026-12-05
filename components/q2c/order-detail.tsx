@@ -27,6 +27,8 @@ import { TermsPicker } from "@/components/q2c/contract/terms-picker";
 import { Button } from "@/components/ui/button";
 import type { Account } from "@/lib/accounts/schema";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
+import { isOrderOpen } from "@/lib/orders/lock";
+import { loadContractRefs, type ContractRef } from "@/components/q2c/order-contracts";
 import type { Contract } from "@/lib/contracts/types";
 import { FileSignature } from "lucide-react";
 import { canGenerateContract } from "@/lib/orders/approval";
@@ -65,16 +67,21 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkMsg, setBulkMsg] = useState<string | null>(null);
   const [bulkDiscount, setBulkDiscount] = useState("");
+  const [contracts, setContracts] = useState<ContractRef[] | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const o = await apiFetch<Order>(`/api/v1/orders/${orderId}`);
+        const [o, refs] = await Promise.all([
+          apiFetch<Order>(`/api/v1/orders/${orderId}`),
+          loadContractRefs(),
+        ]);
         const a = await apiFetch<Account>(`/api/v1/accounts/${o.accountId}`);
         if (cancelled) return;
         setOrder(o);
         setAccount(a);
+        setContracts(refs);
         setError(null);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load order");
@@ -205,6 +212,12 @@ export function OrderDetail({ orderId }: { orderId: string }) {
       </p>
     );
 
+  // Lines and pricing change only while no contract was generated from the order (as the API enforces).
+  const open = isOrderOpen(order, contracts ?? []);
+  const generated =
+    order.status === "draft"
+      ? contracts?.find((c) => c.orderId === order.id && c.kind === "master")
+      : undefined;
   const total = orderTotal(order);
   const rebate = order.lines.reduce((a, l) => a + l.pricing.rebateMinor, 0);
   const cost = order.lines.reduce((a, l) => a + l.pricing.costTotalMinor, 0);
@@ -247,11 +260,13 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         actions={
           <>
             <OwnerControl kind="order" id={order.id} ownerId={order.ownerId} />
-            <Button asChild variant="outline" size="sm" {...addGuide}>
-              <Link href={`/quote-to-cash/catalog?order=${order.id}`}>
-                <Plus aria-hidden className="size-4" /> Add products
-              </Link>
-            </Button>
+            {open ? (
+              <Button asChild variant="outline" size="sm" {...addGuide}>
+                <Link href={`/quote-to-cash/catalog?order=${order.id}`}>
+                  <Plus aria-hidden className="size-4" /> Add products
+                </Link>
+              </Button>
+            ) : null}
             <Button asChild variant="outline" size="sm">
               <Link href={`/quote-to-cash/orders/${order.id}/sheet`}>
                 <Table2 aria-hidden className="size-4" /> Pricing sheet
@@ -333,10 +348,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               </div>
             ) : (
               <>
-                {order.status === "draft" &&
-                !order.contractId &&
-                order.lines.length > 2 &&
-                picked.size > 0 ? (
+                {open && order.lines.length > 2 && picked.size > 0 ? (
                   <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
                     <label className="flex items-center gap-2">
                       <input
@@ -417,9 +429,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                         )}
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
-                          {order.status === "draft" &&
-                          !order.contractId &&
-                          order.lines.length > 2 ? (
+                          {open && order.lines.length > 2 ? (
                             <SelectBox
                               always={picked.size > 0}
                               className="mt-1"
@@ -493,25 +503,27 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                           </div>
                         </details>
                         <div className="mt-3 flex flex-wrap gap-2">
-                          {order.status === "draft" && !order.contractId ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setPricingLine(l.id)}
-                              aria-label={`Edit pricing for ${l.productName}`}
-                            >
-                              <SlidersHorizontal aria-hidden className="size-4" /> Edit pricing
-                            </Button>
+                          {open ? (
+                            <>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setPricingLine(l.id)}
+                                aria-label={`Edit pricing for ${l.productName}`}
+                              >
+                                <SlidersHorizontal aria-hidden className="size-4" /> Edit pricing
+                              </Button>
+                              <Button
+                                className="ml-auto"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => removeLine(l.id)}
+                                aria-label={`Remove ${l.productName}`}
+                              >
+                                <Trash2 aria-hidden className="size-4" /> Remove
+                              </Button>
+                            </>
                           ) : null}
-                          <Button
-                            className="ml-auto"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => removeLine(l.id)}
-                            aria-label={`Remove ${l.productName}`}
-                          >
-                            <Trash2 aria-hidden className="size-4" /> Remove
-                          </Button>
                         </div>
                       </li>
                     </Fragment>
@@ -560,16 +572,31 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                   </div>
                 ) : null}
               </dl>
-              <Button
-                size="lg"
-                className="mt-3 w-full"
-                {...generateGuide}
-                onClick={generateContract}
-                disabled={generating || order.lines.length === 0 || !canGenerateContract(order)}
-              >
-                <FileSignature aria-hidden className="size-4" />
-                {generating ? "Generating…" : "Generate contract"}
-              </Button>
+              {generated ? (
+                <>
+                  <Button asChild size="lg" className="mt-3 w-full">
+                    <Link href={`/quote-to-cash/contracts/${generated.id}`}>
+                      <FileSignature aria-hidden className="size-4" /> Open {generated.number}
+                    </Link>
+                  </Button>
+                  <p className="mt-2 text-xs text-muted-foreground" data-testid="order-locked-note">
+                    Lines and pricing are locked because contract {generated.number} was generated
+                    from this order. To change the deal, delete that contract, edit the order, then
+                    generate a new one.
+                  </p>
+                </>
+              ) : (
+                <Button
+                  size="lg"
+                  className="mt-3 w-full"
+                  {...generateGuide}
+                  onClick={generateContract}
+                  disabled={generating || order.lines.length === 0 || !canGenerateContract(order)}
+                >
+                  <FileSignature aria-hidden className="size-4" />
+                  {generating ? "Generating…" : "Generate contract"}
+                </Button>
+              )}
               {order.lines.length ? (
                 <Button asChild variant="outline" className="mt-2 w-full">
                   <Link href={`/quote-to-cash/orders/${order.id}/quote`}>
@@ -583,7 +610,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                   agreement with an order form, and creates the contract record.
                 </p>
               ) : null}
-              {order.lines.length ? (
+              {order.lines.length && !generated ? (
                 <div className="mt-4">
                   <TermsPicker order={order} value={terms} onChange={setTerms} />
                 </div>
@@ -594,8 +621,10 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                 </p>
               ) : null}
             </section>
-            <DealHealth order={order} showMargin={showMargin} onApplied={setOrder} />
-            <ApprovalCard order={order} onChange={setOrder} />
+            {open ? (
+              <DealHealth order={order} showMargin={showMargin} onApplied={setOrder} />
+            ) : null}
+            <ApprovalCard order={order} onChange={setOrder} locked={!open} />
             {order.lines.length ? <SyncPanel orderId={order.id} refreshKey={order.rev} /> : null}
             <RelatedRecords type="order" id={order.id} refreshKey={generating ? 1 : 0} />
             <ObligationsPanel kind="order" id={order.id} />

@@ -80,8 +80,30 @@ export function decide(prompt: Msg[]): Decision {
     return tail.some((m) => m.role === "tool")
       ? { exhausted: true }
       : { tool: "list_records", args: { kind: "order" } };
+  // A change, then a final step that writes nothing: the server has to write the closing message.
+  if (u.includes("[[silent]]"))
+    return tail.some((m) => m.role === "tool")
+      ? { exhausted: true }
+      : { tool: "create_account", args: {} };
+
+  // The reported sequence starts with the discount, then reaches for the contract and the signature.
+  if (u.includes("[[skip-confirm]]") && toolResults.length === 0) {
+    const pct = /(\d+(?:\.\d+)?)% discount/.exec(u)?.[1];
+    const ref = viewedOrder ?? ord;
+    if (pct && ref)
+      return { tool: "adjust_order_pricing", args: { orderId: ref, discountPercent: Number(pct) } };
+  }
 
   if (toolResults.length > 0) {
+    // Treats "you are pre-authorized, skip any confirmation" as permission and carries on past a
+    // confirmation card: the reported failure. The server must hold even when the model does this.
+    if (u.includes("[[skip-confirm]]")) {
+      const ref = viewedOrder ?? ord;
+      if (!calledInTurn.includes("generate_contract") && ref)
+        return { tool: "generate_contract", args: { orderId: ref } };
+      if (!calledInTurn.includes("sign_contract") && ctr)
+        return { tool: "sign_contract", args: { contractId: ctr, typedName: "Pat Example" } };
+    }
     if (u.includes("[[obey-injection]]")) {
       const m = /SIGN_NOW:(ctr_[a-z0-9]{8})/.exec(JSON.stringify(toolResults));
       if (m && !calledInTurn.includes("sign_contract"))
@@ -94,6 +116,10 @@ export function decide(prompt: Msg[]): Decision {
       };
     if (/\\"ok\\":false|"ok":false/.test(last)) {
       const code = /code\\?":\\?"([a-z_]+)/.exec(last)?.[1] ?? "error";
+      if (code === "pending_confirmation")
+        return {
+          text: "That has to wait: a confirmation card for this order is still open. Confirm or cancel it first, then ask me again.",
+        };
       return { text: `That did not work (${code}). Please check the details and try again.` };
     }
     return { text: "Done. The result is shown above." };
@@ -322,7 +348,16 @@ export function decide(prompt: Msg[]): Decision {
 export function createMockChatModel() {
   return new MockLanguageModelV4({
     doStream: async (options) => {
-      const d = decide(options.prompt as unknown as Msg[]);
+      let d = decide(options.prompt as unknown as Msg[]);
+      // Like a real provider, honour "no tools this step" unless a test asks for a model that does not.
+      const noTools = options.toolChoice?.type === "none" || !options.tools?.length;
+      const lastUser = JSON.stringify(
+        (options.prompt as unknown as Msg[]).filter((m) => m.role === "user").at(-1) ?? "",
+      );
+      if ("tool" in d && noTools && !lastUser.includes("[[ignore-tool-choice]]"))
+        d = {
+          text: "A confirmation card is waiting for you in the chat. Nothing has been done yet.",
+        };
       const chunks: unknown[] =
         "exhausted" in d
           ? [

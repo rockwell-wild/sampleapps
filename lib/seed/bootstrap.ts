@@ -1,6 +1,7 @@
 import "server-only";
 import { seedStarterFlows } from "@/lib/obligations/engine";
 import type { HandlerCtx } from "@/lib/api/endpoint";
+import { consume } from "@/lib/rate-limit";
 import { SESSION_TTL_SECONDS } from "@/lib/session/sign";
 import type { Store } from "@/lib/store/types";
 import { seedSample } from "./index";
@@ -62,9 +63,11 @@ function batchedStore(base: Store) {
 
 /**
  * A new session starts with the example portfolio and closed-won deals already loaded, so there is
- * something to look at straight away. Runs once per session: an atomic counter picks one request to
- * seed while concurrent first requests wait for it. "Reset to blank" marks the session as done so
- * it is not seeded again.
+ * something to look at straight away. Runs once per session, on its first API call (which has passed the
+ * per-IP and per-session limits): an atomic counter picks one request to seed while concurrent first
+ * requests wait for it. Seeding is also capped per IP (`sessionSeedIp`); over the cap the session starts
+ * empty, and its pages offer to load the examples. "Reset to blank" marks the session as done so it is
+ * not seeded again.
  */
 export async function ensureBootstrapped(ctx: HandlerCtx): Promise<void> {
   if (!preloadEnabled()) return;
@@ -75,6 +78,13 @@ export async function ensureBootstrapped(ctx: HandlerCtx): Promise<void> {
     const batch = batchedStore(ctx.store);
     const seedCtx: HandlerCtx = { ...ctx, store: batch.store };
     try {
+      const allowed = await consume("sessionSeedIp", ctx.ip);
+      if (!allowed.ok) {
+        console.warn("[bootstrap] example data skipped: per-IP limit", {
+          requestId: ctx.requestId,
+        });
+        return;
+      }
       await seedSample(seedCtx, "portfolio");
       await seedSample(seedCtx, "deals");
       await seedStarterFlows(seedCtx);

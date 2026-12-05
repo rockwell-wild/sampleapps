@@ -14,6 +14,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
+import { isOrderOpen } from "@/lib/orders/lock";
+import { loadContractRefs } from "@/components/q2c/order-contracts";
 import { getProduct, localizeProduct } from "@/lib/catalog";
 import type { Sample } from "@/lib/catalog/types";
 import type { Currency } from "@/lib/money";
@@ -190,10 +192,13 @@ export function ProductView({
       let order: Order | undefined;
       if (orderId) order = await apiFetch<Order>(`/api/v1/orders/${orderId}`);
       else {
-        const { data: orders } = await apiFetch<{ data: Order[] }>("/api/v1/orders");
+        const [{ data: orders }, contracts] = await Promise.all([
+          apiFetch<{ data: Order[] }>("/api/v1/orders"),
+          loadContractRefs(),
+        ]);
         order = [...orders]
           .reverse()
-          .find((o) => o.accountId === account.id && o.status === "draft");
+          .find((o) => o.accountId === account.id && isOrderOpen(o, contracts));
       }
       order ??= await apiFetch<Order>("/api/v1/orders", {
         method: "POST",

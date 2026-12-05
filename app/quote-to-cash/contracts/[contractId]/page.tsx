@@ -1,6 +1,6 @@
 import { ContractView } from "@/components/q2c/contract/contract-view";
 
-export const metadata = { title: "Contract | Quote-to-Cash" };
+export const metadata = { title: "Contract" };
 
 export default async function Page({
   params,

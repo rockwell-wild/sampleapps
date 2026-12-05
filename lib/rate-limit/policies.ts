@@ -16,6 +16,12 @@ export const POLICIES = {
   apiWriteSession: { limit: 30, windowSeconds: 60 },
   /** Minting new anonymous sessions, per IP. */
   sessionCreateIp: { limit: 10, windowSeconds: 3600 },
+  /**
+   * Loading the example data into a new session (about 600 KB and 200 Redis commands), per IP. Counted
+   * when it happens, on the session's first API call, so a session minted by a page view is counted too.
+   * Over the limit the session starts empty and its pages offer to load the examples.
+   */
+  sessionSeedIp: { limit: 20, windowSeconds: 3600 },
   /** Joining a workspace with a code, per IP: the code space is large, but guessing is still capped. */
   workspaceJoin: { limit: 10, windowSeconds: 600 },
   /** The shared-workspace poll, per device. Kept apart from apiSession so polling cannot starve real work. */

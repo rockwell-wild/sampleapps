@@ -1,22 +1,29 @@
 import type { UIMessageChunk } from "ai";
+import { EMPTY_ANSWER_TEXT, summarizeTurn, type ToolEvent } from "./turn-summary";
+import type { ToolOutput } from "./types";
 
-/** Shown when a turn ends without the assistant having written anything for the visitor. */
-export const EMPTY_ANSWER_TEXT = "I ran out of room before answering. Try a narrower question.";
+export { EMPTY_ANSWER_TEXT };
 
 export interface EmptyTurnInfo {
   /** The finish reason of the turn, when the stream reported one. */
   finishReason: string | null;
+  /** How many tool calls the turn made. */
+  toolCalls: number;
 }
 
 /**
- * Makes a silent turn impossible. A turn can end with no assistant text for several reasons: the final
- * step ran out of output tokens while reasoning (finishReason "length"), the step or token cap stopped
- * the loop right after a tool call, or the provider closed the stream without writing anything. In every
- * one of those the visitor would see tool chips and then nothing. This stream transform passes every chunk
- * through unchanged and, just before the turn's `finish` chunk (or at the end of a stream that has none),
- * adds a short plain-language text part if the final step wrote no text. Errors and aborts are left alone:
- * they already reach the visitor as an error. Because it sits in the UI message stream, the fallback is
- * saved in the conversation history like any other assistant text.
+ * Makes a turn without a closing message impossible. A turn can end without the assistant telling the
+ * visitor anything for several reasons: the final step ran out of output tokens while reasoning
+ * (finishReason "length"), the provider closed the stream without writing, or the step or token cap
+ * stopped the loop right after a tool call (finishReason "tool-calls"; any text in that step was written
+ * before the tools ran, so it is not an answer). In every one of those the visitor would see tool cards
+ * and then nothing, or a sentence like "Now I will sign it" that never happened.
+ *
+ * This transform passes every chunk through unchanged, notes each tool call and its result, and just
+ * before the turn's `finish` chunk (or at the end of a stream that has none) adds a text part written by
+ * `summarizeTurn` from those results: what was done, what is waiting for confirmation, what was refused
+ * and why. Errors and aborts are left alone: they already reach the visitor as an error. Because it sits
+ * in the UI message stream, the summary is saved in the conversation history like any other text.
  */
 export function ensureAnswerText<C extends { type: string }>(
   onEmpty?: (info: EmptyTurnInfo) => void,
@@ -24,17 +31,20 @@ export function ensureAnswerText<C extends { type: string }>(
   let stepHasText = false;
   let failed = false;
   let finished = false;
+  const calls = new Map<string, ToolEvent>();
 
   const fallback = (
     controller: TransformStreamDefaultController<C>,
     finishReason: string | null,
   ) => {
-    onEmpty?.({ finishReason });
-    const id = "empty-turn-fallback";
+    const events = [...calls.values()];
+    onEmpty?.({ finishReason, toolCalls: events.length });
+    const id = "turn-summary";
+    const text = summarizeTurn(events, { limitHit: finishReason === "tool-calls" });
     // The chunks are the plain text part of the UI message stream protocol, valid for any message type.
     const parts: UIMessageChunk[] = [
       { type: "text-start", id },
-      { type: "text-delta", id, delta: EMPTY_ANSWER_TEXT },
+      { type: "text-delta", id, delta: text },
       { type: "text-end", id },
     ];
     for (const part of parts) controller.enqueue(part as unknown as C);
@@ -50,15 +60,29 @@ export function ensureAnswerText<C extends { type: string }>(
         case "text-delta":
           if (chunk.delta.trim()) stepHasText = true;
           break;
+        case "tool-input-available":
+          calls.set(chunk.toolCallId, { name: chunk.toolName });
+          break;
+        case "tool-output-available": {
+          const e = calls.get(chunk.toolCallId);
+          if (e) e.output = chunk.output as ToolOutput;
+          break;
+        }
+        case "tool-output-error": {
+          const e = calls.get(chunk.toolCallId);
+          if (e) e.errorText = chunk.errorText;
+          break;
+        }
         case "error":
         case "abort":
           failed = true;
           break;
-        case "finish":
+        case "finish": {
           finished = true;
-          if (!failed && !stepHasText)
-            fallback(controller, "finishReason" in chunk ? (chunk.finishReason ?? null) : null);
+          const reason = "finishReason" in chunk ? (chunk.finishReason ?? null) : null;
+          if (!failed && (!stepHasText || reason === "tool-calls")) fallback(controller, reason);
           break;
+        }
         default:
           break;
       }

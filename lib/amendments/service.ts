@@ -8,7 +8,7 @@ import type { Asset } from "@/lib/assets/types";
 import type { Contract } from "@/lib/contracts/types";
 import { summarizeSelection } from "@/lib/contracts/summary";
 import { getProduct } from "@/lib/catalog";
-import { getRecord, listRecords, putRecord } from "@/lib/data/records";
+import { assertRoomFor, getRecord, listRecords, putRecord } from "@/lib/data/records";
 import { computeDelta } from "./engine";
 import type { Amendment } from "./types";
 
@@ -54,6 +54,12 @@ export async function applyAmendment(
         "The amendment no longer applies to the current assets",
         { errors: result.errors },
       );
+    // Every added item becomes an asset: refuse before any write if they do not all fit.
+    await assertRoomFor(
+      ctx,
+      result.plans.filter((p) => p?.kind === "add").length,
+      "Signing this amendment",
+    );
     const byId = new Map(assets.map((a) => [a.id, a]));
     let numberHint = (await listRecords<Asset>(ctx, "asset")).length;
     for (let i = 0; i < amendment.ops.length; i++) {
@@ -76,7 +82,10 @@ export async function applyAmendment(
           termStart: plan.termStart,
           termEnd: plan.termEnd,
           customerType: account.customerType,
+          priceAsOf: plan.termStart,
           origin: { type: "amendment", id: amendment.id },
+          netMinor: plan.netMinor,
+          netBasisDays: plan.netBasisDays,
         });
         asset.revisions.push({
           at: t,
@@ -127,7 +136,7 @@ export async function applyAmendment(
             configSummary: product
               ? summarizeSelection(product, plan.pricing.selection ?? asset.config ?? undefined)
               : asset.configSummary,
-            netPriceMinor: plan.pricing.netTotalMinor,
+            netPriceMinor: plan.netMinor,
             pricing: plan.pricing,
             revisions: [
               ...asset.revisions,
@@ -141,7 +150,7 @@ export async function applyAmendment(
                 qtyBefore: asset.qty,
                 qtyAfter: plan.pricing.qty,
                 netBeforeMinor: asset.netPriceMinor,
-                netAfterMinor: plan.pricing.netTotalMinor,
+                netAfterMinor: plan.netMinor,
               },
             ],
             updatedAt: t,

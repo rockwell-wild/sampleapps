@@ -1,4 +1,6 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { restoreStarterFlows } from "@/lib/api/endpoints/flows";
 
-export const POST = toRoute(restoreStarterFlows);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({
+  POST: restoreStarterFlows,
+});

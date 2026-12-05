@@ -1,6 +1,6 @@
 import { AmendmentView } from "@/components/q2c/amendments/amendment-view";
 
-export const metadata = { title: "Amendment | Quote-to-Cash" };
+export const metadata = { title: "Amendment" };
 
 export default async function Page({
   params,

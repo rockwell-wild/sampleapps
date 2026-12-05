@@ -1,7 +1,17 @@
 import { CatalogView } from "@/components/q2c/catalog-view";
 import { searchProducts } from "@/lib/catalog";
+import { shareMeta } from "@/lib/site";
 
-export const metadata = { title: "Catalog | Quote-to-Cash" };
+// The catalog is the same for every visitor, so it keeps its own canonical URL.
+export const metadata = {
+  title: "Catalog",
+  ...shareMeta({
+    title: "Catalog | Quote-to-Cash",
+    description:
+      "Fictional software, services and hardware with configuration rules, volume tiers, ramps and promotions. Configure and price any product.",
+    path: "/quote-to-cash/catalog",
+  }),
+};
 
 export default async function Page({ searchParams }: PageProps<"/quote-to-cash/catalog">) {
   const q = (await searchParams).order;

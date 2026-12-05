@@ -29,7 +29,7 @@ export interface SyncInput {
   today: string;
 }
 
-export function salesforceOpportunity({ order, account, contractStatus, today }: SyncInput) {
+export function crmOpportunity({ order, account, contractStatus, today }: SyncInput) {
   const stage = orderStage(order, contractStatus);
   const net = order.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
   return {
@@ -59,7 +59,7 @@ export function salesforceOpportunity({ order, account, contractStatus, today }:
   };
 }
 
-export function netsuiteSalesOrder({ order, account, contractStatus, today }: SyncInput) {
+export function erpSalesOrder({ order, account, contractStatus, today }: SyncInput) {
   const stage = orderStage(order, contractStatus);
   return {
     recordType: "salesOrder",
@@ -99,12 +99,12 @@ export const AUTH_EXAMPLE = {
     body: "grant_type=client_credentials&client_id=<id>&client_secret=<secret>&scope=opportunity.write",
   },
   request: {
-    salesforce: {
+    crm: {
       method: "PATCH",
       url: "https://crm.example/services/data/v60.0/sobjects/Opportunity/Quote_to_Cash_Id__c/{externalId}",
       headers: { Authorization: "Bearer <access_token>", "Content-Type": "application/json" },
     },
-    netsuite: {
+    erp: {
       method: "PUT",
       url: "https://erp.example/services/rest/record/v1/salesOrder/eid:{externalId}",
       headers: { Authorization: "Bearer <access_token>", "Content-Type": "application/json" },
