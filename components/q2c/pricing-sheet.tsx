@@ -3,10 +3,19 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   ClipboardPaste,
   Columns3,
   Crosshair,
   Download,
+  FolderMinus,
+  FolderPlus,
+  GripVertical,
   Percent,
   Sparkles,
   Trash2,
@@ -26,6 +35,15 @@ import { toCsv } from "@/lib/csv";
 import { formatBps, formatMoney } from "@/lib/money";
 import type { Order, OrderLine } from "@/lib/orders/types";
 import { sampleLines } from "@/lib/orders/sample-lines";
+import {
+  groupLines,
+  groupOf,
+  moveLine,
+  optionRows,
+  shiftLine,
+  ungroupLines,
+  type Arrangement,
+} from "@/lib/orders/groups";
 import { deepestDiscountBps, discountSummary, exceedsLimit } from "@/lib/orders/approval";
 import { type PriceAdjust } from "@/lib/pricing/types";
 import { useToasts } from "@/lib/q2c/toasts";
@@ -33,6 +51,26 @@ import { cn } from "@/lib/utils";
 
 const ROW_H = 40;
 const OVERSCAN = 8;
+const HEADER_H = 36;
+const OPT_LINE_H = 22;
+const OPT_PAD = 14;
+
+/** One thing drawn in the grid body: a group header, a line, or the options under a line. */
+type Item =
+  | {
+      kind: "header";
+      group: string;
+      count: number;
+      net: number;
+      firstId: string;
+      memberIds: string[];
+      collapsed: boolean;
+      top: number;
+    }
+  | { kind: "line"; r: number; top: number }
+  | { kind: "opts"; r: number; top: number; height: number };
+const itemHeight = (it: Item) =>
+  it.kind === "header" ? HEADER_H : it.kind === "opts" ? it.height : ROW_H;
 
 type SortKey =
   | "n"
@@ -218,6 +256,12 @@ export function PricingSheet({ orderId }: { orderId: string }) {
   const [planner, setPlanner] = useState<"smart" | "target" | null>(null);
   const [discScope, setDiscScope] = useState("all");
   const [discPctText, setDiscPctText] = useState("");
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [openOpts, setOpenOpts] = useState<Set<string>>(new Set());
+  const [groupOpen, setGroupOpen] = useState(false);
+  const [groupName, setGroupName] = useState("");
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dropAt, setDropAt] = useState<{ id: string; place: "before" | "after" } | null>(null);
   const cols = useMemo(
     () => ALL_COLS.filter((c) => !hidden.includes(c.id) || !c.optional),
     [hidden],
@@ -255,6 +299,10 @@ export function PricingSheet({ orderId }: { orderId: string }) {
   const locked = !order || order.status !== "draft" || Boolean(order.contractId);
   const cur = order?.currency ?? "USD";
 
+  // Groups and drag to reorder only make sense in the order the lines were arranged in, unfiltered.
+  const arranged = sort.key === "n" && sort.dir === "asc" && only === "all" && query.trim() === "";
+  const canArrange = arranged && !locked;
+
   const rows: Row[] = useMemo(() => {
     if (!order) return [];
     const q = query.trim().toLowerCase();
@@ -263,7 +311,8 @@ export function PricingSheet({ orderId }: { orderId: string }) {
       .filter(
         ({ line }) =>
           (!q || `${line.productName} ${line.sku}`.toLowerCase().includes(q)) &&
-          (only === "all" || (only === "approval" ? needsApproval(line) : belowCost(line))),
+          (only === "all" || (only === "approval" ? needsApproval(line) : belowCost(line))) &&
+          !(arranged && collapsed.has(groupOf(line) ?? "")),
       );
     const dir = sort.dir === "asc" ? 1 : -1;
     return list.sort((a, b) => {
@@ -271,7 +320,66 @@ export function PricingSheet({ orderId }: { orderId: string }) {
       const y = sortValue(b.line, b.n, sort.key);
       return (x < y ? -1 : x > y ? 1 : 0) * dir || a.n - b.n;
     });
-  }, [order, query, only, sort]);
+  }, [order, query, only, sort, arranged, collapsed]);
+
+  /** Where everything sits. Lines are a fixed height; headers and option rows add their own. */
+  const layout = useMemo(() => {
+    const items: Item[] = [];
+    const rowTop: number[] = [];
+    let y = 0;
+    const pushLine = (r: number, line: OrderLine) => {
+      rowTop[r] = y;
+      items.push({ kind: "line", r, top: y });
+      y += ROW_H;
+      const opts = openOpts.has(line.id) ? optionRows(line) : [];
+      if (opts.length) {
+        const height = OPT_PAD + opts.length * OPT_LINE_H;
+        items.push({ kind: "opts", r, top: y, height });
+        y += height;
+      }
+    };
+    if (!arranged || !order) {
+      rows.forEach((row, r) => pushLine(r, row.line));
+    } else {
+      let prev: string | null = null;
+      let r = 0;
+      let head: Extract<Item, { kind: "header" }> | null = null;
+      for (const line of order.lines) {
+        const g = groupOf(line);
+        if (g && g !== prev) {
+          head = {
+            kind: "header",
+            group: g,
+            count: 0,
+            net: 0,
+            firstId: line.id,
+            memberIds: [],
+            collapsed: collapsed.has(g),
+            top: y,
+          };
+          items.push(head);
+          y += HEADER_H;
+        }
+        if (g && head) {
+          head.count += 1;
+          head.net += line.pricing.netTotalMinor;
+          head.memberIds.push(line.id);
+        }
+        prev = g;
+        if (!g || !collapsed.has(g)) pushLine(r++, line);
+      }
+    }
+    return { items, rowTop, height: y };
+  }, [arranged, order, rows, collapsed, openOpts]);
+  const hasGroups = useMemo(() => (order?.lines ?? []).some((l) => groupOf(l)), [order]);
+  const groupNames = useMemo(
+    () => [...new Set((order?.lines ?? []).flatMap((l) => groupOf(l) ?? []))],
+    [order],
+  );
+  const optionLineIds = useMemo(
+    () => (order?.lines ?? []).filter((l) => optionRows(l).length > 0).map((l) => l.id),
+    [order],
+  );
 
   const stats = useMemo(() => {
     const lines = order?.lines ?? [];
@@ -324,6 +432,72 @@ export function PricingSheet({ orderId }: { orderId: string }) {
       return { ...o, rev, lines: o.lines.map((l) => by.get(l.id) ?? l) };
     });
   }, []);
+
+  /** Applies an order and group change on the server, then mirrors it here (nothing is repriced). */
+  async function arrange(a: Arrangement): Promise<boolean> {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await apiFetch<{ rev: number; order: string[]; groups: Record<string, string> }>(
+        `/api/v1/orders/${orderId}/arrange`,
+        { method: "PATCH", body: a },
+      );
+      setOrder((o) => {
+        if (!o) return o;
+        const by = new Map(o.lines.map((l) => [l.id, l]));
+        const lines = r.order.flatMap((id) => {
+          const l = by.get(id);
+          if (!l) return [];
+          const { group: _g, ...rest } = l;
+          void _g;
+          return [r.groups[id] ? { ...rest, group: r.groups[id]! } : rest];
+        });
+        return { ...o, rev: r.rev, lines };
+      });
+      return true;
+    } catch (e) {
+      setError(explain(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function dropOn(targetId: string, place: "before" | "after") {
+    const id = dragId;
+    setDragId(null);
+    setDropAt(null);
+    if (!id || id === targetId || !order || !canArrange) return;
+    await arrange(moveLine(order.lines, id, targetId, place));
+  }
+
+  async function shiftSelected(dir: -1 | 1) {
+    if (!order || selected.size !== 1) return;
+    const [id] = [...selected];
+    const a = shiftLine(order.lines, id!, dir);
+    if (a) await arrange(a);
+  }
+
+  function toggleIn(set: Set<string>, key: string): Set<string> {
+    const n = new Set(set);
+    if (n.has(key)) n.delete(key);
+    else n.add(key);
+    return n;
+  }
+
+  async function groupSelected() {
+    const name = groupName.trim();
+    if (!order || !name || selected.size === 0) return;
+    if (await arrange(groupLines(order.lines, selected, name))) {
+      setGroupOpen(false);
+      setCollapsed((c) => {
+        const n = new Set(c);
+        n.delete(name);
+        return n;
+      });
+      push({ message: `Grouped ${selected.size} lines as ${name}.` });
+    }
+  }
 
   const explain = (e: unknown) => {
     if (e instanceof ApiClientError) {
@@ -445,7 +619,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
     setActive({ r: nr, c: nc });
     const el = scroller.current;
     if (el) {
-      const top = nr * ROW_H;
+      const top = layout.rowTop[nr] ?? nr * ROW_H;
       if (top < el.scrollTop) el.scrollTop = top;
       else if (top + ROW_H > el.scrollTop + el.clientHeight - ROW_H)
         el.scrollTop = top + ROW_H * 2 - el.clientHeight;
@@ -456,7 +630,19 @@ export function PricingSheet({ orderId }: { orderId: string }) {
     if (editing || !rows.length) return;
     const { r, c } = active;
     const k = e.key;
-    if (k === "ArrowDown") move(r + 1, c);
+    const here = rows[r]?.line;
+    if (e.altKey && (k === "ArrowDown" || k === "ArrowUp")) {
+      // Keyboard way to reorder: Alt+Arrow moves the line under the cursor one place.
+      if (!canArrange || !here || !order) return;
+      const a = shiftLine(order.lines, here.id, k === "ArrowDown" ? 1 : -1);
+      if (!a) return;
+      void arrange(a).then(() => move(r + (k === "ArrowDown" ? 1 : -1), c));
+    } else if (k === "g" && here && groupOf(here)) {
+      setCollapsed((s) => toggleIn(s, groupOf(here)!));
+    } else if ((k === "Enter" || k === "F2") && cols[c]?.id === "product" && here) {
+      if (!optionRows(here).length) return;
+      setOpenOpts((s) => toggleIn(s, here.id));
+    } else if (k === "ArrowDown") move(r + 1, c);
     else if (k === "ArrowUp") move(r - 1, c);
     else if (k === "ArrowRight") move(r, c + 1);
     else if (k === "ArrowLeft") move(r, c - 1);
@@ -636,8 +822,11 @@ export function PricingSheet({ orderId }: { orderId: string }) {
   const activeLine = rows[active.r]?.line;
   const rampLine = activeLine && getProduct(activeLine.productId)?.ramp ? activeLine : null;
   const hasRamp = order.lines.some((l) => getProduct(l.productId)?.ramp);
-  const first = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN);
-  const last = Math.min(rows.length, Math.ceil((scrollTop + 640) / ROW_H) + OVERSCAN);
+  const winTop = scrollTop - OVERSCAN * ROW_H;
+  const winBottom = scrollTop + 640 + OVERSCAN * ROW_H;
+  const visible = layout.items
+    .map((it, index) => ({ it, index }))
+    .filter(({ it }) => it.top + itemHeight(it) >= winTop && it.top <= winBottom);
   const activeId = `ps-${active.r}-${active.c}`;
 
   return (
@@ -749,6 +938,41 @@ export function PricingSheet({ orderId }: { orderId: string }) {
               <TrendingUp aria-hidden className="size-4" /> Ramp breakout
             </Button>
           ) : null}
+          {optionLineIds.length ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              data-testid="toggle-options"
+              onClick={() =>
+                setOpenOpts(
+                  optionLineIds.every((id) => openOpts.has(id))
+                    ? new Set()
+                    : new Set(optionLineIds),
+                )
+              }
+            >
+              {optionLineIds.every((id) => openOpts.has(id)) ? (
+                <ChevronsDownUp aria-hidden className="size-4" />
+              ) : (
+                <ChevronsUpDown aria-hidden className="size-4" />
+              )}
+              {optionLineIds.every((id) => openOpts.has(id)) ? "Hide options" : "Show options"}
+            </Button>
+          ) : null}
+          {hasGroups && arranged ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              data-testid="toggle-groups"
+              onClick={() =>
+                setCollapsed(
+                  groupNames.every((g) => collapsed.has(g)) ? new Set() : new Set(groupNames),
+                )
+              }
+            >
+              {groupNames.every((g) => collapsed.has(g)) ? "Expand groups" : "Collapse groups"}
+            </Button>
+          ) : null}
           <Button size="sm" variant="ghost" onClick={() => setViewOpen(true)}>
             <Columns3 aria-hidden className="size-4" /> Columns
           </Button>
@@ -787,6 +1011,51 @@ export function PricingSheet({ orderId }: { orderId: string }) {
           >
             Apply to selected
           </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            data-testid="group-selected"
+            onClick={() => {
+              setGroupName("");
+              setGroupOpen(true);
+            }}
+          >
+            <FolderPlus aria-hidden className="size-4" /> Group
+          </Button>
+          {order.lines.some((l) => selected.has(l.id) && groupOf(l)) ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              data-testid="ungroup-selected"
+              onClick={() => void arrange(ungroupLines(order.lines, selected))}
+            >
+              <FolderMinus aria-hidden className="size-4" /> Ungroup
+            </Button>
+          ) : null}
+          {selected.size === 1 ? (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || !canArrange}
+                title={canArrange ? undefined : "Clear the sort and filters to reorder"}
+                onClick={() => void shiftSelected(-1)}
+              >
+                <ArrowUp aria-hidden className="size-4" /> Move up
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || !canArrange}
+                title={canArrange ? undefined : "Clear the sort and filters to reorder"}
+                onClick={() => void shiftSelected(1)}
+              >
+                <ArrowDown aria-hidden className="size-4" /> Move down
+              </Button>
+            </>
+          ) : null}
           <Button size="sm" variant="outline" disabled={busy} onClick={() => void removeSelected()}>
             <Trash2 aria-hidden className="size-4" /> Remove
           </Button>
@@ -803,8 +1072,12 @@ export function PricingSheet({ orderId }: { orderId: string }) {
       ) : null}
 
       <p className="mt-3 text-xs text-muted-foreground">
-        Arrow keys move, Enter or F2 edits, Escape cancels, Space selects. {rows.length} of{" "}
-        {order.lines.length} lines shown, net {formatMoney(shownNet, cur)}.
+        Arrow keys move, Enter or F2 edits (on Product it shows the options), Escape cancels, Space
+        selects
+        {canArrange
+          ? ", drag the grip or press Alt+Up or Down to reorder, G folds a group"
+          : ""}. {rows.length} of {order.lines.length} lines shown, net {formatMoney(shownNet, cur)}
+        .{!arranged && hasGroups ? " Groups and reordering are off while sorted or filtered." : ""}
       </p>
 
       <div className="lg:flex lg:items-start lg:gap-3">
@@ -815,7 +1088,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
             onKeyDown={onKeyDown}
             role="grid"
             aria-label="Order lines"
-            aria-rowcount={rows.length + 1}
+            aria-rowcount={layout.items.length + 1}
             aria-colcount={cols.length}
             aria-activedescendant={rows.length ? activeId : undefined}
             tabIndex={0}
@@ -879,21 +1152,139 @@ export function PricingSheet({ orderId }: { orderId: string }) {
                   </div>
                 ))}
               </div>
-              <div style={{ height: rows.length * ROW_H, position: "relative" }}>
-                {rows.slice(first, last).map(({ line: l, n }, k) => {
-                  const r = first + k;
+              <div style={{ height: layout.height, position: "relative" }}>
+                {visible.map(({ it, index }) => {
+                  if (it.kind === "header") {
+                    const allIn = it.memberIds.every((id) => selected.has(id));
+                    return (
+                      <div
+                        key={`h-${it.firstId}`}
+                        role="row"
+                        aria-rowindex={index + 2}
+                        data-testid="group-header"
+                        onDragOver={(e) => {
+                          if (!dragId || !canArrange) return;
+                          e.preventDefault();
+                          setDropAt({ id: it.firstId, place: "before" });
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          void dropOn(it.firstId, "before");
+                        }}
+                        className={cn(
+                          "absolute left-0 flex items-center border-b border-border bg-muted text-sm",
+                          dropAt?.id === it.firstId &&
+                            dropAt.place === "before" &&
+                            "shadow-[inset_0_2px_0_var(--ring)]",
+                        )}
+                        style={{ top: it.top, height: HEADER_H, width: "100%" }}
+                      >
+                        <div
+                          role="gridcell"
+                          aria-colspan={cols.length}
+                          className="flex min-w-0 items-center gap-3 px-3"
+                        >
+                          <input
+                            type="checkbox"
+                            tabIndex={-1}
+                            aria-label={`Select every line in ${it.group}`}
+                            checked={allIn}
+                            disabled={locked}
+                            onChange={() =>
+                              setSelected((s) => {
+                                const n = new Set(s);
+                                for (const id of it.memberIds)
+                                  if (allIn) n.delete(id);
+                                  else n.add(id);
+                                return n;
+                              })
+                            }
+                          />
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            aria-expanded={!it.collapsed}
+                            onClick={() => setCollapsed((s) => toggleIn(s, it.group))}
+                            className="inline-flex min-w-0 items-center gap-1.5 font-semibold"
+                          >
+                            {it.collapsed ? (
+                              <ChevronRight aria-hidden className="size-4 shrink-0" />
+                            ) : (
+                              <ChevronDown aria-hidden className="size-4 shrink-0" />
+                            )}
+                            <span className="truncate">{it.group}</span>
+                          </button>
+                          <span className="whitespace-nowrap text-muted-foreground tabular-nums">
+                            {it.count} {it.count === 1 ? "line" : "lines"}, net{" "}
+                            {formatMoney(it.net, cur)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  }
+                  if (it.kind === "opts") {
+                    const l = rows[it.r]!.line;
+                    return (
+                      <div
+                        key={`o-${l.id}`}
+                        role="row"
+                        aria-rowindex={index + 2}
+                        data-testid="line-options"
+                        className="absolute left-0 flex border-b border-border bg-muted/40 text-sm"
+                        style={{ top: it.top, height: it.height, width: "100%" }}
+                      >
+                        <div role="gridcell" aria-colspan={cols.length} className="px-3 py-1.5">
+                          <dl className="grid grid-cols-[auto_1fr] gap-x-4 pl-20">
+                            {optionRows(l).map((o) => (
+                              <div key={o.attribute} className="contents">
+                                <dt
+                                  className="text-muted-foreground"
+                                  style={{ height: OPT_LINE_H }}
+                                >
+                                  {o.attribute}
+                                </dt>
+                                <dd style={{ height: OPT_LINE_H }}>{o.values.join(", ")}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </div>
+                      </div>
+                    );
+                  }
+                  const r = it.r;
+                  const { line: l, n } = rows[r]!;
                   const isSel = selected.has(l.id);
+                  const opts = optionRows(l);
                   return (
                     <div
                       key={l.id}
                       role="row"
-                      aria-rowindex={r + 2}
+                      aria-rowindex={index + 2}
                       aria-selected={isSel}
+                      onDragOver={(e) => {
+                        if (!dragId || !canArrange) return;
+                        e.preventDefault();
+                        const box = e.currentTarget.getBoundingClientRect();
+                        const place = e.clientY < box.top + box.height / 2 ? "before" : "after";
+                        setDropAt((s) =>
+                          s?.id === l.id && s.place === place ? s : { id: l.id, place },
+                        );
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        void dropOn(l.id, dropAt?.id === l.id ? dropAt.place : "after");
+                      }}
                       className={cn(
                         "absolute left-0 flex border-b border-border text-sm",
                         isSel && "bg-muted",
+                        dragId === l.id && "opacity-50",
+                        dropAt?.id === l.id &&
+                          dragId !== l.id &&
+                          (dropAt.place === "before"
+                            ? "shadow-[inset_0_2px_0_var(--ring)]"
+                            : "shadow-[inset_0_-2px_0_var(--ring)]"),
                       )}
-                      style={{ top: r * ROW_H, height: ROW_H, width: "100%" }}
+                      style={{ top: it.top, height: ROW_H, width: "100%" }}
                     >
                       {cols.map((c, ci) => {
                         const isActive = active.r === r && active.c === ci;
@@ -910,11 +1301,61 @@ export function PricingSheet({ orderId }: { orderId: string }) {
                               onChange={() => toggle(l.id)}
                             />
                           );
-                        else if (c.id === "n") content = n;
+                        else if (c.id === "n")
+                          content = (
+                            <span className="flex items-center gap-1">
+                              {canArrange ? (
+                                <span
+                                  draggable
+                                  data-testid="line-grip"
+                                  aria-hidden="true"
+                                  title="Drag to reorder"
+                                  onDragStart={(e) => {
+                                    e.dataTransfer.effectAllowed = "move";
+                                    e.dataTransfer.setData("text/plain", l.id);
+                                    setDragId(l.id);
+                                  }}
+                                  onDragEnd={() => {
+                                    setDragId(null);
+                                    setDropAt(null);
+                                  }}
+                                  className="cursor-grab text-muted-foreground"
+                                >
+                                  <GripVertical className="size-4" />
+                                </span>
+                              ) : null}
+                              {n}
+                            </span>
+                          );
                         else if (c.id === "product")
                           content = (
-                            <span className="truncate" title={`${l.productName} (${l.sku})`}>
-                              {l.productName} <span className="text-muted-foreground">{l.sku}</span>
+                            <span className="flex min-w-0 items-center gap-1">
+                              {opts.length ? (
+                                <button
+                                  type="button"
+                                  tabIndex={-1}
+                                  data-testid="line-options-toggle"
+                                  aria-expanded={openOpts.has(l.id)}
+                                  aria-label={`${openOpts.has(l.id) ? "Hide" : "Show"} options for line ${n}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOpenOpts((s) => toggleIn(s, l.id));
+                                  }}
+                                  className="shrink-0 text-muted-foreground hover:text-foreground"
+                                >
+                                  {openOpts.has(l.id) ? (
+                                    <ChevronDown aria-hidden className="size-4" />
+                                  ) : (
+                                    <ChevronRight aria-hidden className="size-4" />
+                                  )}
+                                </button>
+                              ) : (
+                                <span className="inline-block w-4 shrink-0" aria-hidden />
+                              )}
+                              <span className="truncate" title={`${l.productName} (${l.sku})`}>
+                                {l.productName}{" "}
+                                <span className="text-muted-foreground">{l.sku}</span>
+                              </span>
                             </span>
                           );
                         else if (c.id === "list")
@@ -1081,6 +1522,44 @@ export function PricingSheet({ orderId }: { orderId: string }) {
           }}
         />
       ) : null}
+
+      <Dialog open={groupOpen} onClose={() => setGroupOpen(false)} title="Group lines">
+        <p className="text-sm text-muted-foreground">
+          Name a group for the {selected.size} selected {selected.size === 1 ? "line" : "lines"}.
+          They move together and can be folded under one header. Reusing a name adds them to that
+          group.
+        </p>
+        <label htmlFor="group-name" className="text-sm font-medium">
+          Group name
+        </label>
+        <Input
+          id="group-name"
+          data-testid="group-name"
+          value={groupName}
+          maxLength={40}
+          list="group-names"
+          onChange={(e) => setGroupName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void groupSelected();
+            }
+          }}
+        />
+        <datalist id="group-names">
+          {groupNames.map((g) => (
+            <option key={g} value={g} />
+          ))}
+        </datalist>
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setGroupOpen(false)}>
+            Cancel
+          </Button>
+          <Button disabled={busy || groupName.trim() === ""} onClick={() => void groupSelected()}>
+            Group
+          </Button>
+        </div>
+      </Dialog>
 
       <Dialog open={viewOpen} onClose={() => setViewOpen(false)} title="Columns">
         <p className="text-sm text-muted-foreground">

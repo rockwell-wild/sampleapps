@@ -340,3 +340,69 @@ describe("session reset", () => {
     ).toBe(200);
   });
 });
+
+describe("arranging order lines", () => {
+  async function orderWithLines() {
+    const a = await newAccount();
+    const o = await call(ep.createOrder, "POST", "/api/v1/orders", { accountId: a.id });
+    const id = o.body.id as string;
+    const add = await call(
+      ep.addOrderLinesBatch,
+      "POST",
+      `/api/v1/orders/${id}/lines/batch`,
+      {
+        lines: [
+          { productId: "tidewell-growth", qty: 100, termMonths: 36, group: "Kit" },
+          { productId: "tidewell-growth", qty: 200, termMonths: 36, group: "Kit" },
+          { productId: "tidewell-growth", qty: 300, termMonths: 36 },
+        ],
+      },
+      { id },
+    );
+    expect(add.status).toBe(201);
+    return { id, lines: add.body.added as Array<{ id: string; group?: string; qty: number }> };
+  }
+  const arrange = (id: string, body: unknown) =>
+    call(ep.arrangeOrderLines, "PATCH", `/api/v1/orders/${id}/arrange`, body, { id });
+
+  it("keeps a group given at add time", async () => {
+    const { lines } = await orderWithLines();
+    expect(lines.map((l) => l.group)).toEqual(["Kit", "Kit", undefined]);
+  });
+
+  it("reorders, regroups, bumps the revision and reprices nothing", async () => {
+    const { id, lines } = await orderWithLines();
+    const [a, b, c] = lines as [(typeof lines)[0], (typeof lines)[0], (typeof lines)[0]];
+    const r = await arrange(id, {
+      order: [c.id, a.id, b.id],
+      groups: { [c.id]: "Kit", [a.id]: null },
+    });
+    expect(r.status).toBe(200);
+    expect(r.body.order).toEqual([c.id, a.id, b.id]);
+    expect(r.body.groups).toEqual({ [c.id]: "Kit", [b.id]: "Kit" });
+    const got = await call(ep.getOrder, "GET", `/api/v1/orders/${id}`, undefined, { id });
+    expect(got.body.lines.map((l: { group?: string }) => l.group)).toEqual([
+      "Kit",
+      undefined,
+      "Kit",
+    ]);
+    expect(got.body.lines.map((l: { qty: number }) => l.qty)).toEqual([300, 100, 200]);
+    expect(got.body.rev).toBe(r.body.rev);
+  });
+
+  it("refuses an order that is not a permutation of the lines, and unknown groups", async () => {
+    const { id, lines } = await orderWithLines();
+    const ids = lines.map((l) => l.id);
+    expect((await arrange(id, { order: ids.slice(1) })).status).toBe(422);
+    expect((await arrange(id, { order: [ids[0], ids[0], ids[1]] })).status).toBe(422);
+    expect((await arrange(id, { order: ids, groups: { ln_zzzzzzzz: "X" } })).status).toBe(422);
+    expect((await arrange(id, { order: ids, groups: { [ids[0]!]: "" } })).status).toBe(422);
+  });
+
+  it("does not void an approval", async () => {
+    const { fingerprint } = await import("@/lib/orders/approval");
+    const a = { id: "ln_aaaaaaaa", adjust: { discountBps: 3000 }, pricing: { netTotalMinor: 1 } };
+    const b = { id: "ln_bbbbbbbb", adjust: { discountBps: 3500 }, pricing: { netTotalMinor: 2 } };
+    expect(fingerprint({ lines: [a, b] } as never)).toBe(fingerprint({ lines: [b, a] } as never));
+  });
+});

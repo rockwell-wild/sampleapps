@@ -15,6 +15,8 @@ import { priceLine } from "@/lib/pricing";
 import type { Selection } from "@/lib/rules";
 
 const today = () => new Date().toISOString().slice(0, 10);
+import { BUNDLE_GROUP } from "@/lib/orders/groups";
+
 const BUNDLE_REASON = "Workspace bundle";
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -121,12 +123,19 @@ export function WorkspaceBundle({
         body: { accountId: account.id },
       });
       const lines = [
-        { productId: product.id, qty, termMonths: 0, selection },
+        {
+          productId: product.id,
+          qty,
+          termMonths: 0,
+          selection,
+          ...(chosen.length ? { group: BUNDLE_GROUP } : {}),
+        },
         ...chosen.map((r) => ({
           productId: r.productId,
           qty,
           termMonths: 0,
           selection: r.sel,
+          group: BUNDLE_GROUP,
         })),
       ];
       const added = await apiFetch<{ rev: number; added: OrderLine[] }>(

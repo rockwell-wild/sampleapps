@@ -15,7 +15,7 @@ import {
 import { assertDraft, buildLine, repriceLine } from "@/lib/orders/lines";
 import { smartPrice, solveTarget, toWonDeal, type SmartEvidence } from "@/lib/orders/price-plan";
 import { need } from "@/lib/access/enforce";
-import { adjustSchema, lineInputSchema } from "./schemas";
+import { adjustSchema, groupName, lineInputSchema } from "./schemas";
 
 const now = () => new Date().toISOString();
 
@@ -255,6 +255,62 @@ export const removeOrderLinesBatch = defineEndpoint({
       false,
     );
     return json({ rev, removed: order.lines.length - lines.length });
+  },
+});
+
+/**
+ * PATCH /api/v1/orders/:id/arrange : put the lines in a new order and/or name their groups. Nothing is
+ * repriced and the approval is unaffected (it covers lines, not their order).
+ */
+export const arrangeOrderLines = defineEndpoint({
+  name: "orders.arrange",
+  method: "PATCH",
+  path: "/api/v1/orders/:id/arrange",
+  input: z.strictObject({
+    /** Every line id, in the new order. */
+    order: z.array(lineId).min(1).max(MAX_LINES_PER_ORDER),
+    /** Line id to group name; null takes the line out of its group. Lines not listed keep theirs. */
+    groups: z.record(lineId, groupName.nullable()).optional(),
+  }),
+  async run(ctx, input) {
+    const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
+    if (!order) throw notFound("Order");
+    await assertDraft(ctx, order);
+    const byId = new Map(order.lines.map((l) => [l.id, l]));
+    const ids = new Set(input.order);
+    if (
+      ids.size !== input.order.length ||
+      ids.size !== byId.size ||
+      input.order.some((id) => !byId.has(id))
+    )
+      throw new ApiError(
+        422,
+        "validation_failed",
+        "The new order must list every line of the order exactly once",
+      );
+    const groups = input.groups ?? {};
+    for (const id of Object.keys(groups))
+      if (!byId.has(id)) throw new ApiError(422, "validation_failed", "Unknown line in groups");
+    const lines: OrderLine[] = input.order.map((id) => {
+      const l = byId.get(id)!;
+      if (!(id in groups)) return l;
+      const { group: _g, ...rest } = l;
+      void _g;
+      return groups[id] ? { ...rest, group: groups[id]! } : rest;
+    });
+    const rev = order.rev + 1;
+    await putRecord(
+      ctx,
+      "order",
+      { ...order, lines, rev, updatedAt: now() } satisfies Order,
+      false,
+    );
+    // Only what changed shape travels back: a 300 line order should not cross the wire for a drag.
+    return json({
+      rev,
+      order: input.order,
+      groups: Object.fromEntries(lines.flatMap((l) => (l.group ? [[l.id, l.group]] : []))),
+    });
   },
 });
 

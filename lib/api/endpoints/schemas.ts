@@ -12,12 +12,16 @@ export const selectionSchema = z
   )
   .refine((r) => Object.keys(r).length <= 12, "Too many attributes");
 
+export const groupName = z.string().trim().min(1).max(40);
+
 export const lineInputSchema = z.strictObject({
   productId: id,
   qty: z.number().int().min(1).max(100_000),
   termMonths: z.number().int().min(0).max(120),
   selection: selectionSchema.optional(),
   customerType: z.enum(CUSTOMER_TYPES).optional(),
+  /** Puts the line in a named group (for example a bundle). */
+  group: groupName.optional(),
 });
 
 export const adjustSchema = z.strictObject({

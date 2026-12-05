@@ -18,6 +18,8 @@ export interface OrderLine {
   pricing: PricedLine;
   /** Deal-desk changes applied to this line, if any. */
   adjust?: PriceAdjust;
+  /** A name the visitor (or the bundle) gave to a set of lines. Lines with the same name sit together. */
+  group?: string;
   asOf: string;
   addedAt: string;
 }

@@ -53,6 +53,8 @@ export const approvalLines = (o: Order): OrderLine[] => o.lines.filter(exceedsLi
 export function fingerprint(o: Order): string {
   const s = approvalLines(o)
     .map((l) => `${l.id}:${deepestDiscountBps(l)}:${l.pricing.netTotalMinor}`)
+    // Sorted, so putting lines in a different order does not void an approval.
+    .sort()
     .join("|");
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
