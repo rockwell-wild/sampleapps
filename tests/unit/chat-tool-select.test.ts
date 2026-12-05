@@ -12,6 +12,13 @@ describe("selectTools", () => {
     expect(t).not.toContain("sign_contract");
     expect(t.length).toBeLessThan(10);
   });
+  it("offers the report tools for questions about reports and dashboards, not the contract ones", () => {
+    const t = selectTools(["show closed won by industry as a chart"], [])!;
+    expect(t).toEqual(expect.arrayContaining(["run_report", "report_fields", "add_to_dashboard"]));
+    expect(t).not.toContain("sign_contract");
+    const o = selectTools(["create a custom object"], [])!;
+    expect(o).toEqual(expect.arrayContaining(["create_custom_object", "add_object_record"]));
+  });
   it("keeps the topic across a follow-up that has no keywords, via recently used tools", () => {
     const t = selectTools(["yes please"], ["invite_reviewer"])!;
     expect(t).toContain("invite_reviewer");

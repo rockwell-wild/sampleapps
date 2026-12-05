@@ -199,6 +199,48 @@ export function decide(prompt: Msg[]): Decision {
           },
         }
       : { text: "I need an order first." };
+  if (/\b(list|show) (my )?reports\b/.test(u)) return { tool: "list_reports", args: {} };
+  if (/report .*closed won by industry/.test(u))
+    return {
+      tool: "run_report",
+      args: {
+        report: {
+          name: "Closed won by industry",
+          source: "orders",
+          groupBy: ["industry"],
+          measures: [{ fn: "sum", field: "net" }],
+          filters: [{ field: "status", op: "eq", value: "Closed won" }],
+        },
+        ...(/\bsave\b/.test(u) ? { save: true } : {}),
+      },
+    };
+  if (/\bdashboard\b/.test(u) && /(put|add|pin)/.test(u)) {
+    const rpt = lastId("rpt", toolMsgs);
+    return rpt
+      ? { tool: "add_to_dashboard", args: { reportId: rpt, type: "bar" } }
+      : { text: "I need a saved report first." };
+  }
+  if (/create (a|an) site object/.test(u))
+    return {
+      tool: "create_custom_object",
+      args: {
+        label: "Site",
+        fields: [
+          { label: "Kind", type: "picklist", options: ["Depot", "Office"] },
+          { label: "Cost", type: "currency" },
+        ],
+      },
+    };
+  const site = /add site (\w+) cost (\d+)/.exec(u);
+  if (site)
+    return {
+      tool: "add_object_record",
+      args: {
+        object: "site",
+        name: `${site[1]} site`,
+        values: { kind: site[1]![0]!.toUpperCase() + site[1]!.slice(1), cost: Number(site[2]) },
+      },
+    };
   const newObl =
     /(?:add|create|track) an? obligation[: ]+(.+?)(?: due (\d{4}-\d{2}-\d{2}))?$/i.exec(user);
   if (newObl)

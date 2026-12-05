@@ -420,12 +420,12 @@ export function DataList<T>({
                   </span>
                 ) : null}
               </summary>
-              <div className="absolute left-0 z-20 mt-2 w-64 max-w-[calc(100vw-3rem)] sm:left-auto sm:right-0 grid gap-2 rounded-xl border border-border bg-card p-3 shadow-lg">
+              <div className="absolute right-0 z-20 mt-2 grid w-64 max-sm:fixed max-sm:inset-x-4 max-sm:w-auto grid-cols-[minmax(0,1fr)] gap-2 rounded-xl border border-border bg-card p-3 shadow-lg">
                 {facetCols.map(({ col, values }) => (
                   <label key={col.id} className="grid gap-1 text-xs text-muted-foreground">
                     {col.header}
                     <select
-                      className="h-8 rounded-lg border border-border bg-card px-2 text-sm text-foreground"
+                      className="h-8 w-full min-w-0 rounded-lg border border-border bg-card px-2 text-sm text-foreground"
                       value={view.facets[col.id] ?? ""}
                       onChange={(e) =>
                         setView((v) => {

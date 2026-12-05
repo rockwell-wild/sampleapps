@@ -63,11 +63,36 @@ const GROUPS: Record<string, { words: RegExp; tools: string[] }> = {
       /\b(obligations?|commitments?|deliverables?|flows?|routing|escalat\w*|post-?signature)\b/i,
     tools: ["list_obligations", "create_obligation", "update_obligation"],
   },
+  reports: {
+    words:
+      /\b(reports?|dashboards?|charts?|graphs?|matrix|pivot|kpis?|metrics?|pipeline|group(?:ed)? by|broken down|by (?:industry|account|month|quarter|stage|category|owner))\b/i,
+    tools: ["list_reports", "report_fields", "run_report", "add_to_dashboard"],
+  },
+  objects: {
+    words: /\b(objects?|object manager|picklist|fields?|custom records?)\b/i,
+    tools: [
+      "create_custom_object",
+      "add_object_record",
+      "list_reports",
+      "report_fields",
+      "run_report",
+    ],
+  },
   amend: {
     words: /\b(amend\w*|upgrade|remove|co-?term|renew\w*|assets?|active|reduce|increase)\b/i,
     tools: ["amend_contract", "amend_lines", "list_related"],
   },
 };
+
+/** Offered only when a message or recent tool use points at them, never as the no-signal default. */
+export const KEYWORD_ONLY = [
+  "list_reports",
+  "report_fields",
+  "run_report",
+  "add_to_dashboard",
+  "create_custom_object",
+  "add_object_record",
+];
 
 /** Always available and small. */
 const CORE = ["list_records", "list_related"];

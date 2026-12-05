@@ -9,7 +9,17 @@ export type ChatUIMessage = UIMessage<
 
 /** A record shown inline in the chat after a tool changes (or finds) something. */
 export interface ChatCard {
-  kind: "account" | "order" | "contract" | "asset" | "amendment" | "quote" | "catalog";
+  kind:
+    | "account"
+    | "order"
+    | "contract"
+    | "asset"
+    | "amendment"
+    | "quote"
+    | "catalog"
+    | "report"
+    | "dashboard"
+    | "object";
   id?: string;
   title: string;
   subtitle?: string;

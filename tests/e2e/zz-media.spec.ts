@@ -81,3 +81,29 @@ test("golden path walkthrough and stills", async ({ page }) => {
   await expect(page).toHaveURL(/\/contracts\/ctr_/);
   await pause(page, 2000);
 });
+
+/** Needs a server with example data preloaded (DEMO_PRELOAD on); capture-media.sh starts one. */
+test("overview, reports and admin stills", async ({ page }) => {
+  test.skip(process.env.MEDIA_PRELOADED !== "1", "needs the preloaded server");
+  test.setTimeout(120_000);
+  await page.goto("/quote-to-cash");
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Open pipeline" })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: path.join(OUT, "overview.png") });
+
+  await page.goto("/quote-to-cash/reports/std_stages");
+  await expect(page.getByText(/records, as of/)).toBeVisible();
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: path.join(OUT, "report-builder.png") });
+
+  await page.goto("/quote-to-cash/admin/workflows");
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: path.join(OUT, "admin-workflows.png") });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/quote-to-cash");
+  await expect(page.getByRole("region", { name: "Open pipeline" })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: path.join(OUT, "overview-mobile.png") });
+});
