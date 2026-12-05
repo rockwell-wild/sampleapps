@@ -100,7 +100,8 @@ import type { Asset } from "@/lib/assets/types";
 import { getProduct } from "@/lib/catalog";
 import { STATUS_LABEL } from "@/lib/contracts/state";
 import type { Contract } from "@/lib/contracts/types";
-import { getRecord, todayIso } from "@/lib/data/records";
+import { todayIso } from "@/lib/data/records";
+import { ApiError } from "@/lib/api/errors";
 import { docText, listChanges, parseDoc } from "@/lib/editor/changes";
 import { formatMoney } from "@/lib/money";
 import type { Order } from "@/lib/orders/types";
@@ -108,6 +109,7 @@ import { CHAT } from "./config";
 import { currentDocHash } from "./actions";
 import { putPending, type PendingAction } from "./history";
 import { applyLocks } from "./pending-lock";
+import { needAs, readAs, refusalFor } from "./read";
 import { hctx, isError, runEndpoint, type RunCtx } from "./run";
 import {
   accountCard,
@@ -182,7 +184,9 @@ export function buildTools(rc: RunCtx, counter: Counter) {
       counter.n += 1;
       try {
         return await fn(input);
-      } catch {
+      } catch (e) {
+        // A refusal from an access check (403) or a handler rule reaches the model as that error.
+        if (e instanceof ApiError) return err(e.status, e.code, e.message);
         return err(500, "tool_error", "That tool failed unexpectedly.");
       }
     };
@@ -221,6 +225,18 @@ export function buildTools(rc: RunCtx, counter: Counter) {
       : ({ body: r.body as O } as const);
   }
   const clean = (t: string) => safeText(t, 60);
+
+  /**
+   * Before a confirmation card: the refusal the acting profile would get from each handler the confirmed
+   * action runs, so a card is never shown for something Confirm would refuse. Null when all are allowed.
+   */
+  async function refusedFor(endpoints: string[], id: string): Promise<ToolOutput | null> {
+    for (const name of endpoints) {
+      const no = await refusalFor(rc, name, id);
+      if (no) return err(no.status, no.code, no.message);
+    }
+    return null;
+  }
 
   const tools = {
     create_account: tool({
@@ -368,7 +384,7 @@ export function buildTools(rc: RunCtx, counter: Counter) {
             }),
           );
           if (!r.ok) return r;
-          const o = await getRecord<Order>(hc(), "order", i.orderId);
+          const o = await readAs<Order>(rc, "order", i.orderId);
           return ok(
             {
               ...(r.data as object),
@@ -395,7 +411,7 @@ export function buildTools(rc: RunCtx, counter: Counter) {
         discountPercent: z.number().min(0).max(40),
       }),
       execute: guarded(async (i: { orderId: string; discountPercent: number }) => {
-        const o = await getRecord<Order>(hc(), "order", i.orderId);
+        const o = await readAs<Order>(rc, "order", i.orderId);
         if (!o) return err(404, "not_found", "Order not found");
         if (!o.lines.length) return err(409, "no_lines", "The order has no lines yet.");
         const now = currentOutcome(o);
@@ -441,7 +457,7 @@ export function buildTools(rc: RunCtx, counter: Counter) {
         "List the optional contract terms that generate_contract can include, with the ids recommended for a given order. Read-only.",
       inputSchema: z.strictObject({ orderId: asId.order }),
       execute: guarded(async (i: { orderId: string }) => {
-        const order = await getRecord<Order>(hc(), "order", i.orderId);
+        const order = await readAs<Order>(rc, "order", i.orderId);
         if (!order) return err(404, "not_found", "Order not found");
         const recommended = recommendedTermIds(order);
         return ok({
@@ -676,7 +692,7 @@ export function buildTools(rc: RunCtx, counter: Counter) {
         "Move a contract through review to Approved so it is ready to sign. Fails if tracked changes are still pending. It does NOT sign.",
       inputSchema: z.strictObject({ contractId: asId.contract }),
       execute: guarded(async (i: { contractId: string }) => {
-        let current = await getRecord<Contract>(hc(), "contract", i.contractId);
+        let current = await readAs<Contract>(rc, "contract", i.contractId);
         if (!current) return err(404, "not_found", "Contract not found");
         for (const to of ["in_review", "approved"] as const) {
           if (current.status === "approved") break;
@@ -688,7 +704,7 @@ export function buildTools(rc: RunCtx, counter: Counter) {
             (c) => ({ data: contractView(c), card: contractCard(c) }),
           );
           if (!out.ok) return out;
-          current = (await getRecord<Contract>(hc(), "contract", i.contractId))!;
+          current = (await readAs<Contract>(rc, "contract", i.contractId))!;
         }
         return ok(
           { ...contractView(current), next: "Ask the user to confirm signing; use sign_contract." },
@@ -705,8 +721,10 @@ export function buildTools(rc: RunCtx, counter: Counter) {
         typedName: z.string().trim().min(2).max(80),
       }),
       execute: guarded(async (i: { contractId: string; typedName: string }) => {
-        const c = await getRecord<Contract>(hc(), "contract", i.contractId);
+        const c = await readAs<Contract>(rc, "contract", i.contractId);
         if (!c) return err(404, "not_found", "Contract not found");
+        const refused = await refusedFor(["contracts.sign"], c.id);
+        if (refused) return refused;
         if (c.status !== "approved")
           return err(
             409,
@@ -721,7 +739,7 @@ export function buildTools(rc: RunCtx, counter: Counter) {
             `Resolve ${pending} tracked change(s) before signing.`,
           );
         const hash = await currentDocHash(rc, c.id);
-        const order = await getRecord<Order>(hc(), "order", c.orderId);
+        const order = await readAs<Order>(rc, "order", c.orderId);
         const net = order
           ? formatMoney(
               order.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0),
@@ -755,8 +773,10 @@ export function buildTools(rc: RunCtx, counter: Counter) {
       }),
       execute: guarded(
         async (i: { contractId: string; name: string; email: string; message?: string }) => {
-          const c = await getRecord<Contract>(hc(), "contract", i.contractId);
+          const c = await readAs<Contract>(rc, "contract", i.contractId);
           if (!c) return err(404, "not_found", "Contract not found");
+          const refused = await refusedFor(["contracts.invite"], c.id);
+          if (refused) return refused;
           if (c.status !== "draft" && c.status !== "in_review")
             return err(
               409,
@@ -799,8 +819,10 @@ export function buildTools(rc: RunCtx, counter: Counter) {
           match?: string;
           reason?: string;
         }) => {
-          const o = await getRecord<Order>(hc(), "order", i.orderId);
+          const o = await readAs<Order>(rc, "order", i.orderId);
           if (!o) return err(404, "not_found", "Order not found");
+          const refused = await refusedFor(["orders.editLinesBatch"], o.id);
+          if (refused) return refused;
           try {
             await assertDraft(hc(), o);
           } catch {
@@ -833,8 +855,10 @@ export function buildTools(rc: RunCtx, counter: Counter) {
         "Request an amendment of an ACTIVE contract's terms (redline against the signed text). Never executes by itself: the user must confirm.",
       inputSchema: z.strictObject({ contractId: asId.contract }),
       execute: guarded(async (i: { contractId: string }) => {
-        const c = await getRecord<Contract>(hc(), "contract", i.contractId);
+        const c = await readAs<Contract>(rc, "contract", i.contractId);
         if (!c) return err(404, "not_found", "Contract not found");
+        const refused = await refusedFor(["amendments.create"], c.id);
+        if (refused) return refused;
         if (c.kind !== "master" || c.status !== "active")
           return err(409, "not_amendable", "Only an active, signed contract can be amended.");
         return pendingOutput({
@@ -866,13 +890,19 @@ export function buildTools(rc: RunCtx, counter: Counter) {
           effectiveDate?: string;
           ops: z.infer<typeof opSchema>[];
         }) => {
-          const c = await getRecord<Contract>(hc(), "contract", i.contractId);
+          const c = await readAs<Contract>(rc, "contract", i.contractId);
           if (!c) return err(404, "not_found", "Contract not found");
+          const refused = await refusedFor(
+            ["amendments.create", "amendments.patch", "amendments.createContract"],
+            c.id,
+          );
+          if (refused) return refused;
           if (c.kind !== "master" || c.status !== "active")
             return err(409, "not_amendable", "Only an active, signed contract can be amended.");
-          const account = await getRecord<Account>(hc(), "account", c.accountId);
+          const account = await readAs<Account>(rc, "account", c.accountId);
           if (!account) return err(404, "not_found", "Account not found");
           const effectiveDate = i.effectiveDate ?? todayIso();
+          await needAs(rc, "assets.list", c.orderId);
           const assets = await ledgerForOrder(hc(), c.orderId);
           const r = computeDelta({
             assets,
