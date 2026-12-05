@@ -44,6 +44,13 @@ const PAGES = [
   "/quote-to-cash/obligations",
   "/quote-to-cash/bin",
   "/quote-to-cash/settings",
+  "/quote-to-cash/reports",
+  "/quote-to-cash/admin",
+  "/quote-to-cash/admin/access",
+  "/quote-to-cash/admin/navigation",
+  "/quote-to-cash/admin/objects",
+  "/quote-to-cash/admin/workflows",
+  "/quote-to-cash/obligations/flows",
   "/api-panel",
   "/this-page-does-not-exist",
 ];
