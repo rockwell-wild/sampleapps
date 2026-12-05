@@ -7,7 +7,7 @@ import {
   type PriceResult,
 } from "@/lib/pricing/types";
 import { getProduct, localizeProduct } from "@/lib/catalog";
-import { addMonths, diffDays, maxDate } from "@/lib/dates";
+import { addMonths, diffDays, maxDate, minDate } from "@/lib/dates";
 import { formatMoney, mulDiv, type Currency } from "@/lib/money";
 import { priceLine } from "@/lib/pricing";
 import type { Selection } from "@/lib/rules";
@@ -129,6 +129,21 @@ function pricedNet(a: Asset, totalDays: number): number {
     : a.netPriceMinor;
 }
 
+/**
+ * Why an amendment cannot take effect on `effectiveDate`, or null when it can: not before the contract
+ * took effect (its earliest active asset), and before the end of its last recurring term.
+ */
+export function effectiveDateError(assets: Asset[], effectiveDate: string): string | null {
+  const active = assets.filter((a) => a.status === "active");
+  const start = minDate(active.map((a) => a.termStart));
+  const end = maxDate(active.filter((a) => a.termEnd !== null).map((a) => a.termEnd!));
+  if (start && effectiveDate < start)
+    return `The effective date cannot be before the contract took effect on ${start}`;
+  if (end && effectiveDate >= end)
+    return `The effective date must be before the contract term ends on ${end}`;
+  return null;
+}
+
 export function computeDelta({
   assets,
   ops,
@@ -136,6 +151,8 @@ export function computeDelta({
   currency,
   customerType,
 }: DeltaInput): DeltaResult {
+  const dateError = effectiveDateError(assets, effectiveDate);
+  if (dateError) return { ok: false, errors: [dateError] };
   const errors: string[] = [];
   const active = assets.filter((a) => a.status === "active");
   const byId = new Map(active.map((a) => [a.id, a]));
