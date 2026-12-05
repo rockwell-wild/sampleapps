@@ -90,6 +90,9 @@ type OwnedContract = { ownerId?: string; kind?: string; parentContractId?: strin
  * contract's owner is checked here as well: changing it needs its owner or "edit all".
  */
 const PARENT_CONTRACT: Record<string, (ctx: HandlerCtx) => Promise<string | undefined>> = {
+  // A renewal is a new order on the contract's deal: renewing someone else's contract would lock
+  // them out of their own renewal.
+  "contracts.renew": async (ctx) => ctx.params.id,
   "amendments.create": async (ctx) => ctx.params.id,
   "amendments.patch": async (ctx) => amendmentParent(ctx),
   "amendments.createContract": async (ctx) => amendmentParent(ctx),
@@ -145,6 +148,20 @@ async function checkOwnership(ctx: HandlerCtx, l: Loaded, permission: string): P
   if (!id || l.permissions.has("records:edit_all")) return;
   const rec = await getRecord<OwnedContract>(ctx, resource as Kind, id);
   if (rec) await assertMayChange(ctx, l, resource, rec);
+}
+
+/**
+ * For a handler whose parent record is only known from the request body or the handler's own logic:
+ * changing `rec` (or creating something from it) needs its owner or "edit all".
+ */
+export async function assertOwner(
+  ctx: HandlerCtx,
+  kind: "account" | "order" | "contract",
+  rec: OwnedContract,
+): Promise<void> {
+  const l = await loadAccess(ctx);
+  ctx.userId ??= l.state.user;
+  await assertMayChange(ctx, l, kind, rec);
 }
 
 /** The name reports use for "my records". */

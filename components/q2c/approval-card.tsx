@@ -47,7 +47,7 @@ export function ApprovalCard({
   /** True when a contract was generated from the order (decisions are refused then). */
   locked?: boolean;
 }) {
-  const { can, why } = useAccess();
+  const { can, why, whyNotEdit } = useAccess();
   const state = approvalState(order);
   const lines = approvalLines(order);
   const [comment, setComment] = useState("");
@@ -146,14 +146,23 @@ export function ApprovalCard({
                 </Button>
               </>
             ) : (
-              <Button
-                size="sm"
-                onClick={() => void act("request")}
-                disabled={busy || !can("order:edit")}
-                title={why("order:edit")}
-              >
-                Request approval
-              </Button>
+              <>
+                <Button
+                  size="sm"
+                  onClick={() => void act("request")}
+                  disabled={busy || Boolean(whyNotEdit("order", order.ownerId))}
+                  aria-describedby={
+                    whyNotEdit("order", order.ownerId) ? "request-blocked" : undefined
+                  }
+                >
+                  Request approval
+                </Button>
+                {whyNotEdit("order", order.ownerId) ? (
+                  <p id="request-blocked" className="w-full text-sm text-muted-foreground">
+                    {whyNotEdit("order", order.ownerId)}
+                  </p>
+                ) : null}
+              </>
             )}
           </div>
         </div>
