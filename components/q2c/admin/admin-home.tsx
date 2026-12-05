@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Boxes, ListTree, Workflow } from "lucide-react";
+import { Boxes, ListTree, ShieldCheck, Workflow } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 
 const TILES = [
@@ -20,6 +20,12 @@ const TILES = [
     icon: Workflow,
     title: "Workflows",
     body: "Build automations by dragging a trigger, conditions and actions onto a canvas. They run on your records, contracts and obligations.",
+  },
+  {
+    href: "/quote-to-cash/admin/access",
+    icon: ShieldCheck,
+    title: "Profiles and permission sets",
+    body: "See what each profile can do, bundle extra permissions into permission sets, and use Run as in the top bar to check it as that user. Enforced on every API call, the assistant included.",
   },
 ] as const;
 

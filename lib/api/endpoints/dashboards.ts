@@ -3,6 +3,8 @@ import { z } from "zod";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
 import { deleteRecord, getRecord, listRecords, newId, putRecord } from "@/lib/data/records";
+import { loadAccess } from "@/lib/access/enforce";
+import { sourceResource } from "@/lib/access/model";
 import { buildRows, sourceMeta } from "@/lib/reports/catalog";
 import { runReport } from "@/lib/reports/engine";
 import { loadReportData } from "@/lib/reports/load";
@@ -183,6 +185,7 @@ export const runDashboard = defineEndpoint({
       if (!rowsBy.has(s)) rowsBy.set(s, buildRows(s, data));
       return rowsBy.get(s)!;
     };
+    const allowed = (await loadAccess(ctx)).permissions;
     const day = now().slice(0, 10);
     const chosen = Object.entries(input.filters ?? {}).filter(
       ([f, v]) => dash.filters.includes(f) && v !== "",
@@ -210,6 +213,15 @@ export const runDashboard = defineEndpoint({
           report: { id: rep.id, name: rep.name, source: rep.source, standard: rep.standard },
           result: null,
           error: "The object behind this report was deleted.",
+        });
+        continue;
+      }
+      if (!allowed.has(`${sourceResource(rep.source)}:read`)) {
+        components.push({
+          id: c.id,
+          report: { id: rep.id, name: rep.name, source: rep.source, standard: rep.standard },
+          result: null,
+          error: "Your profile cannot see the data behind this component.",
         });
         continue;
       }

@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
 import type { Amendment } from "@/lib/amendments/types";
 import type { Asset } from "@/lib/assets/types";
+import { loadAccess, need } from "@/lib/access/enforce";
 import { notFound } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
 import { STATUS_LABEL } from "@/lib/contracts/state";
@@ -74,6 +75,8 @@ export const listRelated = defineEndpoint({
     id: z.string().regex(/^[a-z]{3}_[a-z0-9]{8}$/),
   }),
   async run(ctx, input) {
+    await need(ctx, `${input.type}:read`);
+    const allowed = (await loadAccess(ctx)).permissions;
     const [orders, contracts, assets, amendments] = await Promise.all([
       listRecords<Order>(ctx, "order"),
       listRecords<Contract>(ctx, "contract"),
@@ -157,6 +160,7 @@ export const listRelated = defineEndpoint({
         .filter((y) => y.origin.id === am.id || y.revisions.some((r) => r.amendmentId === am.id))
         .forEach((y) => out.push(assetItem(y, "Asset")));
     }
-    return json({ data: out });
+    // Links to record types this profile cannot read are left out rather than shown and refused.
+    return json({ data: out.filter((r) => allowed.has(`${r.type}:read`)) });
   },
 });

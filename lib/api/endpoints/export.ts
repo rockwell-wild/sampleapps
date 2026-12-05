@@ -18,6 +18,8 @@ const FILE_KEY: Record<Kind, string> = {
   navcfg: "navigation",
   report: "reports",
   dashboard: "dashboards",
+  access: "access",
+  permset: "permissionSets",
 };
 
 /** GET /api/v1/export: everything in this demo session as one JSON document. Live records only. */

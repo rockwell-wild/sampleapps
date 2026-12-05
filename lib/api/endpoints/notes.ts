@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { need } from "@/lib/access/enforce";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
 import {
@@ -34,6 +35,7 @@ export const listNotes = defineEndpoint({
   path: "/api/v1/notes",
   input: z.strictObject(recordRef),
   async run(ctx, input) {
+    await need(ctx, `${input.kind}:read`);
     await requireRecord(ctx, input.kind, input.id);
     const all = await listRecords<Note>(ctx, "note");
     const data = all.filter((n) => n.kind === input.kind && n.recordId === input.id).reverse();
@@ -51,6 +53,8 @@ export const createNote = defineEndpoint({
     body: z.string().trim().min(1).max(MAX_NOTE_LENGTH),
   }),
   async run(ctx, input) {
+    await need(ctx, `${input.kind}:read`);
+    await need(ctx, "task:create");
     await requireRecord(ctx, input.kind, input.id);
     const all = await listRecords<Note>(ctx, "note");
     if (all.length >= MAX_NOTES)

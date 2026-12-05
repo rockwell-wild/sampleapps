@@ -2,6 +2,7 @@
 
 import { clipBody } from "./log-format";
 import { useApiLog } from "./log-store";
+import { useToasts } from "@/lib/q2c/toasts";
 import { HEADER_REQUEST_ID, HEADER_SOURCE, type ApiErrorBody, type ApiSource } from "./types";
 
 export class ApiClientError extends Error {
@@ -62,6 +63,10 @@ export async function apiFetch<T>(path: string, opts: ApiFetchOptions = {}): Pro
       responseBody = text.slice(0, 2000);
     }
     if (!res.ok) {
+      const refused = (responseBody as ApiErrorBody | null)?.error;
+      // A profile that may not do something should always be told why, however the caller words its own error.
+      if (status === 403 && refused?.code === "forbidden" && method !== "GET")
+        useToasts.getState().push({ message: refused.message });
       throw new ApiClientError(status, (responseBody as ApiErrorBody) ?? null, serverRequestId);
     }
     return responseBody as T;

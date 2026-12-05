@@ -34,6 +34,8 @@ import { JourneyBar } from "@/components/q2c/journey-bar";
 import { AboutDrawer } from "@/components/about/about-drawer";
 import { ChatDrawer, ChatToggle } from "@/components/q2c/chat/chat-drawer";
 import { CommandPalette } from "@/components/q2c/command-palette";
+import { RunAs, RunAsBanner } from "@/components/q2c/access/run-as";
+import { useAccess } from "@/components/q2c/access/use-access";
 import { Toaster } from "@/components/q2c/toaster";
 import { useSettings } from "@/lib/q2c/settings";
 import { cn } from "@/lib/utils";
@@ -45,6 +47,22 @@ const ApiPanel = dynamic(
     ssr: false,
   },
 );
+
+/** The permission that lets a visitor see each standard sidebar item. Items not listed are always shown. */
+const NAV_PERMISSION: Record<string, string> = {
+  overview: "dashboard:read",
+  reports: "report:read",
+  accounts: "account:read",
+  orders: "order:read",
+  contracts: "contract:read",
+  assets: "asset:read",
+  amendments: "amendment:read",
+  obligations: "obligation:read",
+  tasks: "task:read",
+  bin: "data:recycle",
+};
+const navPermission = (key: string) =>
+  key.startsWith("obj:") ? "record:read" : NAV_PERMISSION[key];
 
 const ICONS: Record<NavIcon, typeof Home> = {
   overview: LayoutDashboard,
@@ -116,7 +134,11 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
   const settings = useSettings();
-  const navItems = useNavItems().filter((i) => !i.hidden);
+  const { access, can } = useAccess();
+  const navItems = useNavItems().filter((i) => {
+    const need = navPermission(i.key);
+    return !i.hidden && (!need || can(need));
+  });
   const panelInsets = usePanelInsets();
   const insets = settings.apiPanel ? panelInsets : undefined;
 
@@ -161,14 +183,16 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
                 />
               </li>
             ))}
-            <li className="md:mt-3 md:border-t md:border-border md:pt-3">
-              <NavLink
-                href="/quote-to-cash/admin"
-                label="Admin"
-                Icon={ShieldCheck}
-                pathname={pathname}
-              />
-            </li>
+            {can("setup:manage") ? (
+              <li className="md:mt-3 md:border-t md:border-border md:pt-3">
+                <NavLink
+                  href="/quote-to-cash/admin"
+                  label="Admin"
+                  Icon={ShieldCheck}
+                  pathname={pathname}
+                />
+              </li>
+            ) : null}
           </ul>
         </nav>
       </aside>
@@ -179,6 +203,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
               {resetError}
             </p>
           ) : null}
+          <RunAs access={access} />
           <CommandPalette />
           <Button
             variant="outline"
@@ -197,6 +222,7 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
           </Button>
         </div>
         <div className="print:hidden">
+          <RunAsBanner access={access} />
           <JourneyBar />
         </div>
         <main id="main" className="min-w-0 flex-1 px-6 py-8 pb-24 print:p-0">

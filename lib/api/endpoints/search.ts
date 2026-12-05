@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
+import { loadAccess } from "@/lib/access/enforce";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
 import type { Amendment } from "@/lib/amendments/types";
 import type { Asset } from "@/lib/assets/types";
@@ -19,15 +20,20 @@ export const searchEndpoint = defineEndpoint({
   path: "/api/v1/search",
   input: z.strictObject({ q: z.string().trim().max(80).optional() }),
   async run(ctx, input) {
+    const allowed = (await loadAccess(ctx)).permissions;
+    // Only the record types this profile may read are loaded, so nothing else can match.
+    const only = <T extends { createdAt: string }>(
+      kind: "account" | "order" | "contract" | "asset" | "amendment" | "task" | "obligation",
+    ) => (allowed.has(`${kind}:read`) ? listRecords<T>(ctx, kind) : Promise.resolve([] as T[]));
     const [accounts, orders, contracts, assets, amendments, tasks, obligations] = await Promise.all(
       [
-        listRecords<Account>(ctx, "account"),
-        listRecords<Order>(ctx, "order"),
-        listRecords<Contract>(ctx, "contract"),
-        listRecords<Asset>(ctx, "asset"),
-        listRecords<Amendment>(ctx, "amendment"),
-        listRecords<ManualTask>(ctx, "task"),
-        listRecords<Obligation>(ctx, "obligation"),
+        only<Account>("account"),
+        only<Order>("order"),
+        only<Contract>("contract"),
+        only<Asset>("asset"),
+        only<Amendment>("amendment"),
+        only<ManualTask>("task"),
+        only<Obligation>("obligation"),
       ],
     );
     const data = search(
