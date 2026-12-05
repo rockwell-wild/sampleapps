@@ -3,13 +3,21 @@
 import { useCallback, useEffect } from "react";
 import { create } from "zustand";
 import { apiFetch } from "@/lib/api/client";
-import { describePermission, type PermissionSet, type Profile } from "@/lib/access/model";
+import {
+  describePermission,
+  type DemoUser,
+  type PermissionSet,
+  type Profile,
+} from "@/lib/access/model";
 
 export const ACCESS_CHANGED = "q2c:access-changed";
 export const notifyAccessChanged = () => window.dispatchEvent(new Event(ACCESS_CHANGED));
 
 export interface AccessView {
   profile: string;
+  /** The person being run as. */
+  user: string;
+  users: DemoUser[];
   sets: string[];
   permissions: string[];
   profiles: Profile[];
@@ -54,5 +62,16 @@ export function useAccess() {
     },
     [access],
   );
-  return { access, can, why, reload: load };
+  /** Editing needs the permission and, for someone else's record, the "edit all" permission. */
+  const whyNotEdit = useCallback(
+    (kind: "account" | "order" | "contract", ownerId: string | undefined): string | undefined => {
+      const base = why(`${kind}:edit`);
+      if (base || !access || !ownerId || ownerId === access.user) return base;
+      if (access.permissions.includes("records:edit_all")) return undefined;
+      const owner = access.users.find((u) => u.id === ownerId)?.name ?? "someone else";
+      return `This ${kind} belongs to ${owner}. Only the owner or a manager can change it.`;
+    },
+    [access, why],
+  );
+  return { access, can, why, whyNotEdit, reload: load };
 }

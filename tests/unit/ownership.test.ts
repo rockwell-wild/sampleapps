@@ -1,0 +1,157 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.stubEnv("ALLOW_MEMORY_STORE", "1");
+vi.stubEnv("SESSION_SECRET", "s".repeat(40));
+
+const { toRoute } = await import("@/lib/api/endpoint");
+const ep = {
+  ...(await import("@/lib/api/endpoints/access")),
+  ...(await import("@/lib/api/endpoints/accounts")),
+  ...(await import("@/lib/api/endpoints/orders")),
+  ...(await import("@/lib/api/endpoints/reports")),
+  ...(await import("@/lib/api/endpoints/dashboards")),
+  ...(await import("@/lib/api/endpoints/samples")),
+};
+const { __resetMemoryLimiter } = await import("@/lib/rate-limit");
+const { newSessionId, signSessionId } = await import("@/lib/session/sign");
+
+let cookie = "";
+beforeEach(async () => {
+  cookie = `sid=${await signSessionId(newSessionId(), "s".repeat(40))}`;
+});
+async function call(
+  endpoint: Parameters<typeof toRoute>[0],
+  method: string,
+  url: string,
+  body?: unknown,
+  params: Record<string, string> = {},
+) {
+  __resetMemoryLimiter();
+  const res = await toRoute(endpoint)(
+    new Request(`http://localhost${url}`, {
+      method,
+      headers: { cookie, "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+    { params: Promise.resolve(params) },
+  );
+  return { status: res.status, body: (await res.json()) as any };
+}
+const as = (user: string) => call(ep.putAccess, "PUT", "/api/v1/access", { user, sets: [] });
+const newAccount = async () => (await call(ep.createAccount, "POST", "/api/v1/accounts", {})).body;
+const patch = (id: string) =>
+  call(ep.patchAccount, "PATCH", `/api/v1/accounts/${id}`, { name: "Renamed Co" }, { id });
+
+describe("ownership", () => {
+  it("stamps the person you run as on what you create", async () => {
+    expect((await newAccount()).ownerId).toBe("u_admin");
+    await as("u_rep1");
+    const a = await newAccount();
+    expect(a.ownerId).toBe("u_rep1");
+    const o = (await call(ep.createOrder, "POST", "/api/v1/orders", { accountId: a.id })).body;
+    expect(o.ownerId).toBe("u_rep1");
+  });
+
+  it("a rep edits their own records, not a colleague's, and a manager can edit both", async () => {
+    await as("u_rep1");
+    const mine = await newAccount();
+    expect((await patch(mine.id)).status).toBe(200);
+    await as("u_rep2");
+    const r = await patch(mine.id);
+    expect(r.status).toBe(403);
+    expect(r.body.error.message).toMatch(/belongs to Avery Chen/);
+    expect(r.body.error.details.owner).toBe("u_rep1");
+    // Still readable.
+    expect(
+      (await call(ep.getAccount, "GET", `/api/v1/accounts/${mine.id}`, undefined, { id: mine.id }))
+        .status,
+    ).toBe(200);
+    await as("u_mgr");
+    expect((await patch(mine.id)).status).toBe(200);
+    await as("u_admin");
+    expect((await patch(mine.id)).status).toBe(200);
+  });
+
+  it("order edits follow the order's owner too", async () => {
+    await as("u_rep1");
+    const a = await newAccount();
+    const o = (await call(ep.createOrder, "POST", "/api/v1/orders", { accountId: a.id })).body;
+    await as("u_rep2");
+    const line = await call(
+      ep.addOrderLine,
+      "POST",
+      `/api/v1/orders/${o.id}/lines`,
+      { productId: "tidewell-growth", qty: 2, termMonths: 12 },
+      { id: o.id },
+    );
+    expect(line.status).toBe(403);
+    expect(line.body.error.message).toMatch(/order belongs to Avery Chen/);
+  });
+
+  it("run as takes a person or a profile, and refuses a mismatch", async () => {
+    const byUser = await as("u_rep2");
+    expect(byUser.body.profile).toBe("rep");
+    expect(byUser.body.user).toBe("u_rep2");
+    const byProfile = await call(ep.putAccess, "PUT", "/api/v1/access", { profile: "manager" });
+    expect(byProfile.body.user).toBe("u_mgr");
+    const bad = await call(ep.putAccess, "PUT", "/api/v1/access", {
+      user: "u_mgr",
+      profile: "rep",
+    });
+    expect(bad.status).toBe(422);
+    expect((await call(ep.putAccess, "PUT", "/api/v1/access", { user: "u_nobody" })).status).toBe(
+      422,
+    );
+    expect((await call(ep.putAccess, "PUT", "/api/v1/access", {})).status).toBe(422);
+  });
+
+  it("example data is spread across the sellers", async () => {
+    await call(ep.loadSample, "POST", "/api/v1/samples", { kind: "deals" });
+    const orders = (await call(ep.listOrders, "GET", "/api/v1/orders")).body.data as {
+      ownerId?: string;
+    }[];
+    const owners = new Set(orders.map((o) => o.ownerId));
+    expect(owners.size).toBeGreaterThan(1);
+    expect([...owners].every((id) => ["u_mgr", "u_rep1", "u_rep2"].includes(id!))).toBe(true);
+  });
+
+  it("reports can group by owner and run for just my records", async () => {
+    await call(ep.loadSample, "POST", "/api/v1/samples", { kind: "deals" });
+    const def = {
+      name: "Orders by owner",
+      description: "",
+      folder: "Mine",
+      source: "orders",
+      format: "summary",
+      columns: [],
+      filters: [],
+      logic: "all",
+      dateField: null,
+      range: "all",
+      groups: [{ field: "owner" }],
+      colGroup: null,
+      measures: [{ fn: "count" }],
+      detail: false,
+      sort: null,
+      limit: 25,
+      chart: { type: "bar", measure: 0 },
+    };
+    const run = (scope?: string) =>
+      call(ep.runAdHoc, "POST", "/api/v1/reports/run", { report: def, scope });
+    const all = await run();
+    expect(all.status).toBe(200);
+    expect(all.body.result.groups.length).toBeGreaterThan(1);
+    await as("u_rep1");
+    const mine = await run("mine");
+    expect(mine.status).toBe(200);
+    expect(mine.body.result.groups.map((r: { label: string }) => r.label)).toEqual(["Avery Chen"]);
+    const dash = await call(
+      ep.runDashboard,
+      "POST",
+      "/api/v1/dashboards/std_sales/run",
+      { scope: "mine" },
+      { id: "std_sales" },
+    );
+    expect(dash.status).toBe(200);
+  });
+});

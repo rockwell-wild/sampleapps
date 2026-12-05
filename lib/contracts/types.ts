@@ -82,6 +82,7 @@ export interface AuditEvent {
 }
 
 export interface Contract {
+  ownerId?: string;
   id: string;
   number: string;
   orderId: string;

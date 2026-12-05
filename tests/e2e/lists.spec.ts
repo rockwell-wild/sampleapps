@@ -92,7 +92,7 @@ test.describe("list views", () => {
     const csv = (
       await (await import("node:fs/promises")).readFile((await dl.path())!, "utf8")
     ).split("\r\n");
-    expect(csv[0]).toBe("Order,Account,Status,Lines,Net total,Created");
+    expect(csv[0]).toBe("Order,Account,Status,Lines,Net total,Created,Owner");
     expect(csv).toHaveLength(4);
   });
 

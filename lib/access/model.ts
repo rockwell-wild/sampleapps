@@ -27,6 +27,7 @@ export const SPECIALS = {
   "data:export": "Export all data",
   "data:recycle": "Use the recycle bin",
   "setup:manage": "Setup: objects, navigation, workflows, access",
+  "records:edit_all": "Edit and delete records owned by other people",
 } as const;
 export type Special = keyof typeof SPECIALS;
 
@@ -72,6 +73,7 @@ export const PROFILES: Profile[] = [
     permissions: [
       ...every(...BUSINESS, "report", "dashboard"),
       "order:approve",
+      "records:edit_all",
       "data:export",
       "data:recycle",
     ],
@@ -103,6 +105,39 @@ export const PROFILES: Profile[] = [
 ];
 
 export const DEFAULT_PROFILE = "admin";
+
+/** The people Run as can be. Each has one profile; records they create are theirs. */
+export interface DemoUser {
+  id: string;
+  name: string;
+  profile: string;
+}
+export const USERS: DemoUser[] = [
+  { id: "u_admin", name: "Jordan Reyes", profile: "admin" },
+  { id: "u_mgr", name: "Morgan Lee", profile: "manager" },
+  { id: "u_rep1", name: "Avery Chen", profile: "rep" },
+  { id: "u_rep2", name: "Riley Okafor", profile: "rep" },
+  { id: "u_sup", name: "Sam Novak", profile: "support" },
+  { id: "u_ro", name: "Dana Whitfield", profile: "readonly" },
+];
+export const userById = (id: string | undefined) => USERS.find((u) => u.id === id);
+export const userName = (id: string | undefined) => userById(id)?.name ?? "Unassigned";
+export const defaultUserFor = (profile: string): DemoUser | undefined =>
+  USERS.find((u) => u.profile === profile);
+
+/** Record types that have an owner. */
+export const OWNED_KINDS = ["account", "order", "contract"] as const;
+export type OwnedKind = (typeof OWNED_KINDS)[number];
+export const isOwnedKind = (k: string): k is OwnedKind =>
+  (OWNED_KINDS as readonly string[]).includes(k);
+
+/** Example data is spread across the people who sell, so My records and Owner reports have something to show. */
+const SELLERS = ["u_mgr", "u_rep1", "u_rep2"];
+export function seedOwner(recordId: string): string {
+  let h = 0;
+  for (const ch of recordId) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return SELLERS[h % SELLERS.length]!;
+}
 export const profileById = (id: string) => PROFILES.find((p) => p.id === id);
 
 export interface PermissionSet {
@@ -118,13 +153,15 @@ export const MAX_ASSIGNED_SETS = 5;
 
 export interface AccessState {
   profile: string;
+  /** The person being run as; always one whose profile is `profile`. */
+  user: string;
   sets: string[];
 }
-export const DEFAULT_ACCESS: AccessState = { profile: DEFAULT_PROFILE, sets: [] };
+export const DEFAULT_ACCESS: AccessState = { profile: DEFAULT_PROFILE, user: "u_admin", sets: [] };
 
 /** What a visitor running as this profile with these sets may do. Unknown ids grant nothing. */
 export function effectivePermissions(
-  state: AccessState,
+  state: Pick<AccessState, "profile" | "sets">,
   sets: Pick<PermissionSet, "id" | "permissions">[],
 ): Set<string> {
   const out = new Set(profileById(state.profile)?.permissions ?? []);
@@ -158,6 +195,7 @@ const PHRASE: Record<Special, string> = {
   "data:export": "export all data",
   "data:recycle": "use the recycle bin",
   "setup:manage": "change setup",
+  "records:edit_all": "change records owned by someone else",
 };
 const VERB: Record<Action, string> = {
   read: "view",

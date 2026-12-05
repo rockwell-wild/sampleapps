@@ -1,3 +1,4 @@
+import { userName } from "@/lib/access/model";
 import type { Account } from "@/lib/accounts/schema";
 import type { Amendment } from "@/lib/amendments/types";
 import type { Asset } from "@/lib/assets/types";
@@ -84,6 +85,7 @@ const yesNo = (b: boolean) => (b ? "Yes" : "No");
 
 const f = (id: string, label: string, kind: FieldMeta["kind"]): FieldMeta => ({ id, label, kind });
 const ACCOUNT_FIELDS = [f("account", "Account", "text"), f("industry", "Industry", "text")];
+const OWNER = f("owner", "Owner", "text");
 
 const SOURCES: Record<(typeof STANDARD_SOURCES)[number], SourceMeta> = {
   orders: {
@@ -94,6 +96,7 @@ const SOURCES: Record<(typeof STANDARD_SOURCES)[number], SourceMeta> = {
     fields: [
       f("number", "Order", "text"),
       ...ACCOUNT_FIELDS,
+      OWNER,
       f("status", "Stage", "text"),
       f("currency", "Currency", "text"),
       f("renewal", "Renewal", "text"),
@@ -114,6 +117,7 @@ const SOURCES: Record<(typeof STANDARD_SOURCES)[number], SourceMeta> = {
     fields: [
       f("order", "Order", "text"),
       ...ACCOUNT_FIELDS,
+      OWNER,
       f("status", "Stage", "text"),
       f("product", "Product", "text"),
       f("category", "Category", "text"),
@@ -136,6 +140,7 @@ const SOURCES: Record<(typeof STANDARD_SOURCES)[number], SourceMeta> = {
     fields: [
       f("number", "Contract", "text"),
       ...ACCOUNT_FIELDS,
+      OWNER,
       f("status", "Status", "text"),
       f("kind", "Type", "text"),
       f("effective", "Effective date", "date"),
@@ -185,6 +190,7 @@ const SOURCES: Record<(typeof STANDARD_SOURCES)[number], SourceMeta> = {
     fields: [
       f("account", "Account", "text"),
       f("industry", "Industry", "text"),
+      OWNER,
       f("country", "Country", "text"),
       f("currency", "Currency", "text"),
       f("terms", "Payment terms", "text"),
@@ -275,6 +281,7 @@ export function buildRows(id: string, d: ReportData): Row[] {
         return {
           number: o.number,
           ...who(o.accountId),
+          owner: userName(o.ownerId),
           status: orderStatus(o),
           currency: o.currency,
           renewal: yesNo(Boolean(o.renewsContractId)),
@@ -298,6 +305,7 @@ export function buildRows(id: string, d: ReportData): Row[] {
           return {
             order: o.number,
             ...who(o.accountId),
+            owner: userName(o.ownerId),
             status,
             product: l.productName,
             category: categoryOf(l.productId),
@@ -319,6 +327,7 @@ export function buildRows(id: string, d: ReportData): Row[] {
         return {
           number: c.number,
           ...who(c.accountId),
+          owner: userName(c.ownerId),
           status: CONTRACT_STATUS[c.status] ?? cap(c.status),
           kind: cap(c.kind),
           effective: day(c.effectiveDate),
@@ -369,6 +378,7 @@ export function buildRows(id: string, d: ReportData): Row[] {
       return d.accounts.map((a) => ({
         account: a.name,
         industry: a.industry,
+        owner: userName(a.ownerId),
         country: a.address.country,
         currency: a.currency,
         terms: a.paymentTerms,

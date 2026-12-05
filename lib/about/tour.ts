@@ -165,7 +165,7 @@ export const TOURS: TourDef[] = [
       {
         id: "access",
         title: "Run as another profile",
-        body: "Use Run as in the top bar to become a Sales Rep, Customer Support or Read Only user. Buttons that profile may not use are disabled with the reason, the sidebar shrinks to what it can read, and the API refuses the rest, the assistant included. Under Admin, Profiles and permission sets you can build a permission set that adds one permission and see it take effect. Switch back to System Administrator to continue.",
+        body: "Use Run as in the top bar to become a named person: two Sales Reps, a Sales Manager, Customer Support or a Read Only user. Records have owners, so as a rep you can read a colleague's order but not change it, and My orders and the dashboard Records filter narrow to yours. Buttons that profile may not use are disabled with the reason, the sidebar shrinks to what it can read, and the API refuses the rest, the assistant included. Under Admin, Profiles and permission sets you can build a permission set that adds one permission and see it take effect. Switch back to System Administrator to continue.",
         href: "/quote-to-cash/admin/access",
         cta: "Open Profiles",
         seconds: 40,

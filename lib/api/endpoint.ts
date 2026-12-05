@@ -22,6 +22,10 @@ export interface HandlerCtx {
   source: ApiSource;
   /** Set when automation (a flow) acts on the visitor's behalf, so field history says so. */
   actor?: "Flow";
+  /** Who the session is running as (set by the access check). New records they create are theirs. */
+  userId?: string;
+  /** Set while example data is seeded, so records are spread across owners instead of all going to one. */
+  seed?: boolean;
   store: Store;
   params: Record<string, string>;
 }

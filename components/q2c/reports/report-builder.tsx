@@ -276,6 +276,7 @@ export function ReportBuilder({
   const [runError, setRunError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [drillKey, setDrillKey] = useState<string | null>(drill);
+  const [mineOnly, setMineOnly] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"saveas" | "pin" | null>(null);
@@ -317,7 +318,7 @@ export function ReportBuilder({
     () => (def && src && drillKey ? drillFilters(def, drillKey, src) : []),
     [def, src, drillKey],
   );
-  const runKey = JSON.stringify([def, drillList]);
+  const runKey = JSON.stringify([def, drillList, mineOnly]);
 
   useEffect(() => {
     if (!def || problem) return;
@@ -325,7 +326,7 @@ export function ReportBuilder({
     const t = setTimeout(() => {
       apiFetch<{ result: ReportResult; asOf: string }>("/api/v1/reports/run", {
         method: "POST",
-        body: { report: def, drill: drillList },
+        body: { report: def, drill: drillList, scope: mineOnly ? "mine" : "all" },
       })
         .then(
           (r) => !off && (setResult({ key: runKey, r: r.result, at: r.asOf }), setRunError(null)),
@@ -971,6 +972,18 @@ export function ReportBuilder({
             <p role="status" className="text-muted-foreground">
               Running…
             </p>
+          ) : null}
+          {src?.fields.some((f) => f.id === "owner") ? (
+            <label className="mb-2 flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="size-4"
+                checked={mineOnly}
+                onChange={(e) => setMineOnly(e.target.checked)}
+                data-testid="mine-only"
+              />
+              Only my records
+            </label>
           ) : null}
           {r ? (
             <>

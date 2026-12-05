@@ -91,7 +91,7 @@ function cleanFacets<T>(f: unknown, columns: Column<T>[]): Record<string, string
 
 export function DataList<T>({
   storageKey,
-  rows,
+  rows: allRows,
   columns,
   rowKey,
   caption,
@@ -100,6 +100,7 @@ export function DataList<T>({
   exportName,
   testId,
   bulk,
+  scope,
 }: {
   storageKey: string;
   rows: T[];
@@ -116,8 +117,17 @@ export function DataList<T>({
   testId?: string;
   /** Row selection with actions on the selected rows. */
   bulk?: BulkAction<T>[];
+  /** Adds a "Mine" toggle that keeps only the rows this returns true for. */
+  scope?: { label: string; mine: (r: T) => boolean };
 }) {
   const lsKey = `q2c:view:${storageKey}`;
+  const [mineOnly, setMineOnly] = useState(false);
+  const rows = useMemo(
+    () => (mineOnly && scope ? allRows.filter(scope.mine) : allRows),
+    // `scope.mine` is rebuilt every render, so key on the toggle and the rows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allRows, mineOnly],
+  );
   // Mounted only after the records load in the browser, so reading the saved view here cannot mismatch the server HTML.
   const [view, setView] = useState<View>(() => {
     const base: View = {
@@ -410,6 +420,22 @@ export function DataList<T>({
           </div>
         ) : null}
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          {scope ? (
+            <button
+              type="button"
+              aria-pressed={mineOnly}
+              data-testid="mine-toggle"
+              onClick={() => setMineOnly((v) => !v)}
+              className={cn(
+                "inline-flex h-8 items-center rounded-full border px-3 text-sm",
+                mineOnly
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-card hover:bg-muted",
+              )}
+            >
+              {scope.label}
+            </button>
+          ) : null}
           {facetCols.length ? (
             <details className="relative" data-testid="filters-menu">
               <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-2 rounded-full border border-border bg-card px-3 text-sm hover:bg-muted">

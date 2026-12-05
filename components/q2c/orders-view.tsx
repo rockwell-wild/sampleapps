@@ -1,5 +1,6 @@
 "use client";
 
+import { userName } from "@/lib/access/model";
 import { useAccess } from "@/components/q2c/access/use-access";
 import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
@@ -15,7 +16,7 @@ import type { Order } from "@/lib/orders/types";
 export const orderTotal = (o: Order) => o.lines.reduce((a, l) => a + l.pricing.netTotalMinor, 0);
 
 export function OrdersView() {
-  const { can } = useAccess();
+  const { can, access } = useAccess();
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const names = useAccountNames();
@@ -107,6 +108,12 @@ export function OrdersView() {
       sort: (o) => o.createdAt,
       cell: (o) => o.createdAt.slice(0, 10),
     },
+    {
+      id: "owner",
+      header: "Owner",
+      sort: (r) => userName(r.ownerId),
+      cell: (r) => userName(r.ownerId),
+    },
   ];
 
   return (
@@ -162,6 +169,7 @@ export function OrdersView() {
           caption="Orders in this demo session"
           testId="orders-table"
           exportName="orders"
+          scope={{ label: "My orders", mine: (r) => r.ownerId === access?.user }}
           bulk={can("order:delete") ? bulk : undefined}
           defaultSort={{ id: "currency", dir: "asc" }}
           filter={{

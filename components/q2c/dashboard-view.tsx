@@ -206,6 +206,7 @@ export function DashboardView({
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [range, setRange] = useState<Range>("all");
+  const [mineOnly, setMineOnly] = useState(false);
   const [tick, setTick] = useState(0);
   const [res, setRes] = useState<{ key: string; data: RunResponse } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -213,7 +214,7 @@ export function DashboardView({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const key = JSON.stringify([id, filters, range, tick]);
+  const key = JSON.stringify([id, filters, range, mineOnly, tick]);
   useEffect(() => {
     let off = false;
     apiFetch<{ data: DashItem[] }>("/api/v1/dashboards")
@@ -230,7 +231,7 @@ export function DashboardView({
     let off = false;
     apiFetch<RunResponse>(`/api/v1/dashboards/${id}/run`, {
       method: "POST",
-      body: { filters, range },
+      body: { filters, range, scope: mineOnly ? "mine" : "all" },
     })
       .then((r) => !off && (setRes({ key, data: r }), setError(null)))
       .catch(
@@ -580,8 +581,26 @@ export function DashboardView({
                 ))}
             </select>
           </div>
-          {Object.values(filters).some(Boolean) || range !== "all" ? (
-            <Button size="sm" variant="ghost" onClick={() => (setFilters({}), setRange("all"))}>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="df-scope" className="text-xs font-medium text-muted-foreground">
+              Records
+            </label>
+            <select
+              id="df-scope"
+              value={mineOnly ? "mine" : "all"}
+              onChange={(e) => setMineOnly(e.target.value === "mine")}
+              className="h-9 rounded-lg border border-border bg-card px-2 text-sm"
+            >
+              <option value="all">All records</option>
+              <option value="mine">My records</option>
+            </select>
+          </div>
+          {Object.values(filters).some(Boolean) || range !== "all" || mineOnly ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => (setFilters({}), setRange("all"), setMineOnly(false))}
+            >
               Clear filters
             </Button>
           ) : null}
