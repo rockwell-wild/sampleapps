@@ -1,6 +1,6 @@
 import { ObjectDetail } from "@/components/q2c/admin/object-detail";
 
-export const metadata = { title: "Object | Quote-to-Cash" };
+export const metadata = { title: "Object" };
 
 export default async function Page({
   params,

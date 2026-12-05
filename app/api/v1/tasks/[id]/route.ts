@@ -1,5 +1,7 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { deleteTask, patchTask } from "@/lib/api/endpoints/tasks";
 
-export const DELETE = toRoute(deleteTask);
-export const PATCH = toRoute(patchTask);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({
+  PATCH: patchTask,
+  DELETE: deleteTask,
+});

@@ -91,3 +91,65 @@ test.describe("robots and sitemap", () => {
     expect(xml).not.toContain("/api");
   });
 });
+
+test.describe("page titles and canonical URLs", () => {
+  const head = async (page: import("@playwright/test").Page, path: string) => {
+    await page.goto(path);
+    const attr = (sel: string, a: string) => page.locator(sel).first().getAttribute(a);
+    const canonical = await attr('link[rel="canonical"]', "href");
+    return {
+      title: await page.title(),
+      description: await attr('meta[name="description"]', "content"),
+      canonical: canonical ? new URL(canonical).pathname : null,
+      ogUrl: new URL((await attr('meta[property="og:url"]', "content"))!).pathname,
+    };
+  };
+
+  test("every Quote-to-Cash page keeps the app and site name in its title", async ({ page }) => {
+    const titles: Record<string, string> = {
+      "/quote-to-cash": "Overview | Quote-to-Cash | Sample Apps",
+      "/quote-to-cash/orders": "Orders | Quote-to-Cash | Sample Apps",
+      "/quote-to-cash/orders/ord_aaaaaaaa": "Order | Quote-to-Cash | Sample Apps",
+      "/quote-to-cash/orders/ord_aaaaaaaa/sheet": "Pricing sheet | Quote-to-Cash | Sample Apps",
+      "/quote-to-cash/contracts": "Contracts | Quote-to-Cash | Sample Apps",
+      "/quote-to-cash/admin/access": "Profiles and permission sets | Quote-to-Cash | Sample Apps",
+      "/quote-to-cash/catalog": "Catalog | Quote-to-Cash | Sample Apps",
+      "/quote-to-cash/catalog/fernvale-platform": "Fernvale Platform | Quote-to-Cash | Sample Apps",
+    };
+    for (const [path, title] of Object.entries(titles))
+      expect((await head(page, path)).title, path).toBe(title);
+  });
+
+  test("list pages describe themselves; session pages point their canonical at the app", async ({
+    page,
+  }) => {
+    const app = await head(page, "/quote-to-cash");
+    for (const path of [
+      "/quote-to-cash/orders",
+      "/quote-to-cash/contracts",
+      "/quote-to-cash/assets",
+    ]) {
+      const h = await head(page, path);
+      expect(h.description, path).toBeTruthy();
+      expect(h.description, path).not.toBe(app.description);
+      // Their content only exists inside the visitor's session, so links land on the app entry page.
+      expect(h.canonical, path).toBe("/quote-to-cash");
+      expect(h.ogUrl, path).toBe("/quote-to-cash");
+    }
+  });
+
+  test("the catalog is public, so it keeps its own canonical URL", async ({ page }) => {
+    for (const path of ["/quote-to-cash/catalog", "/quote-to-cash/catalog/fernvale-platform"]) {
+      const h = await head(page, path);
+      expect(h.canonical, path).toBe(path);
+      expect(h.ogUrl, path).toBe(path);
+    }
+  });
+
+  test("the API panel keeps the site name and its own URL", async ({ page }) => {
+    const h = await head(page, "/api-panel");
+    await expect(page.getByRole("main", { name: "API calls" })).toBeVisible();
+    expect(await page.title()).toBe("API calls | Sample Apps");
+    expect(h.canonical).toBe("/api-panel");
+  });
+});

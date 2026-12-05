@@ -1,6 +1,8 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { getNavigation, putNavigation, resetNavigation } from "@/lib/api/endpoints/navigation";
 
-export const GET = toRoute(getNavigation);
-export const PUT = toRoute(putNavigation);
-export const DELETE = toRoute(resetNavigation);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({
+  GET: getNavigation,
+  PUT: putNavigation,
+  DELETE: resetNavigation,
+});

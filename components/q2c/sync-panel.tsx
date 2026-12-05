@@ -9,13 +9,13 @@ import type { AUTH_EXAMPLE } from "@/lib/integrations/mapping";
 import { cn } from "@/lib/utils";
 
 type Preview = {
-  salesforce: unknown;
-  netsuite: unknown;
+  crm: unknown;
+  erp: unknown;
   auth: typeof AUTH_EXAMPLE;
 };
 const TABS = [
-  { id: "salesforce", label: "CRM opportunity", sub: "Salesforce style" },
-  { id: "netsuite", label: "ERP sales order", sub: "NetSuite style" },
+  { id: "crm", label: "CRM opportunity" },
+  { id: "erp", label: "ERP sales order" },
 ] as const;
 
 /**
@@ -26,7 +26,7 @@ const TABS = [
 export function SyncPanel({ orderId, refreshKey }: { orderId: string; refreshKey: number }) {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<Preview | null>(null);
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("salesforce");
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("crm");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -102,13 +102,16 @@ export function SyncPanel({ orderId, refreshKey }: { orderId: string; refreshKey
                   tab === t.id ? "bg-primary text-primary-foreground" : "bg-card hover:bg-muted",
                 )}
               >
-                {t.label} <span className="text-xs">({t.sub})</span>
+                {t.label}
               </button>
             ))}
           </div>
           {data ? (
             <>
-              <JsonView value={data[tab]} label={`${tab} payload`} />
+              <JsonView
+                value={data[tab]}
+                label={`${TABS.find((t) => t.id === tab)!.label} payload`}
+              />
               <details className="text-sm">
                 <summary className="cursor-pointer font-medium">
                   How a real integration signs in

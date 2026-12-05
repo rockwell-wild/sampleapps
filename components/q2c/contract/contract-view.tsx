@@ -84,7 +84,7 @@ export function ContractView({
   /** Set when the page was opened from a reviewer invite link. */
   reviewerId?: string | null;
 }) {
-  const { whyNotEdit } = useAccess();
+  const { why, whyNotEdit } = useAccess();
   const [contract, setContract] = useState<Contract | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
@@ -100,6 +100,8 @@ export function ContractView({
   const [rule, setRule] = useState<ApprovalRule | null>(null);
   const publish = useGuide((g) => g.publish);
   const needsApproval = rule?.required ?? false;
+  // The API refuses to approve a flagged contract without `order:approve`; say so before the click.
+  const approveBlocked = needsApproval ? why("order:approve") : undefined;
   const reviewGuide = useGuideProps(contract?.status === "draft" && !!rule);
   const signGuide = useGuideProps(contract?.status === "approved");
 
@@ -282,8 +284,9 @@ export function ContractView({
                 </Button>
                 <Button
                   onClick={() => void transition("approved")}
-                  disabled={busy || dirty}
-                  title={saveFirst}
+                  disabled={busy || dirty || Boolean(approveBlocked)}
+                  title={approveBlocked ?? saveFirst}
+                  aria-describedby={approveBlocked ? "approve-blocked" : undefined}
                 >
                   Approve
                 </Button>
@@ -317,10 +320,20 @@ export function ContractView({
                 Amend
               </Button>
             ) : null}
-            {contract.status === "active" && contract.kind === "master" ? (
+            {contract.status === "active" &&
+            contract.kind === "master" &&
+            !contract.renewedByContractId ? (
               <Button variant="outline" onClick={() => setShowRenew(true)}>
                 <RefreshCw aria-hidden className="size-4" />
                 Renew
+              </Button>
+            ) : null}
+            {contract.renewedByContractId ? (
+              <Button asChild variant="outline">
+                <Link href={`/quote-to-cash/contracts/${contract.renewedByContractId}`}>
+                  <RefreshCw aria-hidden className="size-4" />
+                  Open the renewal
+                </Link>
               </Button>
             ) : null}
           </>
@@ -336,6 +349,12 @@ export function ContractView({
         <p id="amend-blocked" className="mt-3 text-sm text-muted-foreground">
           {whyNotEdit("contract", contract.ownerId)} An amendment changes the assets this contract
           created.
+        </p>
+      ) : null}
+      {contract.status === "in_review" && approveBlocked ? (
+        <p id="approve-blocked" className="mt-3 text-sm text-muted-foreground">
+          {approveBlocked} A Sales Manager or System Administrator approves this contract; switch
+          with Run as to play that part.
         </p>
       ) : null}
       <div aria-live="polite" className="mt-3 min-h-5 text-sm">

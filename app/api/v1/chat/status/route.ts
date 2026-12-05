@@ -1,4 +1,4 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { chatStatus } from "@/lib/api/endpoints/chat";
 
-export const GET = toRoute(chatStatus);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({ GET: chatStatus });

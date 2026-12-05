@@ -11,6 +11,7 @@ const ep = {
   ...(await import("@/lib/api/endpoints/assets")),
   ...(await import("@/lib/api/endpoints/amendments")),
   ...(await import("@/lib/api/endpoints/related")),
+  ...(await import("@/lib/api/endpoints/bin")),
 };
 const { __resetMemoryLimiter } = await import("@/lib/rate-limit");
 const { newSessionId, signSessionId } = await import("@/lib/session/sign");
@@ -295,6 +296,66 @@ describe("assets", () => {
   });
 });
 
+describe("the session record budget at signing (P1-7)", () => {
+  async function bigOrder(nLines: number) {
+    const account = (await call(ep.createAccount, "POST", "/api/v1/accounts", {})).body;
+    const order = (await call(ep.createOrder, "POST", "/api/v1/orders", { accountId: account.id }))
+      .body;
+    for (let done = 0; done < nLines; done += 100) {
+      const lines = Array.from({ length: Math.min(100, nLines - done) }, () => ({
+        productId: "gateway-hub",
+        qty: 1,
+        termMonths: 0,
+      }));
+      const r = await call(
+        ep.addOrderLinesBatch,
+        "POST",
+        `/api/v1/orders/${order.id}/lines/batch`,
+        { lines },
+        { id: order.id },
+      );
+      expect(r.status).toBe(201);
+    }
+    const c = (await call(ep.createContract, "POST", "/api/v1/contracts", { orderId: order.id }))
+      .body;
+    await tr(c.id, "in_review");
+    return { order, contract: (await tr(c.id, "approved")).body };
+  }
+  const recordCount = async () => {
+    const { getStore } = await import("@/lib/store");
+    const sid = cookie.slice(4).split(".")[0]!;
+    const store = getStore();
+    const { KINDS } = await import("@/lib/data/records");
+    let n = 0;
+    for (const k of KINDS) n += await store.hlen(`s:${sid}:${k}`);
+    return n;
+  };
+
+  it("refuses before writing anything when the assets would not fit", async () => {
+    // account, order, contract and its first version use 4 of the 200 records: room for 196.
+    const { order, contract } = await bigOrder(197);
+    expect(await recordCount()).toBe(4);
+    const r = await sign(contract);
+    expect(r.status).toBe(409);
+    expect(r.body.error.code).toBe("limit_reached");
+    expect(r.body.error.message).toContain("needs 197 new records");
+    expect(r.body.error.message).toContain("room for 196 more");
+    expect(await assetsOf()).toHaveLength(0);
+    expect((await get(contract.id)).status).toBe("approved");
+    const o = (
+      await call(ep.getOrder, "GET", `/api/v1/orders/${order.id}`, undefined, { id: order.id })
+    ).body;
+    expect(o.status).toBe("draft");
+  });
+
+  it("signs when the assets fit exactly, writing them all", async () => {
+    const { contract } = await bigOrder(196);
+    expect((await sign(contract)).status).toBe(200);
+    expect(await assetsOf()).toHaveLength(196);
+    expect(await recordCount()).toBe(200);
+  });
+});
+
 async function activeContract() {
   const { contract, order, account } = await approvedContract();
   await sign(contract);
@@ -380,6 +441,41 @@ describe("amend contract terms (redline against the signed version)", () => {
 });
 
 describe("amend line items (assets ledger, delta, proration, sign)", () => {
+  it("a quantity change on a discounted asset keeps the negotiated discount (P0-4)", async () => {
+    const { contract: approved, order } = await approvedContract([
+      { productId: "pinecrest-analytics", qty: 100, termMonths: 12 },
+    ]);
+    // Price the deal at 15% off: delete the contract, discount the line, generate and approve again.
+    await call(ep.deleteContractEndpoint, "DELETE", `/api/v1/contracts/${approved.id}`, undefined, {
+      id: approved.id,
+    });
+    const line = (
+      await call(ep.getOrder, "GET", `/api/v1/orders/${order.id}`, undefined, { id: order.id })
+    ).body.lines[0];
+    const adj = await call(
+      ep.adjustOrderLine,
+      "PATCH",
+      `/api/v1/orders/${order.id}/lines/${line.id}`,
+      { discountBps: 1500, discountReason: "Competitive deal" },
+      { id: order.id, lineId: line.id },
+    );
+    expect(adj.status).toBe(200);
+    const c = (await call(ep.createContract, "POST", "/api/v1/contracts", { orderId: order.id }))
+      .body;
+    await tr(c.id, "in_review");
+    expect((await sign((await tr(c.id, "approved")).body)).status).toBe(200);
+
+    const [asset] = await assetsOf();
+    expect(asset.adjust).toMatchObject({ discountBps: 1500 });
+    expect(asset.priceAsOf).toBe(line.asOf);
+    const a = (await amend(c.id, { mode: "lines" })).body;
+    const r = await patch(a.id, { ops: [{ op: "changeQty", assetId: asset.id, qty: 101 }] });
+    expect(r.status).toBe(200);
+    const oneSeatFullTerm = asset.netPriceMinor / 100;
+    expect(r.body.delta.totalMinor).toBeGreaterThan(0);
+    expect(r.body.delta.totalMinor).toBeLessThanOrEqual(Math.ceil(oneSeatFullTerm));
+  });
+
   async function linesAmendment(effectiveDate?: string) {
     const { contract } = await activeContract();
     const a = (await amend(contract.id, { mode: "lines", effectiveDate })).body;
@@ -521,6 +617,37 @@ describe("amend line items (assets ledger, delta, proration, sign)", () => {
     expect(second.body.number).toBe("AMD-0002");
     const stale = await patch(second.body.id, { ops: [{ op: "remove", assetId: vault.id }] });
     expect(stale.status).toBe(422); // already removed
+  });
+
+  it("a co-termed add removed the same day credits exactly what it charged (P1-6)", async () => {
+    const { contract, a } = await linesAmendment();
+    async function signAmendment(id: string) {
+      const gen = await call(
+        ep.createAmendmentContract,
+        "POST",
+        `/api/v1/amendments/${id}/contract`,
+        undefined,
+        { id },
+      );
+      await tr(gen.body.contract.id, "in_review");
+      expect((await sign((await tr(gen.body.contract.id, "approved")).body)).status).toBe(200);
+    }
+    const add = await patch(a.id, {
+      ops: [{ op: "add", productId: "pinecrest-workflow", qty: 10, termMonths: 12, coTerm: true }],
+    });
+    const charged = add.body.delta.totalMinor;
+    expect(charged).toBeGreaterThan(0);
+    await signAmendment(a.id);
+
+    const added = (await assetsOf()).find((x) => x.productId === "pinecrest-workflow");
+    // The ledger holds what the co-termed period costs, not the 12-month price.
+    expect(added.netPriceMinor).toBe(charged);
+    expect(added.netBasisDays).toBe(365);
+
+    const b = (await amend(contract.id, { mode: "lines" })).body;
+    const rm = await patch(b.id, { ops: [{ op: "remove", assetId: added.id }] });
+    expect(rm.status).toBe(200);
+    expect(rm.body.delta.totalMinor).toBe(-charged);
   });
 
   it("cannot create an empty amendment contract", async () => {

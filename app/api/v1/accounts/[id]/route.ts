@@ -1,7 +1,9 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { deleteAccountEndpoint } from "@/lib/api/endpoints/bin";
 import { getAccount, patchAccount } from "@/lib/api/endpoints/accounts";
 
-export const GET = toRoute(getAccount);
-export const PATCH = toRoute(patchAccount);
-export const DELETE = toRoute(deleteAccountEndpoint);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({
+  GET: getAccount,
+  PATCH: patchAccount,
+  DELETE: deleteAccountEndpoint,
+});

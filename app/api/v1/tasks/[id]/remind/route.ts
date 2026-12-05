@@ -1,4 +1,4 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { remindTask } from "@/lib/api/endpoints/tasks";
 
-export const POST = toRoute(remindTask);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({ POST: remindTask });

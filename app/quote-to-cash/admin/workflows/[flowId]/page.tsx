@@ -1,6 +1,6 @@
 import { WorkflowBuilder } from "@/components/q2c/admin/workflow-builder";
 
-export const metadata = { title: "Workflow | Quote-to-Cash" };
+export const metadata = { title: "Workflow" };
 
 export default async function Page({
   params,

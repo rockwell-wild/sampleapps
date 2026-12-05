@@ -41,6 +41,13 @@ export function RenewDialog({ contract, onClose }: { contract: Contract; onClose
           return;
         }
       }
+      if (e instanceof ApiClientError && e.body?.error.code === "already_renewed") {
+        const id = (e.body.error.details as { contractId?: string } | undefined)?.contractId;
+        if (id) {
+          router.push(`/quote-to-cash/contracts/${id}`);
+          return;
+        }
+      }
       setError(e instanceof Error ? e.message : "Could not start the renewal");
       setBusy(false);
     }
@@ -62,7 +69,7 @@ export function RenewDialog({ contract, onClose }: { contract: Contract; onClose
           <p className="mt-1 text-sm text-muted-foreground">
             Creates a draft order with this contract&apos;s subscriptions and other term based items
             at their current quantity and configuration, amendments included. One time items are
-            left out.
+            left out. The renewal starts the day the current term ends, so the two never overlap.
           </p>
         </div>
         <Field

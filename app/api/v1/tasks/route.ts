@@ -1,5 +1,7 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { createTask, listTasks } from "@/lib/api/endpoints/tasks";
 
-export const GET = toRoute(listTasks);
-export const POST = toRoute(createTask);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({
+  GET: listTasks,
+  POST: createTask,
+});

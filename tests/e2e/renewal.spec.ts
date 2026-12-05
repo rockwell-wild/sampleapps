@@ -1,3 +1,4 @@
+import { drawSignature } from "../helpers/contract-ui";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
@@ -32,4 +33,53 @@ test("an active contract can start a renewal quote that links back to it", async
   await expect(page.getByTestId("related-records")).toContainText("Renewal quote");
   const orderUrl = (await page.getByRole("link", { name: /ORD-/ }).first().getAttribute("href"))!;
   expect(orderUrl).toMatch(/\/orders\//);
+});
+
+test("a renewal starts when the term ends, and a renewed contract offers its renewal instead", async ({
+  page,
+}) => {
+  await page.goto("/quote-to-cash/account");
+  await expect(page.getByLabel("Company name")).not.toHaveValue("");
+  const list = await (await page.request.get("/api/v1/contracts")).json();
+  const c = list.data.find((x: { number: string }) => x.number === "CTR-0001");
+  const assets = (await (await page.request.get("/api/v1/assets")).json()).data as {
+    contractId: string;
+    termEnd: string | null;
+  }[];
+  const end = assets
+    .filter((a) => a.contractId === c.id && a.termEnd)
+    .map((a) => a.termEnd!)
+    .sort()
+    .at(-1)!;
+
+  const order = await (
+    await page.request.post(`/api/v1/contracts/${c.id}/renewal`, { data: {} })
+  ).json();
+  expect(order.startsOn).toBe(end);
+  const renewal = await (
+    await page.request.post("/api/v1/contracts", { data: { orderId: order.id } })
+  ).json();
+  expect(renewal.effectiveDate).toBe(end);
+  await page.request.post(`/api/v1/contracts/${renewal.id}/transition`, {
+    data: { to: "in_review" },
+  });
+  await page.request.post(`/api/v1/contracts/${renewal.id}/transition`, {
+    data: { to: "approved" },
+  });
+  await page.goto(`/quote-to-cash/contracts/${renewal.id}`);
+  await page.getByRole("button", { name: "Sign", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Type your full name").fill("Pat Example");
+  await drawSignature(page, dialog);
+  await dialog.getByLabel(/I have read this document/).check();
+  await dialog.getByRole("button", { name: "Sign contract" }).click();
+  await expect(page.getByTestId("signature-panel")).toBeVisible();
+
+  await page.goto(`/quote-to-cash/contracts/${c.id}`);
+  await expect(page.getByRole("button", { name: "Renew" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Open the renewal" }).click();
+  await expect(page).toHaveURL(new RegExp(`/contracts/${renewal.id}`));
+  const again = await page.request.post(`/api/v1/contracts/${c.id}/renewal`, { data: {} });
+  expect(again.status()).toBe(409);
+  expect((await again.json()).error.code).toBe("already_renewed");
 });

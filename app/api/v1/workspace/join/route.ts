@@ -1,4 +1,4 @@
-import { toRoute } from "@/lib/api/endpoint";
+import { routes } from "@/lib/api/routes";
 import { workspaceJoin } from "@/lib/api/endpoints/workspace";
 
-export const POST = toRoute(workspaceJoin);
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = routes({ POST: workspaceJoin });
