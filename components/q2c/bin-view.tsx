@@ -10,6 +10,7 @@ import { apiFetch } from "@/lib/api/client";
 import type { BinItem } from "@/lib/data/bin-types";
 import { useToasts } from "@/lib/q2c/toasts";
 import { formatWhen } from "./contract/bubbles";
+import { ListStatus } from "@/components/q2c/list-status";
 
 const KIND_LABEL = { account: "Account", order: "Order", contract: "Contract" } as const;
 
@@ -164,11 +165,15 @@ export function BinView() {
           </Button>
         ) : null}
       </div>
-      {error ? (
-        <p role="alert" className="mt-4 text-danger">
-          {error}
-        </p>
-      ) : null}
+      <ListStatus
+        loading={items === null}
+        error={error}
+        noun="the recycle bin"
+        onRetry={() => {
+          setError(null);
+          void load();
+        }}
+      />
       {items && items.length === 0 ? (
         <p className="mt-6 text-muted-foreground" data-testid="bin-empty">
           The recycle bin is empty. Deleted records appear here so you can get them back.

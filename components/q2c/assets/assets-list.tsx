@@ -11,6 +11,7 @@ import type { Amendment } from "@/lib/amendments/types";
 import { MAX_OPS } from "@/lib/amendments/types";
 import type { Asset } from "@/lib/assets/types";
 import { formatMoney, toUsdMinor } from "@/lib/money";
+import { ListStatus } from "@/components/q2c/list-status";
 
 export function AssetsList() {
   const [rows, setRows] = useState<Asset[] | null>(null);
@@ -137,11 +138,15 @@ export function AssetsList() {
         What has been sold. Assets are created when a contract is signed and change through
         amendments.
       </p>
-      {error ? (
-        <p role="alert" className="mt-4 text-danger">
-          {error}
-        </p>
-      ) : null}
+      <ListStatus
+        loading={rows === null}
+        error={error}
+        noun="assets"
+        onRetry={() => {
+          setError(null);
+          void load();
+        }}
+      />
       {rows && rows.length === 0 ? (
         <p className="mt-4 text-muted-foreground">No assets yet. Sign a contract to create them.</p>
       ) : null}

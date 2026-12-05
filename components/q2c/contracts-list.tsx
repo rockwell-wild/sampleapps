@@ -14,6 +14,7 @@ import { apiFetch } from "@/lib/api/client";
 import { STATUS_LABEL } from "@/lib/contracts/state";
 import type { Contract } from "@/lib/contracts/types";
 import { formatWhen } from "./contract/bubbles";
+import { ListStatus } from "@/components/q2c/list-status";
 
 type Row = Omit<Contract, "doc">;
 
@@ -104,11 +105,15 @@ export function ContractsList() {
     <>
       <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Contracts" }]} />
       <h1 className="text-2xl font-semibold tracking-tight">Contracts</h1>
-      {error ? (
-        <p role="alert" className="mt-4 text-danger">
-          {error}
-        </p>
-      ) : null}
+      <ListStatus
+        loading={rows === null}
+        error={error}
+        noun="contracts"
+        onRetry={() => {
+          setError(null);
+          void load();
+        }}
+      />
       {rows && rows.length === 0 ? (
         <p className="mt-4 text-muted-foreground">
           No contracts yet. Open an{" "}
