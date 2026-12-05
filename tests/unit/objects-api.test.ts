@@ -177,6 +177,74 @@ describe("objects", () => {
     expect(added.body.fields).toHaveLength(5);
   });
 
+  it("removing a field removes its values, and records stay editable (review finding P2-6)", async () => {
+    const def = (await create()).body;
+    const rec = (
+      await call(
+        ep.createObjectRecord,
+        "POST",
+        `/api/v1/objects/${def.id}/records`,
+        { name: "Site A", values: { status: "Planned", crew: 3 } },
+        { id: def.id },
+      )
+    ).body;
+    const fields = FIELDS.filter((f) => f.id !== "crew");
+    expect(
+      (await call(ep.patchObject, "PATCH", `/api/v1/objects/${def.id}`, { fields }, { id: def.id }))
+        .status,
+    ).toBe(200);
+    const stored = await call(ep.getObjectRecord, "GET", `/api/v1/records/${rec.id}`, undefined, {
+      id: rec.id,
+    });
+    expect(stored.body.values).toEqual({ status: "Planned" });
+    const renamed = await call(
+      ep.patchObjectRecord,
+      "PATCH",
+      `/api/v1/records/${rec.id}`,
+      { name: "Site A2" },
+      { id: rec.id },
+    );
+    expect(renamed.status).toBe(200);
+    expect(renamed.body).toMatchObject({ name: "Site A2", values: { status: "Planned" } });
+    // a value for the removed field is still refused
+    const stale = await call(
+      ep.patchObjectRecord,
+      "PATCH",
+      `/api/v1/records/${rec.id}`,
+      { values: { crew: 4 } },
+      { id: rec.id },
+    );
+    expect(stale.status).toBe(422);
+  });
+
+  it("a record stored with a value for a field removed earlier can still be renamed", async () => {
+    const def = (await create()).body;
+    const rec = (
+      await call(
+        ep.createObjectRecord,
+        "POST",
+        `/api/v1/objects/${def.id}/records`,
+        { name: "Site A", values: { status: "Planned" } },
+        { id: def.id },
+      )
+    ).body;
+    // as left by a field removal before removal cleaned up values
+    const sid = cookie.slice(4).split(".")[0]!;
+    const { getStore } = await import("@/lib/store");
+    await getStore().hset(`s:${sid}:objrec`, {
+      [rec.id]: JSON.stringify({ ...rec, values: { ...rec.values, size: "L" } }),
+    });
+    const renamed = await call(
+      ep.patchObjectRecord,
+      "PATCH",
+      `/api/v1/records/${rec.id}`,
+      { name: "Site A2" },
+      { id: rec.id },
+    );
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.values).toEqual({ status: "Planned" });
+  });
+
   it("caps objects per session", async () => {
     for (let i = 0; i < 8; i++) expect((await create({ api: `obj_${i}x` })).status).toBe(201);
     expect((await create({ api: "one_more" })).status).toBe(409);

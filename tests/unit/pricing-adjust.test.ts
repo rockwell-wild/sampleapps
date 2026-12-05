@@ -127,6 +127,16 @@ describe("ramp floor and schedule edits count toward approval (P2-8)", () => {
     expect(quarterly.scheduleDiscountBps).toBe(undefined);
   });
 
+  it("savings are measured from the catalog schedule when an edit falls below it", () => {
+    const catalog = ok(ramp([5000, 7500, 10000]));
+    const below = ok(ramp([1000, 1000, 1000]));
+    expect(below.scheduledListMinor).toBe(catalog.scheduledListMinor);
+    expect(below.scheduledListMinor! - below.netTotalMinor).toBe(5_616_000);
+    const above = ok(ramp([10000, 10000, 10000]));
+    expect(above.scheduledListMinor).toBe(above.netTotalMinor);
+    expect(above.scheduledListMinor).toBeGreaterThan(catalog.scheduledListMinor!);
+  });
+
   it("a lower uplift is a discount from the catalog uplift", () => {
     // 8% catalog uplift over 48 months lists $197,100; none lists $180,000: 8.68% below
     const none = ok(

@@ -112,6 +112,13 @@ export interface PricedLine {
   /** List plus adders, before ramp/uplift and discounts. */
   grossListMinor: number;
   /**
+   * List after the ramp or uplift schedule: what this term costs before any discount, and what savings
+   * are measured from. A deal that edits the schedule below the catalog one keeps the catalog figure
+   * here, so the shortfall reads as a saving. Equal to `grossListMinor` for products without a schedule. Lines stored before
+   * this field existed lack it; read it with `listOf`.
+   */
+  scheduledListMinor?: number;
+  /**
    * How far an edited ramp or uplift brings the price below the catalog schedule, as a discount in
    * basis points. It counts toward the approval limit. Absent when there is no shortfall.
    */

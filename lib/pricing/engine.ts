@@ -322,6 +322,9 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
     : 0;
   if (scheduleDiscountBps)
     scheduleNote = ` ${money(scheduleShortfall)} below the catalog schedule: counts as a ${scheduleDiscountBps / 100}% discount toward approval.`;
+  // Savings are measured from the catalog schedule, so an edit below it shows as a saving as well as
+  // counting toward approval; an edit above it simply lists higher.
+  const scheduledList = running + scheduleShortfall;
 
   /* ------------------------------ volume tier ----------------------------- */
   if (product.volumeTiers?.length) {
@@ -468,17 +471,25 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
   );
 
   /* ---------------------------------- rebate ------------------------------ */
+  // The threshold is an annual spend: a multi-year term is compared per year, and the rebate is paid
+  // on the whole net once it is earned.
   let rebate = 0;
   if (product.rebate) {
     const r = product.rebate;
-    if (net >= r.thresholdMinor) {
+    const perYear = annual && termMonths > 12;
+    // Rounded down, so a term earns the rebate only when its spend per year truly reaches the threshold.
+    const spend = perYear ? Math.floor((net * 12) / termMonths) : net;
+    const spendText = perYear
+      ? `Annual spend ${money(spend)} (${money(net)} over ${termMonths} months)`
+      : `Net ${money(net)}`;
+    if (spend >= r.thresholdMinor) {
       rebate = pct(net, r.rateBps);
       pending.push(() =>
         push({
           id: `rebate:${r.id}`,
           kind: "rebate",
           label: `${r.label} (${r.rateBps / 100}%)`,
-          reason: `Net ${money(net)} meets the ${money(r.thresholdMinor)} threshold. Paid after the sale; shown as effective net.`,
+          reason: `${spendText} meets the ${money(r.thresholdMinor)} threshold. Paid after the sale; shown as effective net.`,
           deltaMinor: -rebate,
           applied: true,
           runningMinor: net - rebate,
@@ -490,7 +501,7 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
           id: `rebate:${r.id}`,
           kind: "rebate",
           label: r.label,
-          reason: `Not earned: net ${money(net)} is ${money(r.thresholdMinor - net)} below the ${money(r.thresholdMinor)} threshold.`,
+          reason: `Not earned: ${spendText.charAt(0).toLowerCase()}${spendText.slice(1)} is ${money(r.thresholdMinor - spend)} below the ${money(r.thresholdMinor)} threshold.`,
           deltaMinor: 0,
           applied: false,
           runningMinor: net,
@@ -567,6 +578,7 @@ export function priceLine(product: Product, currency: Currency, input: PriceInpu
     termMonths,
     selection: evaluation?.normalized,
     grossListMinor: grossList,
+    scheduledListMinor: scheduledList,
     ...(scheduleDiscountBps ? { scheduleDiscountBps } : {}),
     netTotalMinor: net,
     rebateMinor: rebate,
