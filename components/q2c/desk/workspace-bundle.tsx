@@ -7,6 +7,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import type { Account } from "@/lib/accounts/schema";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
+import { isOrderOpen } from "@/lib/orders/lock";
+import { loadContractRefs } from "@/components/q2c/order-contracts";
 import { getProduct, localizeProduct } from "@/lib/catalog";
 import type { Product } from "@/lib/catalog/types";
 import { formatMoney, type Currency } from "@/lib/money";
@@ -113,10 +115,13 @@ export function WorkspaceBundle({
       let order: Order | undefined;
       if (orderId) order = await apiFetch<Order>(`/api/v1/orders/${orderId}`);
       else {
-        const { data: orders } = await apiFetch<{ data: Order[] }>("/api/v1/orders");
+        const [{ data: orders }, contracts] = await Promise.all([
+          apiFetch<{ data: Order[] }>("/api/v1/orders"),
+          loadContractRefs(),
+        ]);
         order = [...orders]
           .reverse()
-          .find((o) => o.accountId === account.id && o.status === "draft");
+          .find((o) => o.accountId === account.id && isOrderOpen(o, contracts));
       }
       order ??= await apiFetch<Order>("/api/v1/orders", {
         method: "POST",
