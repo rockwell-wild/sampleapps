@@ -1,6 +1,6 @@
 import { RecordDetail } from "@/components/q2c/objects/record-detail";
 
-export const metadata = { title: "Record | Quote-to-Cash" };
+export const metadata = { title: "Record" };
 
 export default async function Page({
   params,

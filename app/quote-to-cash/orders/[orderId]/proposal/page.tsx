@@ -1,6 +1,6 @@
 import { ProposalView } from "@/components/q2c/proposal-view";
 
-export const metadata = { title: "Proposal | Quote-to-Cash" };
+export const metadata = { title: "Proposal" };
 
 export default async function Page({
   params,
