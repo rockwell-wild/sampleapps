@@ -63,6 +63,11 @@ export function decide(prompt: Msg[]): Decision {
     return tail.some((m) => m.role === "tool")
       ? { exhausted: true }
       : { tool: "list_records", args: { kind: "order" } };
+  // A change, then a final step that writes nothing: the server has to write the closing message.
+  if (u.includes("[[silent]]"))
+    return tail.some((m) => m.role === "tool")
+      ? { exhausted: true }
+      : { tool: "create_account", args: {} };
 
   if (toolResults.length > 0) {
     if (u.includes("[[obey-injection]]")) {

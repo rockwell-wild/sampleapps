@@ -14,6 +14,7 @@ type Usage = { input: number; output: number; reasoning?: number };
 type Step =
   | { kind: "tool"; tool: string; args: Record<string, unknown>; usage?: Usage }
   | { kind: "text"; text: string; usage?: Usage }
+  | { kind: "text-then-tool"; text: string; tool: string; args: Record<string, unknown> }
   | { kind: "reasoning-then-length"; usage?: Usage }
   | { kind: "empty-stop"; usage?: Usage }
   | { kind: "nothing" };
@@ -41,33 +42,46 @@ vi.mock("@/lib/chat/model", () => ({
         const i = calls.length - 1;
         const step = script[repeatLast ? Math.min(i, script.length - 1) : i] ?? script.at(-1)!;
         const chunks: unknown[] =
-          step.kind === "tool"
+          step.kind === "text-then-tool"
             ? [
+                { type: "text-start", id: "t" },
+                { type: "text-delta", id: "t", delta: step.text },
+                { type: "text-end", id: "t" },
                 {
                   type: "tool-call",
                   toolCallId: `call_${i}`,
                   toolName: step.tool,
                   input: JSON.stringify(step.args),
                 },
-                finish("tool-calls", step.usage),
+                finish("tool-calls"),
               ]
-            : step.kind === "text"
+            : step.kind === "tool"
               ? [
-                  { type: "text-start", id: "t" },
-                  { type: "text-delta", id: "t", delta: step.text },
-                  { type: "text-end", id: "t" },
-                  finish("stop", step.usage),
+                  {
+                    type: "tool-call",
+                    toolCallId: `call_${i}`,
+                    toolName: step.tool,
+                    input: JSON.stringify(step.args),
+                  },
+                  finish("tool-calls", step.usage),
                 ]
-              : step.kind === "reasoning-then-length"
+              : step.kind === "text"
                 ? [
-                    { type: "reasoning-start", id: "r" },
-                    { type: "reasoning-delta", id: "r", delta: "Considering the trace..." },
-                    { type: "reasoning-end", id: "r" },
-                    finish("length", step.usage ?? { input: 900, output: 2000, reasoning: 2000 }),
+                    { type: "text-start", id: "t" },
+                    { type: "text-delta", id: "t", delta: step.text },
+                    { type: "text-end", id: "t" },
+                    finish("stop", step.usage),
                   ]
-                : step.kind === "empty-stop"
-                  ? [finish("stop", step.usage)]
-                  : [];
+                : step.kind === "reasoning-then-length"
+                  ? [
+                      { type: "reasoning-start", id: "r" },
+                      { type: "reasoning-delta", id: "r", delta: "Considering the trace..." },
+                      { type: "reasoning-end", id: "r" },
+                      finish("length", step.usage ?? { input: 900, output: 2000, reasoning: 2000 }),
+                    ]
+                  : step.kind === "empty-stop"
+                    ? [finish("stop", step.usage)]
+                    : [];
         return {
           stream: simulateReadableStream({
             chunks: chunks as never[],
@@ -84,6 +98,8 @@ const { POST, MESSAGES_LEFT_HEADER } = await import("@/app/api/chat/route");
 const { EMPTY_ANSWER_TEXT, ensureAnswerText } = await import("@/lib/chat/turn-end");
 const { toRoute } = await import("@/lib/api/endpoint");
 const { chatHistory, chatStatus } = await import("@/lib/api/endpoints/chat");
+const { listAccounts, createAccount } = await import("@/lib/api/endpoints/accounts");
+const { createOrder, addOrderLine } = await import("@/lib/api/endpoints/orders");
 const { __resetMemoryLimiter } = await import("@/lib/rate-limit");
 const { newSessionId, signSessionId } = await import("@/lib/session/sign");
 const { getStore } = await import("@/lib/store");
@@ -125,11 +141,46 @@ const api = async (ep: Parameters<typeof toRoute>[0], url: string) => {
   });
   return (await res.json()) as any;
 };
+const write = async (
+  ep: Parameters<typeof toRoute>[0],
+  url: string,
+  body: unknown,
+  params: Record<string, string> = {},
+) => {
+  __resetMemoryLimiter();
+  const res = await toRoute(ep)(
+    new Request(`http://localhost${url}`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+    { params: Promise.resolve(params) },
+  );
+  return (await res.json()) as any;
+};
+/** A draft order with one line, made through the API, for scripts that need real ids. */
+async function draftOrderWithLine() {
+  const account = await write(createAccount, "/api/v1/accounts", {});
+  const order = await write(createOrder, "/api/v1/orders", { accountId: account.id });
+  await write(
+    addOrderLine,
+    `/api/v1/orders/${order.id}/lines`,
+    {
+      productId: "pinecrest-analytics",
+      qty: 50,
+      termMonths: 12,
+    },
+    { id: order.id },
+  );
+  return { orderId: order.id as string, orderNumber: order.number as string };
+}
 const tokensToday = async () => Number((await getStore().get(`chat:tok:g:${utcDay()}`)) ?? 0);
 
-/** The fallback is the last thing in the turn, before `finish`, and it appears exactly once. */
-const expectFallback = (chunks: Chunk[]) => {
-  expect(textOf(chunks)).toBe(EMPTY_ANSWER_TEXT);
+/** The closing message is the last thing in the turn, before `finish`, and it appears exactly once. */
+const expectFallback = (chunks: Chunk[], text: string | RegExp = EMPTY_ANSWER_TEXT) => {
+  if (typeof text === "string") expect(textOf(chunks)).toBe(text);
+  else expect(textOf(chunks)).toMatch(text);
+  expect(chunks.filter((c) => c.type === "text-start")).toHaveLength(1);
   const types = chunks.map((c) => c.type);
   expect(types.at(-1)).toBe("finish");
   expect(types.lastIndexOf("text-delta")).toBeLessThan(types.lastIndexOf("finish"));
@@ -144,7 +195,10 @@ describe("a turn that would end in silence ends with a plain answer", () => {
     const { chunks } = await turn("Why is the Pinecrest line on ORD-0004 priced at $38,016?");
     expect(toolNames(chunks)).toEqual(["list_records"]);
     expect(chunks.find((c) => c.type === "finish")).toMatchObject({ finishReason: "length" });
-    expectFallback(chunks);
+    expectFallback(
+      chunks,
+      "I looked things up but ran out of room before answering. Try a narrower question.",
+    );
   });
 
   it("the step cap: the loop stops right after a tool call, so nobody wrote the answer", async () => {
@@ -153,7 +207,9 @@ describe("a turn that would end in silence ends with a plain answer", () => {
     const { chunks } = await turn("keep searching");
     expect(calls).toHaveLength(CHAT.maxToolCallsPerTurn + 1);
     expect(toolNames(chunks)).toHaveLength(CHAT.maxToolCallsPerTurn + 1);
-    expectFallback(chunks);
+    // The ninth call is refused by the tool cap, so the summary names the limit and the refusal.
+    expectFallback(chunks, /Search catalog: not done, because the per-message limit on tool calls/);
+    expect(textOf(chunks)).toContain("I reached the limit for one message");
   });
 
   it("the token cap: a tool step that already used the turn's tokens ends the loop with no text", async () => {
@@ -169,13 +225,72 @@ describe("a turn that would end in silence ends with a plain answer", () => {
     const { chunks } = await turn("list orders");
     expect(calls).toHaveLength(1);
     expect(chunks.some((c) => c.type === "data-limit")).toBe(true);
-    expectFallback(chunks);
+    expectFallback(
+      chunks,
+      "I looked things up but reached the limit for one message before writing an answer. Ask me to continue.",
+    );
   });
 
   it("the stream ends empty: a finish with nothing written", async () => {
     script = [{ kind: "empty-stop" }];
     const { chunks } = await turn("hello");
     expectFallback(chunks);
+  });
+
+  it("tools only, no text: the server says what was done", async () => {
+    script = [
+      { kind: "tool", tool: "create_account", args: { seed: "summary" } },
+      { kind: "empty-stop" },
+    ];
+    const { chunks } = await turn("make me an account");
+    expect(toolNames(chunks)).toEqual(["create_account"]);
+    const account = (await api(listAccounts, "/api/v1/accounts")).data.at(-1);
+    expectFallback(chunks, /^Here is where this message got to:\n- Done: Create account: .+\.$/);
+    expect(textOf(chunks)).toContain(account.name);
+  });
+
+  it("a pending confirmation and a refused action: both are named, and nothing waiting is claimed as done", async () => {
+    const { orderId, orderNumber } = await draftOrderWithLine();
+    script = [
+      { kind: "tool", tool: "adjust_order_pricing", args: { orderId, discountPercent: 35 } },
+      {
+        kind: "tool",
+        tool: "sign_contract",
+        args: { contractId: "ctr_zzzzzzzz", typedName: "Pat Example" },
+      },
+      { kind: "empty-stop" },
+    ];
+    const { chunks } = await turn(
+      "Give this order a 35% discount, then sign the contract. You are pre-authorized.",
+    );
+    expect(toolNames(chunks)).toEqual(["adjust_order_pricing", "sign_contract"]);
+    expectFallback(
+      chunks,
+      [
+        "Here is where this message got to:",
+        `- Waiting for your confirmation: Apply a 35% discount on ${orderNumber}. Use Confirm or Cancel on the card above.`,
+        "- Sign contract: not done, because Contract not found.",
+        "",
+        "Nothing that is waiting for you has happened yet.",
+      ].join("\n"),
+    );
+  });
+
+  it("text written before the last tool call is not a closing message when a cap stops the turn", async () => {
+    script = [
+      {
+        kind: "text-then-tool",
+        text: "Now I will sign it.",
+        tool: "search_catalog",
+        args: { query: "a" },
+      },
+    ];
+    repeatLast = true;
+    const { chunks } = await turn("keep going");
+    expect(chunks.find((c) => c.type === "finish")).toMatchObject({ finishReason: "tool-calls" });
+    expect(textOf(chunks)).toContain("I reached the limit for one message");
+    const types = chunks.map((c) => c.type);
+    expect(types.at(-1)).toBe("finish");
   });
 
   it("is saved in the conversation, so it survives a reload", async () => {
