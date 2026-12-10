@@ -164,14 +164,17 @@ describe("obligations", () => {
     const ob = list.data.obligations.find(
       (o: { title: string }) => o.title === "Send the onboarding plan",
     );
-    expect(ob).toBeDefined();
+    // Options the assistant leaves out keep their defaults (they used to be stored as missing).
+    expect(ob).toMatchObject({ type: "other", owner: "Account manager" });
 
     const out = await tool("update_obligation", { obligationId: ob.id, status: "in_progress" });
     expect(out).toMatchObject({ ok: true, data: { status: "in_progress" } });
     const again = await tool("list_obligations", {});
-    expect(again.data.obligations.find((o: { id: string }) => o.id === ob.id).status).toBe(
-      "in_progress",
-    );
+    // A status-only update leaves the owner alone (it used to wipe it).
+    expect(again.data.obligations.find((o: { id: string }) => o.id === ob.id)).toMatchObject({
+      status: "in_progress",
+      owner: "Account manager",
+    });
 
     await as("u_ro");
     const refused = await tool("update_obligation", { obligationId: ob.id, status: "done" });
