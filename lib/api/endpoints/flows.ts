@@ -28,6 +28,7 @@ import {
   type Flow,
 } from "@/lib/obligations/flows";
 import { OBLIGATION_STATUSES, OBLIGATION_TYPES, OWNERS, PRIORITIES } from "@/lib/obligations/types";
+import { idPattern } from "@/lib/ids";
 
 const offset = z.number().int().min(-1000).max(1000);
 
@@ -67,10 +68,7 @@ const body = {
   name: z.string().trim().min(1).max(80),
   enabled: z.boolean(),
   event: z.enum(ALL_EVENTS),
-  objectId: z
-    .string()
-    .regex(/^obj_[a-z0-9]{8}$/)
-    .nullable(),
+  objectId: z.string().regex(idPattern("obj")).nullable(),
   toStatus: z.enum(OBLIGATION_STATUSES).nullable(),
   conditions: z.array(conditionSchema).max(5),
   actions: z.array(actionSchema).min(1).max(5),

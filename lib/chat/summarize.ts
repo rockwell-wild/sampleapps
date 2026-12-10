@@ -1,5 +1,5 @@
-import { userName } from "@/lib/access/model";
 import "server-only";
+import { userName } from "@/lib/access/model";
 import type { Account } from "@/lib/accounts/schema";
 import type { Amendment } from "@/lib/amendments/types";
 import type { Asset } from "@/lib/assets/types";
@@ -259,15 +259,6 @@ export const amendmentCard = (a: Amendment): ChatCard => ({
   href: a.contractId
     ? `/quote-to-cash/contracts/${a.contractId}`
     : `/quote-to-cash/amendments/${a.id}`,
-});
-
-export const assetCard = (a: Asset): ChatCard => ({
-  kind: "asset",
-  id: a.id,
-  title: `${a.number} ${a.productName}`,
-  status: a.status,
-  facts: [`Qty ${a.qty}`, a.termEnd ? `${a.termStart} to ${a.termEnd}` : "One-time"],
-  href: `/quote-to-cash/assets/${a.id}`,
 });
 
 export const quoteCard = (r: PricedLine, name: string): ChatCard => ({

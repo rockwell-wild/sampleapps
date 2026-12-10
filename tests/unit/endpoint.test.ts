@@ -128,6 +128,36 @@ describe("invoke (chatbot path)", () => {
     const bad = await invoke(echo, ctx, { name: "" });
     expect(bad.event.status).toBe(422);
   });
+
+  it("logs an unexpected error with its request id, never the input", async () => {
+    const { getStore } = await import("@/lib/store");
+    const boom = defineEndpoint({
+      name: "test.boom",
+      method: "POST",
+      path: "/api/v1/boom",
+      input: z.strictObject({ name: z.string() }),
+      async run() {
+        throw new TypeError("broke");
+      },
+    });
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const ctx = { requestId: "r2", sid: "s", ip: "1.1.1.1", store: getStore(), params: {} };
+      const r = await invoke(boom, ctx, { name: "secret-input" });
+      expect(r.result.status).toBe(500);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.mock.calls[0]).toEqual([
+        "[api] test.boom failed (in-process)",
+        { requestId: "r2", error: "TypeError: broke" },
+      ]);
+      expect(JSON.stringify(spy.mock.calls)).not.toContain("secret-input");
+      // an expected refusal is not logged
+      await invoke(echo, ctx, { name: "" });
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
 
 describe("RATE_LIMIT_MULTIPLIER (test servers only)", () => {

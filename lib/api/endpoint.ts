@@ -312,6 +312,12 @@ export async function invoke<S extends z.ZodType | undefined, O>(
     result = await def.run(full, input as never);
     if (def.method !== "GET" && result.status < 400) await markWrite(full).catch(() => {});
   } catch (err) {
+    if (!(err instanceof ApiError))
+      // Same rule as the HTTP path: the error class, message and request id, never the input.
+      console.error(`[api] ${def.name} failed (in-process)`, {
+        requestId: ctx.requestId,
+        error: err instanceof Error ? `${err.name}: ${err.message}` : "unknown",
+      });
     const e = err instanceof ApiError ? err : new ApiError(500, "internal_error", "Internal error");
     result = {
       status: e.status,

@@ -17,6 +17,7 @@ import { smartPrice, solveTarget, toWonDeal, type SmartEvidence } from "@/lib/or
 import { assertOwner, need } from "@/lib/access/enforce";
 import { adjustSchema, groupName, lineInputSchema } from "./schemas";
 import { orderNet } from "@/lib/orders/totals";
+import { idPattern } from "@/lib/ids";
 
 const now = () => new Date().toISOString();
 
@@ -44,7 +45,7 @@ export const createOrder = defineEndpoint({
   name: "orders.create",
   method: "POST",
   path: "/api/v1/orders",
-  input: z.strictObject({ accountId: z.string().regex(/^acc_[a-z0-9]{8}$/) }),
+  input: z.strictObject({ accountId: z.string().regex(idPattern("acc")) }),
   async run(ctx, input) {
     const account = await getRecord<Account>(ctx, "account", input.accountId);
     if (!account) throw notFound("Account");
