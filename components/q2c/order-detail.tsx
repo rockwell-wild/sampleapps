@@ -3,7 +3,7 @@
 import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -43,7 +43,7 @@ import { loadContractRefs, type ContractRef } from "@/components/q2c/order-contr
 import type { Contract } from "@/lib/contracts/types";
 import { FileSignature } from "lucide-react";
 import { canGenerateContract } from "@/lib/orders/approval";
-import { applyArranged, arrangeRequest } from "@/lib/orders/arrange-client";
+import { ARRANGE_CONFLICT, applyArranged, arrangeLines } from "@/lib/orders/arrange-client";
 import {
   groupLines,
   groupOf,
@@ -185,14 +185,35 @@ export function OrderDetail({ orderId }: { orderId: string }) {
       setBulkBusy(false);
     }
   }
-  /** Reorders or regroups on the server (nothing is repriced) and mirrors the result here. */
+  /** One arrangement at a time: each is computed from the order as shown and carries its rev. */
+  const arranging = useRef(false);
+  /**
+   * Reorders or regroups on the server (nothing is repriced) and mirrors the result here. If the
+   * order changed elsewhere first, shows the latest order instead of undoing that change.
+   */
   async function arrange(a: Arrangement) {
+    if (!order || arranging.current) return;
+    arranging.current = true;
     setError(null);
     try {
-      const r = await arrangeRequest(orderId, a);
-      setOrder((o) => (o ? applyArranged(o, r) : o));
+      const r = await arrangeLines(orderId, order.rev, a);
+      if (r.ok) setOrder((o) => (o ? applyArranged(o, r.arranged) : o));
+      else {
+        setOrder(r.latest);
+        setError(ARRANGE_CONFLICT);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not rearrange the lines");
+    } finally {
+      arranging.current = false;
+    }
+  }
+  /** For the bulk bar, which reloads the order itself afterwards. */
+  async function arrangeOrThrow(a: Arrangement) {
+    const r = await arrangeLines(orderId, order!.rev, a);
+    if (!r.ok) {
+      setOrder(r.latest);
+      throw new Error(ARRANGE_CONFLICT);
     }
   }
   async function dropOn(targetId: string, place: "before" | "after") {
@@ -210,7 +231,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
     bulkRun(async (ids) => {
       const name = groupInput.trim();
       if (!name) throw new Error("Type a group name.");
-      await arrangeRequest(orderId, groupLines(order!.lines, new Set(ids), name));
+      await arrangeOrThrow(groupLines(order!.lines, new Set(ids), name));
       setFolded((f) => {
         const n = new Set(f);
         n.delete(name);
@@ -221,7 +242,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
     });
   const bulkUngroup = () =>
     bulkRun(async (ids) => {
-      await arrangeRequest(orderId, ungroupLines(order!.lines, new Set(ids)));
+      await arrangeOrThrow(ungroupLines(order!.lines, new Set(ids)));
       return `${ids.length} line${ids.length === 1 ? "" : "s"} taken out of their groups.`;
     });
   const bulkRemove = () =>
