@@ -1,13 +1,39 @@
 /**
- * Anonymous session cookie: `<id>.<sig>` where sig = HMAC-SHA256(secret, id), base64url.
- * Uses Web Crypto only, so it runs in the proxy and in route handlers.
+ * Anonymous session cookie: `<id>.<issuedAt>.<sig>` where sig = HMAC-SHA256(secret, `<id>.<issuedAt>`),
+ * base64url, and issuedAt is in seconds. Uses Web Crypto only, so it runs in the proxy and in route
+ * handlers.
+ *
+ * In production the cookies carry the `__Host-` prefix, so the browser only accepts them over HTTPS,
+ * for the whole site, from this host (no `Domain`): a sibling subdomain cannot set or replace them.
+ * Local runs over plain HTTP keep the bare names, which the prefix would not allow.
  */
 
-export const SESSION_COOKIE = "sid";
+const PRODUCTION = process.env.NODE_ENV === "production";
+
+export const SESSION_COOKIE = PRODUCTION ? "__Host-sid" : "sid";
 /** Per-browser id. Not secret and not a credential: it only says which device a choice (Run as) belongs to. */
-export const DEVICE_COOKIE = "did";
+export const DEVICE_COOKIE = PRODUCTION ? "__Host-did" : "did";
+/** The names used before the prefix. Read (and replaced) during the switch, never written. */
+export const LEGACY_SESSION_COOKIE = "sid";
+export const LEGACY_DEVICE_COOKIE = "did";
+/**
+ * Values in the old format (`<id>.<sig>`, no issue time) are accepted until this date and then refused.
+ * They were issued for 24 hours, so every real one has expired well before it.
+ */
+export const LEGACY_ACCEPTED_UNTIL = Date.UTC(2026, 11, 31);
+
 export const DEVICE_ID_RE = /^[A-Za-z0-9_-]{22}$/;
 export const SESSION_TTL_SECONDS = 60 * 60 * 24;
+export const DEVICE_TTL_SECONDS = 60 * 60 * 24 * 30;
+/** A session cookie older than this is issued again on the next request, so an active visitor keeps it. */
+export const SESSION_REFRESH_AFTER_SECONDS = 60 * 60;
+/** Clock difference tolerated for an issue time in the future. */
+const CLOCK_SKEW_SECONDS = 5 * 60;
+
+/** Attributes for both cookies. `__Host-` requires `Secure`, `Path=/` and no `Domain`. */
+export function cookieAttributes(maxAge: number) {
+  return { httpOnly: true, secure: PRODUCTION, sameSite: "lax" as const, path: "/", maxAge };
+}
 
 const enc = new TextEncoder();
 
@@ -37,26 +63,65 @@ function timingSafeEqual(a: string, b: string): boolean {
 }
 
 const ID_RE = /^[A-Za-z0-9_-]{22}$/;
+const IAT_RE = /^\d{1,12}$/;
 
 export function newSessionId(): string {
   return toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
 }
 
-export async function signSessionId(id: string, secret: string): Promise<string> {
-  return `${id}.${await hmac(secret, id)}`;
+export async function signSessionId(id: string, secret: string, now = Date.now()): Promise<string> {
+  const iat = Math.floor(now / 1000);
+  return `${id}.${iat}.${await hmac(secret, `${id}.${iat}`)}`;
 }
 
-/** Returns the session id if the cookie value is well-formed and correctly signed. */
+export interface SessionCookie {
+  id: string;
+  /** When it was issued, in seconds; null for a value in the old format. */
+  issuedAt: number | null;
+}
+
+/**
+ * Reads a cookie value: the session id and its issue time if it is well formed, correctly signed and
+ * not older than the session lifetime. Old-format values are accepted until `LEGACY_ACCEPTED_UNTIL`.
+ */
+export async function readSessionCookie(
+  value: string | undefined | null,
+  secret: string,
+  now = Date.now(),
+): Promise<SessionCookie | null> {
+  if (!value || value.length > 120) return null;
+  const parts = value.split(".");
+  const id = parts[0]!;
+  if (!ID_RE.test(id)) return null;
+  if (parts.length === 2) {
+    if (now >= LEGACY_ACCEPTED_UNTIL) return null;
+    const sig = parts[1]!;
+    if (sig.length > 64) return null;
+    return timingSafeEqual(sig, await hmac(secret, id)) ? { id, issuedAt: null } : null;
+  }
+  if (parts.length !== 3 || !IAT_RE.test(parts[1]!)) return null;
+  const iat = Number(parts[1]);
+  const age = Math.floor(now / 1000) - iat;
+  if (age > SESSION_TTL_SECONDS || age < -CLOCK_SKEW_SECONDS) return null;
+  const sig = parts[2]!;
+  if (sig.length > 64) return null;
+  return timingSafeEqual(sig, await hmac(secret, `${id}.${parts[1]}`))
+    ? { id, issuedAt: iat }
+    : null;
+}
+
+/** Returns the session id if the cookie value is valid (see `readSessionCookie`). */
 export async function verifySessionCookie(
   value: string | undefined | null,
   secret: string,
+  now = Date.now(),
 ): Promise<string | null> {
-  if (!value) return null;
-  const dot = value.indexOf(".");
-  if (dot !== 22) return null;
-  const id = value.slice(0, dot);
-  const sig = value.slice(dot + 1);
-  if (!ID_RE.test(id) || sig.length > 64) return null;
-  const expected = await hmac(secret, id);
-  return timingSafeEqual(sig, expected) ? id : null;
+  return (await readSessionCookie(value, secret, now))?.id ?? null;
+}
+
+/** True when the cookie should be issued again: an old-format value, or one older than an hour. */
+export function needsRefresh(c: SessionCookie, now = Date.now()): boolean {
+  return (
+    c.issuedAt === null || Math.floor(now / 1000) - c.issuedAt >= SESSION_REFRESH_AFTER_SECONDS
+  );
 }

@@ -10,7 +10,7 @@ import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { deleteMany } from "@/components/q2c/bulk-delete";
 import { DataList, type BulkAction, type Column } from "@/components/q2c/data-list";
 import { useAccountNames } from "@/components/q2c/use-account-names";
-import { apiFetch } from "@/lib/api/client";
+import { apiFetchAll } from "@/lib/api/client";
 import { STATUS_LABEL } from "@/lib/contracts/state";
 import type { Contract } from "@/lib/contracts/types";
 import { formatWhen } from "./contract/bubbles";
@@ -24,7 +24,7 @@ export function ContractsList() {
   const [error, setError] = useState<string | null>(null);
   const names = useAccountNames();
   const load = () =>
-    apiFetch<{ data: Row[] }>("/api/v1/contracts")
+    apiFetchAll<Row>("/api/v1/contracts")
       .then((r) => setRows(r.data))
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load contracts"));
   useEffect(() => {

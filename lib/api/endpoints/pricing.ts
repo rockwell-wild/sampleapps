@@ -7,6 +7,7 @@ import { getProduct } from "@/lib/catalog";
 import { getRecord, todayIso } from "@/lib/data/records";
 import { priceProductById } from "@/lib/pricing";
 import { adjustSchema, lineInputSchema } from "./schemas";
+import { idPattern } from "@/lib/ids";
 
 export const quoteLine = defineEndpoint({
   name: "pricing.quote",
@@ -14,10 +15,7 @@ export const quoteLine = defineEndpoint({
   path: "/api/v1/pricing/quote",
   input: lineInputSchema.extend({
     adjust: adjustSchema.optional(),
-    accountId: z
-      .string()
-      .regex(/^acc_[a-z0-9]{8}$/)
-      .optional(),
+    accountId: z.string().regex(idPattern("acc")).optional(),
     currency: z.enum(ACCOUNT_CURRENCIES).optional(),
     asOf: z
       .string()

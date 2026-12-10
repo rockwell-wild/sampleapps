@@ -12,7 +12,7 @@ import { auditEvent, createContractRecord, signContract } from "@/lib/contracts/
 import { generateContractDoc } from "@/lib/contracts/template";
 import type { Contract } from "@/lib/contracts/types";
 import { addMonths } from "@/lib/dates";
-import { getRecord, listRecords, newId, putRecord, todayIso } from "@/lib/data/records";
+import { getRecord, newId, putRecord, todayIso } from "@/lib/data/records";
 import { parseDoc } from "@/lib/editor/changes";
 import { hashDocument } from "@/lib/hash";
 import { approvalLines, fingerprint } from "@/lib/orders/approval";
@@ -20,11 +20,12 @@ import type { Order } from "@/lib/orders/types";
 import {
   SAMPLE_LINES,
   createAccount,
-  pad,
+  dealNumbers,
   seedLines,
   seedSignedOrder,
   type LineSpec,
 } from "./core";
+import { SEQ, nextNumber } from "@/lib/data/sequence";
 
 interface Deal {
   name: string;
@@ -151,9 +152,6 @@ export async function seedDealHistory(
   ctx: HandlerCtx,
 ): Promise<{ accountIds: string[]; orderIds: string[] }> {
   const today = todayIso();
-  let orders = (await listRecords<Order>(ctx, "order")).length;
-  let contracts = (await listRecords<Contract>(ctx, "contract")).length;
-  const next = () => ({ order: `ORD-${pad(++orders)}`, contract: `CTR-${pad(++contracts)}` });
   const accountIds: string[] = [];
   const orderIds: string[] = [];
   const signed: Array<{ order: Order; account: Account }> = [];
@@ -169,7 +167,7 @@ export async function seedDealHistory(
       },
       start,
     );
-    const order = await seedSignedOrder(ctx, account, d.lines, start, next());
+    const order = await seedSignedOrder(ctx, account, d.lines, start, await dealNumbers(ctx));
     accountIds.push(account.id);
     orderIds.push(order.id);
     signed.push({ order, account });
@@ -206,11 +204,10 @@ export async function seedDealHistory(
       },
       start,
     );
-    const n = next();
     const created = `${start}T09:00:00.000Z`;
     const order: Order = {
       id: newId("ord"),
-      number: n.order,
+      number: await nextNumber(ctx, SEQ.order),
       accountId: account.id,
       currency: account.currency,
       status: "draft",
@@ -235,7 +232,7 @@ export async function seedDealHistory(
     await putRecord(ctx, "order", order, true);
     const contract = await createContractRecord(ctx, {
       kind: "master",
-      number: n.contract,
+      number: await nextNumber(ctx, SEQ.contract),
       orderId: order.id,
       accountId: account.id,
       doc: generateContractDoc({ account, order, effectiveDate: start }),

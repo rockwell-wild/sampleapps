@@ -85,8 +85,24 @@ async function sign(c: any, over: any = {}) {
 }
 const get = async (id: string) =>
   (await call(ep.getContract, "GET", `/api/v1/contracts/${id}`, undefined, { id })).body;
-const assetsOf = async (q = "") =>
-  (await call(ep.listAssets, "GET", `/api/v1/assets${q}`)).body.data as any[];
+/** Every asset, following the list's pages. */
+const assetsOf = async (q = "") => {
+  const out: any[] = [];
+  let cursor = "";
+  do {
+    const sep = q ? "&" : "?";
+    const page = (
+      await call(
+        ep.listAssets,
+        "GET",
+        `/api/v1/assets${q}${cursor ? `${sep}cursor=${cursor}` : ""}`,
+      )
+    ).body;
+    out.push(...page.data);
+    cursor = page.nextCursor ?? "";
+  } while (cursor);
+  return out;
+};
 
 describe("click to sign", () => {
   it("signs an approved contract: signature block, activation, order active, assets created", async () => {
@@ -711,7 +727,7 @@ describe("sample history seed", () => {
 
     const [order] = (await call(ep.listOrders, "GET", "/api/v1/orders")).body.data;
     expect(order).toMatchObject({ number: "ORD-0001", status: "active" });
-    expect(order.lines).toHaveLength(4);
+    expect(order.lineCount).toBe(4);
     const [c] = (await call(ep.listContracts, "GET", "/api/v1/contracts")).body.data;
     expect(c).toMatchObject({ number: "CTR-0001", status: "active", kind: "master" });
     const full = await get(c.id);

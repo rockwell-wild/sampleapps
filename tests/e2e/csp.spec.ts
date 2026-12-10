@@ -106,6 +106,31 @@ test.describe("enforced on every route", () => {
     }
   });
 
+  // Review finding P3-4: violations on the app and static pages are reported to the app's own endpoint.
+  test("app and static pages name the report endpoint, and it takes a report without a session", async ({
+    request,
+  }) => {
+    for (const path of ["/", "/tour", "/quote-to-cash/orders", "/api-panel"]) {
+      const h = (await request.get(path)).headers();
+      expect(h["content-security-policy"], path).toContain("report-uri /api/csp-report");
+      expect(h["content-security-policy"], path).toContain("report-to csp");
+      expect(h["reporting-endpoints"], path).toBe('csp="/api/csp-report"');
+    }
+    const res = await request.post("/api/csp-report", {
+      headers: { "content-type": "application/csp-report" },
+      data: JSON.stringify({
+        "csp-report": {
+          "document-uri": "http://127.0.0.1/quote-to-cash",
+          "effective-directive": "img-src",
+          "blocked-uri": "https://tracker.example/p.gif",
+          disposition: "enforce",
+        },
+      }),
+    });
+    expect(res.status()).toBe(204);
+    expect(res.headers()["set-cookie"]).toBeUndefined();
+  });
+
   test("API responses carry a policy too", async ({ request }) => {
     const res = await request.get("/api/v1/session");
     expect(res.headers()["content-security-policy"]).toContain("default-src 'none'");

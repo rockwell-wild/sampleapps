@@ -1,9 +1,8 @@
 import "server-only";
 import { generateAccountFields } from "@/lib/accounts/generate";
 import type { HandlerCtx } from "@/lib/api/endpoint";
-import type { Contract } from "@/lib/contracts/types";
 import { addMonths } from "@/lib/dates";
-import { listRecords, newId, putRecord, todayIso } from "@/lib/data/records";
+import { newId, putRecord, todayIso } from "@/lib/data/records";
 import type { Note } from "@/lib/notes/types";
 import { buildLine } from "@/lib/orders/lines";
 import { sampleLines } from "@/lib/orders/sample-lines";
@@ -14,12 +13,13 @@ import type { ManualTask } from "@/lib/tasks/types";
 import {
   SAMPLE_LINES,
   createAccount,
-  pad,
+  dealNumbers,
   seedLines,
   seedSignedOrder,
   type LineSpec,
 } from "./core";
 import { seedDealHistory } from "./deals";
+import { SEQ, nextNumber } from "@/lib/data/sequence";
 
 export type { LineSpec } from "./core";
 
@@ -43,10 +43,7 @@ export async function seedSampleHistory(
     { ...generateAccountFields(`prior:${ctx.sid}`), customerType: "existing" as const },
     start,
   );
-  await seedSignedOrder(ctx, account, SAMPLE_LINES, start, {
-    order: "ORD-0001",
-    contract: "CTR-0001",
-  });
+  await seedSignedOrder(ctx, account, SAMPLE_LINES, start, await dealNumbers(ctx));
   return { accountId: account.id };
 }
 
@@ -61,9 +58,7 @@ async function seedPortfolio(
   ctx: HandlerCtx,
 ): Promise<{ accountIds: string[]; orderIds: string[] }> {
   const today = todayIso();
-  let orders = (await listRecords<Order>(ctx, "order")).length;
-  let contracts = (await listRecords<Contract>(ctx, "contract")).length;
-  const next = () => ({ order: `ORD-${pad(++orders)}`, contract: `CTR-${pad(++contracts)}` });
+  const next = () => dealNumbers(ctx);
   const accountIds: string[] = [];
   const orderIds: string[] = [];
 
@@ -113,7 +108,7 @@ async function seedPortfolio(
       },
       start,
     );
-    const order = await seedSignedOrder(ctx, account, c.lines, start, next());
+    const order = await seedSignedOrder(ctx, account, c.lines, start, await next());
     accountIds.push(account.id);
     orderIds.push(order.id);
     if (c.country === "JP") renewalOrder = order;
@@ -132,7 +127,7 @@ async function seedPortfolio(
   );
   const draft: Order = {
     id: newId("ord"),
-    number: `ORD-${pad(++orders)}`,
+    number: await nextNumber(ctx, SEQ.order),
     accountId: prospect.id,
     currency: prospect.currency,
     status: "draft",
@@ -224,10 +219,9 @@ async function seedLargeOrder(
     },
     start,
   );
-  const existing = (await listRecords<Order>(ctx, "order")).length;
   const order: Order = {
     id: newId("ord"),
-    number: `ORD-${pad(existing + 1)}`,
+    number: await nextNumber(ctx, SEQ.order),
     accountId: account.id,
     currency: account.currency,
     status: "draft",

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { DataList, type BulkAction, type Column } from "@/components/q2c/data-list";
 import { useAccountNames } from "@/components/q2c/use-account-names";
-import { apiFetch } from "@/lib/api/client";
+import { apiFetch, apiFetchAll } from "@/lib/api/client";
 import type { Amendment } from "@/lib/amendments/types";
 import { MAX_OPS } from "@/lib/amendments/types";
 import type { Asset } from "@/lib/assets/types";
@@ -18,7 +18,7 @@ export function AssetsList() {
   const [error, setError] = useState<string | null>(null);
   const names = useAccountNames();
   const load = () =>
-    apiFetch<{ data: Asset[] }>("/api/v1/assets")
+    apiFetchAll<Asset>("/api/v1/assets")
       .then((r) => setRows(r.data))
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load assets"));
   useEffect(() => {
