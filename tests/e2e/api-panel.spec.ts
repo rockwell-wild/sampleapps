@@ -349,6 +349,9 @@ test.describe("API call panel", () => {
   test("accessible in light and dark mode, and operable by keyboard", async ({ page }) => {
     await withCalls(page);
     await inject(page, chatbotEvent());
+    // The channel delivers asynchronously: wait until the injected event is the newest row before
+    // focusing, or Enter opens whichever row was first a moment earlier.
+    await expect(events(page).first()).toContainText("Chatbot");
     await events(page).first().getByRole("button").focus();
     await page.keyboard.press("Enter");
     await expect(events(page).first().getByTestId("api-event-detail")).toBeVisible();
