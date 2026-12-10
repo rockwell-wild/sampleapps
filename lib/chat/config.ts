@@ -23,6 +23,8 @@ export const CHAT = {
   turnTokenCap: 16_000,
   /** Reserved against the budgets before a turn starts; settled with real usage afterwards. */
   turnReserve: 8_000,
+  /** Paste mode reserves more: an 8,000 character email in, up to 2,000 tokens out, and one repair retry. */
+  pasteReserve: 12_000,
   ipDailyTokens: 40_000,
   defaultDailyBudget: 150_000,
   requestTimeoutMs: 45_000,

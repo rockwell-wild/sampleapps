@@ -23,16 +23,40 @@ export const chatBodySchema = z.strictObject({
   context: pageContextSchema.optional(),
 });
 
-export interface Admitted {
+interface AdmittedBase {
   requestId: string;
   ip: string;
   sid: string;
   did: string;
   store: Store;
-  message: string;
-  context: PageContext | undefined;
   reservation: Extract<Reservation, { ok: true }>;
 }
+
+export interface Admitted extends AdmittedBase {
+  message: string;
+  context: PageContext | undefined;
+}
+
+/** What differs between the chat route and paste mode; every other gate is shared. */
+export interface AdmitOptions<T> {
+  bodyLimit: number;
+  schema: z.ZodType<T>;
+  /** Rate limits counted once the body is valid, in order. */
+  policies: Array<{ policy: PolicyName; key: "ip" | "sid" }>;
+  /** Tokens reserved against the daily budgets before the model runs. */
+  reserveTokens: number;
+}
+
+const CHAT_ADMIT: AdmitOptions<z.infer<typeof chatBodySchema>> = {
+  bodyLimit: BODY_LIMITS.chat,
+  schema: chatBodySchema,
+  policies: [
+    { policy: "chatIpHour", key: "ip" },
+    { policy: "chatIpDay", key: "ip" },
+    { policy: "chatSessionDay", key: "sid" },
+  ],
+  reserveTokens: CHAT.turnReserve,
+};
 
 /** Why a chat request was refused. Mapped to an HTTP response by the route; never contains secrets or prompts. */
 export class Refusal extends Error {
@@ -67,6 +91,16 @@ async function limit(policy: PolicyName, key: string) {
  * session, input validation, chat limits (per IP and per session), then the daily token budget.
  */
 export async function admit(req: Request, requestId: string): Promise<Admitted> {
+  const { body, ...rest } = await admitWith(req, requestId, CHAT_ADMIT);
+  return { ...rest, message: body.message, context: body.context };
+}
+
+/** The shared gates with a route's own body schema, limits and token reservation. */
+export async function admitWith<T>(
+  req: Request,
+  requestId: string,
+  opts: AdmitOptions<T>,
+): Promise<AdmittedBase & { body: T }> {
   if (!chatEnabled())
     throw new Refusal(503, "chat_disabled", "The assistant is switched off right now.");
   if (!mockModelEnabled() && !groqKeyConfigured())
@@ -107,12 +141,11 @@ export async function admit(req: Request, requestId: string): Promise<Admitted> 
   }
 
   // Validate before spending any chat quota on junk.
-  let message: string;
-  let context: PageContext | undefined;
+  let body: T;
   try {
-    const text = await readBodyLimited(req, BODY_LIMITS.chat);
+    const text = await readBodyLimited(req, opts.bodyLimit);
     if (text === null) throw new Refusal(422, "validation_failed", "Type a message");
-    const parsed = chatBodySchema.safeParse(JSON.parse(text));
+    const parsed = opts.schema.safeParse(JSON.parse(text));
     if (!parsed.success)
       throw new Refusal(
         422,
@@ -121,8 +154,7 @@ export async function admit(req: Request, requestId: string): Promise<Admitted> 
         // Every issue, in the same shape the v1 API uses, not only the first one.
         z.flattenError(parsed.error) as Record<string, unknown>,
       );
-    message = parsed.data.message;
-    context = parsed.data.context;
+    body = parsed.data;
   } catch (e) {
     if (e instanceof Refusal) throw e;
     if (e instanceof ApiError)
@@ -136,9 +168,7 @@ export async function admit(req: Request, requestId: string): Promise<Admitted> 
     throw new Refusal(400, "invalid_json", "Body must be valid JSON");
   }
 
-  await limit("chatIpHour", ip);
-  await limit("chatIpDay", ip);
-  await limit("chatSessionDay", session.sid);
+  for (const p of opts.policies) await limit(p.policy, p.key === "ip" ? ip : session.sid);
 
   let store: Store;
   try {
@@ -149,7 +179,7 @@ export async function admit(req: Request, requestId: string): Promise<Admitted> 
     throw e;
   }
 
-  const reservation = await reserve(store, ip);
+  const reservation = await reserve(store, ip, opts.reserveTokens);
   if (!reservation.ok) {
     throw new Refusal(
       429,
@@ -166,8 +196,7 @@ export async function admit(req: Request, requestId: string): Promise<Admitted> 
     sid: session.sid,
     did: session.did,
     store,
-    message,
-    context,
+    body,
     reservation,
   };
 }

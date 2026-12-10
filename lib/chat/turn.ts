@@ -13,6 +13,7 @@ import { KEYWORD_ONLY, selectTools } from "./tool-select";
 import { CHAT, chatProviderOptions, modelId } from "./config";
 import { contextLine, type PageContext } from "./context";
 import { plainDashesStream } from "./plain-dashes";
+import { priceProvenanceStream, seedPools } from "./price-provenance";
 import { loadHistory, saveHistory, trimHistory } from "./history";
 import { SYSTEM_PROMPT } from "./system-prompt";
 import { awaitsConfirmation } from "./pending-lock";
@@ -88,6 +89,7 @@ export async function runChatTurn(input: TurnInput): Promise<TurnStream> {
 
   let used = 0;
   let toolCalls = 0;
+  let redacted = 0;
   let steps = 0;
   const settle = () => input.settle(Math.max(used, 1));
   // A client that disconnects mid-stream must not keep its reservation counted against the budget.
@@ -102,7 +104,7 @@ export async function runChatTurn(input: TurnInput): Promise<TurnStream> {
       await saveHistory(store, sid, messages as ChatUIMessage[]);
       await settle();
       // Metadata only: never the prompt, the messages or any record text.
-      console.info("[chat] turn", { requestId, tokens: used, toolCalls, steps });
+      console.info("[chat] turn", { requestId, tokens: used, toolCalls, steps, redacted });
     },
     execute: async ({ writer }) => {
       const counter = { n: 0 };
@@ -190,6 +192,17 @@ export async function runChatTurn(input: TurnInput): Promise<TurnStream> {
       });
       writer.merge(
         ui
+          // First, so every later stage (and the saved history) sees the answer as the visitor does.
+          .pipeThrough(
+            priceProvenanceStream<InferUIMessageChunk<ChatUIMessage>>(seedPools(windowed), (n) => {
+              redacted += n;
+              writer.write({
+                type: "data-guardrail",
+                data: { kind: "amount_not_verified", count: n },
+                transient: true,
+              });
+            }),
+          )
           .pipeThrough(
             ensureAnswerText<InferUIMessageChunk<ChatUIMessage>>(({ finishReason, toolCalls }) =>
               console.warn("[chat] turn ended without a closing message; server summary added", {

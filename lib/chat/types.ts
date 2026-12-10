@@ -4,7 +4,12 @@ import type { ApiLogEvent } from "@/lib/api/types";
 /** Messages carry transient `data-apilog` parts so tool calls reach the API panel. */
 export type ChatUIMessage = UIMessage<
   never,
-  { apilog: ApiLogEvent; limit: { kind: "turn" | "tools" } }
+  {
+    apilog: ApiLogEvent;
+    limit: { kind: "turn" | "tools" };
+    /** A guardrail changed what the visitor sees, for example an amount no tool returned. */
+    guardrail: { kind: "amount_not_verified"; count: number };
+  }
 >;
 
 /** A record shown inline in the chat after a tool changes (or finds) something. */

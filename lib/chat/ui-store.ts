@@ -10,10 +10,18 @@ interface ChatUi {
   /** Mounted once opened so the conversation survives closing the drawer. */
   mounted: boolean;
   setOpen: (o: boolean) => void;
+  /** Paste mode: the "Quote from email or RFP" box in place of the conversation. */
+  paste: boolean;
+  setPaste: (p: boolean) => void;
+  /** Opens the assistant straight into paste mode (the Orders list entry). */
+  openPaste: () => void;
 }
 
 export const useChatUi = create<ChatUi>((set) => ({
   open: false,
   mounted: false,
   setOpen: (open) => set((s) => ({ open, mounted: s.mounted || open })),
+  paste: false,
+  setPaste: (paste) => set({ paste }),
+  openPaste: () => set({ open: true, mounted: true, paste: true }),
 }));

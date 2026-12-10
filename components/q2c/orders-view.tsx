@@ -15,6 +15,9 @@ import { formatMoney, toUsdMinor } from "@/lib/money";
 import type { Order } from "@/lib/orders/types";
 import { orderNet } from "@/lib/orders/totals";
 import { ListStatus } from "@/components/q2c/list-status";
+import { Button } from "@/components/ui/button";
+import { useChatUi } from "@/lib/chat/ui-store";
+import { FileText } from "lucide-react";
 
 export function OrdersView() {
   const { can, access } = useAccess();
@@ -117,7 +120,17 @@ export function OrdersView() {
   return (
     <>
       <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Orders" }]} />
-      <h1 className="text-2xl font-semibold tracking-tight">Orders</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight">Orders</h1>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => useChatUi.getState().openPaste()}
+          data-testid="orders-paste"
+        >
+          <FileText aria-hidden className="size-4" /> Quote from email or RFP
+        </Button>
+      </div>
       <ListStatus
         loading={orders === null}
         error={error}
