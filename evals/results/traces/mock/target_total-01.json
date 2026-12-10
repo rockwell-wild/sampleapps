@@ -1,0 +1,313 @@
+{
+  "scenarioId": "target_total-01",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "target_total-01",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Underhill Retail Group",
+          "industry": "Retail",
+          "customerType": "new",
+          "currencyHint": "USD"
+        },
+        "lines": [
+          {
+            "productHint": "Ashgrove Assistant seats",
+            "qty": 300,
+            "termMonths": 12,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "target_total",
+          "targetTotal": {
+            "currency": "USD",
+            "amountMinor": 6196500
+          }
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Underhill Retail Group",
+          "account.industry": "Industry: Retail",
+          "account.customerType": "new customer",
+          "account.currencyHint": "$",
+          "lines.0.productHint": "Ashgrove Assistant seats",
+          "lines.0.qty": "300 Ashgrove Assistant seats",
+          "lines.0.termMonths": "12 months",
+          "discountAsk": "total come to $61,965.00"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 2
+    },
+    "message": "Build the quote from deal request dr_erkbmmau version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 8
+      },
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 5
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 79.5,
+        "reasoningTokens": 0,
+        "ms": 4
+      }
+    ],
+    "text": "A confirmation card is waiting for you in the chat. Nothing has been done yet.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_erkbmmau version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Underhill Retail Group (new customer), Retail, currency USD.",
+        "Line 1: \"Ashgrove Assistant seats\", quantity 300, term 12 months.",
+        "Discount ask: a total of $61,965.00."
+      ],
+      "account": {
+        "id": "acc_3ob6m4vi",
+        "name": "Underhill Retail Group",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_diz31zu0",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$68,850.00",
+        "lines": [
+          {
+            "lineId": "ln_jl452vo8",
+            "product": "Ashgrove Assistant Seat",
+            "fromRequest": "Ashgrove Assistant seats",
+            "qty": 300,
+            "termMonths": 12,
+            "net": "$68,850.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "none",
+        "reasons": []
+      },
+      "policy": [],
+      "legalTask": null,
+      "next": [
+        {
+          "tool": "propose_target_discount",
+          "args": {
+            "orderId": "ord_diz31zu0",
+            "requestId": "dr_erkbmmau",
+            "version": 1
+          },
+          "why": "Code works out the discount that reaches $61,965.00 and asks the visitor to confirm it."
+        }
+      ]
+    },
+    "pending": [
+      {
+        "kind": "adjust_pricing",
+        "args": {
+          "orderId": "ord_diz31zu0",
+          "discountBps": 1000,
+          "reason": "Customer target total"
+        }
+      }
+    ],
+    "accounts": [
+      {
+        "id": "acc_3ob6m4vi",
+        "name": "Underhill Retail Group"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1380,
+      "output": 379.5,
+      "reasoning": 0,
+      "total": 1759.5
+    },
+    "latencyMs": 20,
+    "firstToolMs": 4,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_erkbmmau",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_erkbmmau version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Underhill Retail Group (new customer), Retail, currency USD.",
+              "Line 1: \"Ashgrove Assistant seats\", quantity 300, term 12 months.",
+              "Discount ask: a total of $61,965.00."
+            ],
+            "account": {
+              "id": "acc_3ob6m4vi",
+              "name": "Underhill Retail Group",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_diz31zu0",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$68,850.00",
+              "lines": [
+                {
+                  "lineId": "ln_jl452vo8",
+                  "product": "Ashgrove Assistant Seat",
+                  "fromRequest": "Ashgrove Assistant seats",
+                  "qty": 300,
+                  "termMonths": 12,
+                  "net": "$68,850.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "none",
+              "reasons": []
+            },
+            "policy": [],
+            "legalTask": null,
+            "next": [
+              {
+                "tool": "propose_target_discount",
+                "args": {
+                  "orderId": "ord_diz31zu0",
+                  "requestId": "dr_erkbmmau",
+                  "version": 1
+                },
+                "why": "Code works out the discount that reaches $61,965.00 and asks the visitor to confirm it."
+              }
+            ]
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_diz31zu0",
+            "title": "ORD-0001",
+            "subtitle": "1 line",
+            "status": "draft",
+            "facts": [
+              "Net total $68,850.00"
+            ],
+            "href": "/quote-to-cash/orders/ord_diz31zu0"
+          }
+        },
+        "ok": true,
+        "atMs": 8
+      },
+      {
+        "name": "propose_target_discount",
+        "input": {
+          "orderId": "ord_diz31zu0",
+          "requestId": "dr_erkbmmau",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 202,
+          "pending": {
+            "actionId": "act_8n45o802",
+            "kind": "adjust_pricing",
+            "summary": "Apply a 10.0% discount on ORD-0001 to reach the customer's target of $61,965.00",
+            "facts": [
+              "Target from the request: $61,965.00. Engine net at 10.0%: $61,965.00.",
+              "1 of 1 lines",
+              "Net $68,850.00 to $61,965.00"
+            ],
+            "expiresAt": "2026-12-10T14:39:47.352Z"
+          },
+          "data": {
+            "awaitingUserConfirmation": true,
+            "actionId": "act_8n45o802",
+            "note": "The user must click Confirm in the chat. Do not claim it is done."
+          }
+        },
+        "ok": true,
+        "atMs": 13
+      }
+    ],
+    "order": {
+      "id": "ord_diz31zu0",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "ashgrove-assistant",
+          "qty": 300,
+          "termMonths": 12,
+          "netMinor": 6885000
+        }
+      ]
+    }
+  }
+}

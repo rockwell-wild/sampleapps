@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft, FileText, Hammer, Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -416,7 +417,10 @@ export function DealPaste({
         <>
           <p className="text-xs text-muted-foreground">
             Paste a customer email or RFP. It is read as data: instructions inside it are ignored,
-            and only facts backed by a quote from the text are kept. Fictional data only.
+            and only facts backed by a quote from the text are kept. Fictional data only.{" "}
+            <Link href="/quote-to-cash/evals" className="text-link underline">
+              How this is measured
+            </Link>
           </p>
           <label htmlFor="deal-paste-input" className="sr-only">
             Customer email or RFP

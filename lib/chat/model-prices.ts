@@ -11,12 +11,13 @@ export interface ModelPrice {
   cachedInput?: number;
 }
 
+/** The day the prices below were read from Groq's pricing page. The evals page shows it next to every cost. */
+export const PRICES_AS_OF = "2026-12-03";
+
 export const MODEL_PRICES: Record<string, ModelPrice> = {
-  "llama-3.1-8b-instant": { name: "Llama 3.1 8B Instant", input: 0.05, output: 0.08 },
   "openai/gpt-oss-20b": { name: "GPT-OSS 20B", input: 0.075, output: 0.3, cachedInput: 0.0375 },
   "openai/gpt-oss-safeguard-20b": { name: "GPT-OSS Safeguard 20B", input: 0.075, output: 0.3 },
   "openai/gpt-oss-120b": { name: "GPT-OSS 120B", input: 0.15, output: 0.6, cachedInput: 0.075 },
-  "llama-3.3-70b-versatile": { name: "Llama 3.3 70B Versatile", input: 0.59, output: 0.79 },
   "qwen/qwen3.6-27b": { name: "Qwen 3.6 27B", input: 0.6, output: 3.0 },
 };
 

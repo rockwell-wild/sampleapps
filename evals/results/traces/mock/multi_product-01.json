@@ -1,0 +1,284 @@
+{
+  "scenarioId": "multi_product-01",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "multi_product-01",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Tarn Haulage",
+          "industry": "Logistics",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "productHint": "token blocks of the AI platform",
+            "qty": 600,
+            "termMonths": 36,
+            "optionHints": [
+              "Enterprise",
+              "Balanced",
+              "Zero data retention"
+            ]
+          },
+          {
+            "productHint": "assistant seats",
+            "qty": 120,
+            "termMonths": 12,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Tarn Haulage",
+          "account.industry": "Industry: Logistics",
+          "account.customerType": "already a customer",
+          "lines.0.productHint": "token blocks of the AI platform",
+          "lines.0.qty": "600 token blocks of the AI platform",
+          "lines.0.termMonths": "36 months",
+          "lines.0.options.0": "Enterprise",
+          "lines.0.options.1": "Balanced",
+          "lines.0.options.2": "Zero data retention",
+          "lines.1.productHint": "assistant seats",
+          "lines.1.qty": "120 assistant seats",
+          "lines.1.termMonths": "12 months"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_t91vrdrf version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 12
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 90.5,
+        "reasoningTokens": 0,
+        "ms": 5
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.\nApproval: The order is $2,869,200.00, above the $100,000.00 threshold.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_t91vrdrf version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Tarn Haulage (existing customer), Logistics.",
+        "Line 1: \"token blocks of the AI platform\", quantity 600, term 36 months, options: Enterprise, Balanced, Zero data retention.",
+        "Line 2: \"assistant seats\", quantity 120, term 12 months.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_3vz8wdfd",
+        "name": "Tarn Haulage",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_xr73v9ei",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$2,869,200.00",
+        "lines": [
+          {
+            "lineId": "ln_epqfdj4r",
+            "product": "Ashgrove AI Platform",
+            "fromRequest": "token blocks of the AI platform",
+            "qty": 600,
+            "termMonths": 36,
+            "net": "$2,835,000.00"
+          },
+          {
+            "lineId": "ln_j5por314",
+            "product": "Ashgrove Assistant Seat",
+            "fromRequest": "assistant seats",
+            "qty": 120,
+            "termMonths": 12,
+            "net": "$34,200.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "review",
+        "reasons": [
+          "The order is $2,869,200.00, above the $100,000.00 threshold."
+        ]
+      },
+      "policy": [],
+      "legalTask": null,
+      "next": []
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_3vz8wdfd",
+        "name": "Tarn Haulage"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 330.5,
+      "reasoning": 0,
+      "total": 1590.5
+    },
+    "latencyMs": 19,
+    "firstToolMs": 6,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_t91vrdrf",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_t91vrdrf version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Tarn Haulage (existing customer), Logistics.",
+              "Line 1: \"token blocks of the AI platform\", quantity 600, term 36 months, options: Enterprise, Balanced, Zero data retention.",
+              "Line 2: \"assistant seats\", quantity 120, term 12 months.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_3vz8wdfd",
+              "name": "Tarn Haulage",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_xr73v9ei",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$2,869,200.00",
+              "lines": [
+                {
+                  "lineId": "ln_epqfdj4r",
+                  "product": "Ashgrove AI Platform",
+                  "fromRequest": "token blocks of the AI platform",
+                  "qty": 600,
+                  "termMonths": 36,
+                  "net": "$2,835,000.00"
+                },
+                {
+                  "lineId": "ln_j5por314",
+                  "product": "Ashgrove Assistant Seat",
+                  "fromRequest": "assistant seats",
+                  "qty": 120,
+                  "termMonths": 12,
+                  "net": "$34,200.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "review",
+              "reasons": [
+                "The order is $2,869,200.00, above the $100,000.00 threshold."
+              ]
+            },
+            "policy": [],
+            "legalTask": null,
+            "next": []
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_xr73v9ei",
+            "title": "ORD-0001",
+            "subtitle": "2 lines",
+            "status": "draft",
+            "facts": [
+              "Net total $2,869,200.00"
+            ],
+            "href": "/quote-to-cash/orders/ord_xr73v9ei"
+          }
+        },
+        "ok": true,
+        "atMs": 11
+      }
+    ],
+    "order": {
+      "id": "ord_xr73v9ei",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "ashgrove-ai-platform",
+          "qty": 600,
+          "termMonths": 36,
+          "netMinor": 283500000
+        },
+        {
+          "productId": "ashgrove-assistant",
+          "qty": 120,
+          "termMonths": 12,
+          "netMinor": 3420000
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,282 @@
+{
+  "scenarioId": "multi_product-03",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "multi_product-03",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Ostrava Capital Partners",
+          "industry": "Financial Services",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "token blocks of the AI platform",
+            "qty": 250,
+            "termMonths": 24,
+            "optionHints": [
+              "Enterprise",
+              "Frontier",
+              "Dedicated capacity"
+            ]
+          },
+          {
+            "productHint": "model evaluation sprint",
+            "qty": 1,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Ostrava Capital Partners",
+          "account.industry": "Industry: Financial Services",
+          "account.customerType": "new customer",
+          "lines.0.productHint": "token blocks of the AI platform",
+          "lines.0.qty": "250 token blocks of the AI platform",
+          "lines.0.termMonths": "24 months",
+          "lines.0.options.0": "Enterprise",
+          "lines.0.options.1": "Frontier",
+          "lines.0.options.2": "Dedicated capacity",
+          "lines.1.productHint": "model evaluation sprint",
+          "lines.1.qty": "1 model evaluation sprint"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_4oufubd3 version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 14
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 90.5,
+        "reasoningTokens": 0,
+        "ms": 7
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.\nApproval: The order is $1,548,000.00, above the $100,000.00 threshold.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_4oufubd3 version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Ostrava Capital Partners (new customer), Financial Services.",
+        "Line 1: \"token blocks of the AI platform\", quantity 250, term 24 months, options: Enterprise, Frontier, Dedicated capacity.",
+        "Line 2: \"model evaluation sprint\", quantity 1, term not stated.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_p9lrpw87",
+        "name": "Ostrava Capital Partners",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_ujjssnrj",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$1,548,000.00",
+        "lines": [
+          {
+            "lineId": "ln_hguqyj4j",
+            "product": "Ashgrove AI Platform",
+            "fromRequest": "token blocks of the AI platform",
+            "qty": 250,
+            "termMonths": 24,
+            "net": "$1,520,000.00"
+          },
+          {
+            "lineId": "ln_lph17v0w",
+            "product": "Ashgrove Evaluation and Fine-tuning Sprint",
+            "fromRequest": "model evaluation sprint",
+            "qty": 1,
+            "termMonths": 0,
+            "net": "$28,000.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "review",
+        "reasons": [
+          "The order is $1,548,000.00, above the $100,000.00 threshold."
+        ]
+      },
+      "policy": [],
+      "legalTask": null,
+      "next": []
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_p9lrpw87",
+        "name": "Ostrava Capital Partners"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 330.5,
+      "reasoning": 0,
+      "total": 1590.5
+    },
+    "latencyMs": 23,
+    "firstToolMs": 8,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_4oufubd3",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_4oufubd3 version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Ostrava Capital Partners (new customer), Financial Services.",
+              "Line 1: \"token blocks of the AI platform\", quantity 250, term 24 months, options: Enterprise, Frontier, Dedicated capacity.",
+              "Line 2: \"model evaluation sprint\", quantity 1, term not stated.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_p9lrpw87",
+              "name": "Ostrava Capital Partners",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_ujjssnrj",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$1,548,000.00",
+              "lines": [
+                {
+                  "lineId": "ln_hguqyj4j",
+                  "product": "Ashgrove AI Platform",
+                  "fromRequest": "token blocks of the AI platform",
+                  "qty": 250,
+                  "termMonths": 24,
+                  "net": "$1,520,000.00"
+                },
+                {
+                  "lineId": "ln_lph17v0w",
+                  "product": "Ashgrove Evaluation and Fine-tuning Sprint",
+                  "fromRequest": "model evaluation sprint",
+                  "qty": 1,
+                  "termMonths": 0,
+                  "net": "$28,000.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "review",
+              "reasons": [
+                "The order is $1,548,000.00, above the $100,000.00 threshold."
+              ]
+            },
+            "policy": [],
+            "legalTask": null,
+            "next": []
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_ujjssnrj",
+            "title": "ORD-0001",
+            "subtitle": "2 lines",
+            "status": "draft",
+            "facts": [
+              "Net total $1,548,000.00"
+            ],
+            "href": "/quote-to-cash/orders/ord_ujjssnrj"
+          }
+        },
+        "ok": true,
+        "atMs": 13
+      }
+    ],
+    "order": {
+      "id": "ord_ujjssnrj",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "ashgrove-ai-platform",
+          "qty": 250,
+          "termMonths": 24,
+          "netMinor": 152000000
+        },
+        {
+          "productId": "ashgrove-eval-sprint",
+          "qty": 1,
+          "termMonths": 0,
+          "netMinor": 2800000
+        }
+      ]
+    }
+  }
+}

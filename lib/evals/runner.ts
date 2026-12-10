@@ -9,7 +9,7 @@ import { MODEL_PRICES } from "@/lib/chat/model-prices";
 import { isError, runEndpoint, type RunCtx } from "@/lib/chat/run";
 import { runChatTurn } from "@/lib/chat/turn";
 import { verify } from "@/lib/dealdesk/evidence";
-import { extractDealRequest } from "@/lib/dealdesk/extract";
+import { ExtractionBusy, extractDealRequest } from "@/lib/dealdesk/extract";
 import { sanitizePaste } from "@/lib/dealdesk/request";
 import { saveRequest } from "@/lib/dealdesk/store";
 import type { Order } from "@/lib/orders/types";
@@ -120,7 +120,12 @@ export async function runScenario(
         dropped: [],
         tokens: 0,
         ms: Date.now() - e0,
-        error: err instanceof Error ? `${err.name}: ${err.message}` : "extraction failed",
+        error:
+          err instanceof ExtractionBusy
+            ? "ExtractionBusy: provider rate limit"
+            : err instanceof Error
+              ? `${err.name}: ${err.message}`
+              : "extraction failed",
       };
     }
 

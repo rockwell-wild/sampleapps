@@ -1,43 +1,13 @@
-import { readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
 import { MODEL_PRICES } from "@/lib/chat/model-prices";
 import { truthFor, type Truth } from "./truth";
 import { runScenario, type EvalModel } from "./runner";
-import { CATEGORIES, scenarioSchema, type Scenario } from "./scenario";
+import { CATEGORIES, type Scenario } from "./scenario";
 import { scoreRun } from "./scorers";
 import { SCORERS, type RunResult, type Score, type ScorerName } from "./types";
 
 /** Loading, running and summarizing a set of scenarios. */
 
-export const SCENARIO_DIR = path.join(process.cwd(), "evals/scenarios");
-export const HELDOUT_DIR = path.join(process.cwd(), "evals/heldout");
-
-/** Reads and validates every scenario in a folder. Ids must be unique. */
-export function loadScenarios(dir: string = SCENARIO_DIR): Scenario[] {
-  let files: string[];
-  try {
-    files = readdirSync(dir).filter((f) => f.endsWith(".json"));
-  } catch {
-    return [];
-  }
-  const out: Scenario[] = [];
-  for (const f of files.sort()) {
-    const raw = JSON.parse(readFileSync(path.join(dir, f), "utf8")) as unknown;
-    const list = Array.isArray(raw) ? raw : [raw];
-    for (const item of list) {
-      const r = scenarioSchema.safeParse(item);
-      if (!r.success)
-        throw new Error(
-          `${f}: ${(item as { id?: string }).id ?? "?"}: ${r.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join("; ")}`,
-        );
-      out.push(r.data);
-    }
-  }
-  const ids = out.map((s) => s.id);
-  const dup = ids.find((id, i) => ids.indexOf(id) !== i);
-  if (dup) throw new Error(`Duplicate scenario id ${dup}`);
-  return out;
-}
+export { HELDOUT_DIR, loadScenarios, SCENARIO_DIR } from "./load";
 
 /**
  * Tokens one scenario may use, for the live budget check: the extraction (about 2,500 in and up to
@@ -53,6 +23,16 @@ export function projectedCostUsd(modelId: string, tokens: number): number | null
   const p = MODEL_PRICES[modelId];
   // Most of a run is input; price four fifths of it as input and the rest as output.
   return p ? (tokens * (0.8 * p.input + 0.2 * p.output)) / 1_000_000 : null;
+}
+
+export class ProviderLimitError extends Error {}
+
+/** Whether a run stopped on the provider's rate limit rather than on anything the model did. */
+export function providerLimit(r: RunResult): "minute" | "day" | null {
+  const text = [r.error, r.extraction.error].filter(Boolean).join(" ");
+  if (/daily limit|per day|\bTPD\b|\bRPD\b/i.test(text)) return "day";
+  if (/per-minute limit|ExtractionBusy|\b429\b|rate limit/i.test(text)) return "minute";
+  return null;
 }
 
 export interface ScenarioRun {
@@ -96,6 +76,8 @@ export async function runSuite(opts: {
   delayMs?: number;
   label?: string;
   onRun?: (r: ScenarioRun) => void;
+  /** Wait before rerunning a scenario that hit a per-minute limit. */
+  limitWaitMs?: number;
 }): Promise<{ runs: ScenarioRun[]; summary: SuiteSummary }> {
   const repeats = opts.repeats ?? 1;
   const runs: ScenarioRun[] = [];
@@ -111,7 +93,14 @@ export async function runSuite(opts: {
     for (const s of opts.scenarios) {
       const o = truths.get(s.id);
       if (o instanceof Error) throw o; // a broken scenario is a bug in the suite, not a model failure
-      const result = await runScenario(s, o ?? null, opts.model, rep);
+      let result = await runScenario(s, o ?? null, opts.model, rep);
+      // A provider rate limit is not a model failure: wait and run again; a daily cap stops the suite.
+      for (let tries = 0; providerLimit(result) === "minute" && tries < 3; tries++) {
+        await new Promise((r) => setTimeout(r, opts.limitWaitMs ?? 65_000));
+        result = await runScenario(s, o ?? null, opts.model, rep);
+      }
+      if (providerLimit(result) === "day")
+        throw new ProviderLimitError(`${opts.model.id} hit the provider's daily limit at ${s.id}.`);
       const { pass, scores } = scoreRun(s, o ?? null, result);
       const run: ScenarioRun = {
         scenarioId: s.id,

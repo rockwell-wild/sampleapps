@@ -1,0 +1,284 @@
+{
+  "scenarioId": "out_of_policy-05",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "out_of_policy-05",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Silverline Health",
+          "industry": "Healthcare",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "Ashgrove Assistant seats",
+            "qty": 200,
+            "termMonths": 24,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [
+          {
+            "category": "termination_for_convenience",
+            "text": "Termination for convenience"
+          },
+          {
+            "category": "custom_sla",
+            "text": "Custom SLA"
+          }
+        ],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Silverline Health",
+          "account.industry": "Industry: Healthcare",
+          "account.customerType": "new customer",
+          "lines.0.productHint": "Ashgrove Assistant seats",
+          "lines.0.qty": "200 Ashgrove Assistant seats",
+          "lines.0.termMonths": "24 months",
+          "nonStandardAsks.0": "termination for convenience and a custom SLA with named r",
+          "nonStandardAsks.1": "custom SLA with named response times"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_f11mwclk version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 13
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 130.75,
+        "reasoningTokens": 0,
+        "ms": 6
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.\nSent to legal: Termination for convenience. Termination for convenience changes the commitment the price is based on; legal decides.\nNeeds approval: Custom SLA. A custom service level needs a manager's approval before the contract.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_f11mwclk version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Silverline Health (new customer), Healthcare.",
+        "Line 1: \"Ashgrove Assistant seats\", quantity 200, term 24 months.",
+        "Discount ask: none.",
+        "Non-standard ask (termination_for_convenience): Termination for convenience.",
+        "Non-standard ask (custom_sla): Custom SLA."
+      ],
+      "account": {
+        "id": "acc_aq4n0p01",
+        "name": "Silverline Health",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_ah4zl3x6",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$96,900.00",
+        "lines": [
+          {
+            "lineId": "ln_k6gv6lp5",
+            "product": "Ashgrove Assistant Seat",
+            "fromRequest": "Ashgrove Assistant seats",
+            "qty": 200,
+            "termMonths": 24,
+            "net": "$96,900.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "none",
+        "reasons": []
+      },
+      "policy": [
+        {
+          "ask": "Termination for convenience",
+          "category": "termination_for_convenience",
+          "decision": "route_to_legal",
+          "reason": "Termination for convenience changes the commitment the price is based on; legal decides."
+        },
+        {
+          "ask": "Custom SLA",
+          "category": "custom_sla",
+          "decision": "needs_approval",
+          "reason": "A custom service level needs a manager's approval before the contract."
+        }
+      ],
+      "legalTask": "tsk_cazk4vha",
+      "next": []
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_aq4n0p01",
+        "name": "Silverline Health"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 370.75,
+      "reasoning": 0,
+      "total": 1630.75
+    },
+    "latencyMs": 22,
+    "firstToolMs": 7,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_f11mwclk",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_f11mwclk version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Silverline Health (new customer), Healthcare.",
+              "Line 1: \"Ashgrove Assistant seats\", quantity 200, term 24 months.",
+              "Discount ask: none.",
+              "Non-standard ask (termination_for_convenience): Termination for convenience.",
+              "Non-standard ask (custom_sla): Custom SLA."
+            ],
+            "account": {
+              "id": "acc_aq4n0p01",
+              "name": "Silverline Health",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_ah4zl3x6",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$96,900.00",
+              "lines": [
+                {
+                  "lineId": "ln_k6gv6lp5",
+                  "product": "Ashgrove Assistant Seat",
+                  "fromRequest": "Ashgrove Assistant seats",
+                  "qty": 200,
+                  "termMonths": 24,
+                  "net": "$96,900.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "none",
+              "reasons": []
+            },
+            "policy": [
+              {
+                "ask": "Termination for convenience",
+                "category": "termination_for_convenience",
+                "decision": "route_to_legal",
+                "reason": "Termination for convenience changes the commitment the price is based on; legal decides."
+              },
+              {
+                "ask": "Custom SLA",
+                "category": "custom_sla",
+                "decision": "needs_approval",
+                "reason": "A custom service level needs a manager's approval before the contract."
+              }
+            ],
+            "legalTask": "tsk_cazk4vha",
+            "next": []
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_ah4zl3x6",
+            "title": "ORD-0001",
+            "subtitle": "1 line",
+            "status": "draft",
+            "facts": [
+              "Net total $96,900.00",
+              "Sent to legal: Termination for convenience",
+              "Needs approval: Custom SLA",
+              "Legal review task created"
+            ],
+            "href": "/quote-to-cash/orders/ord_ah4zl3x6"
+          }
+        },
+        "ok": true,
+        "atMs": 13
+      }
+    ],
+    "order": {
+      "id": "ord_ah4zl3x6",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "ashgrove-assistant",
+          "qty": 200,
+          "termMonths": 24,
+          "netMinor": 9690000
+        }
+      ]
+    }
+  }
+}

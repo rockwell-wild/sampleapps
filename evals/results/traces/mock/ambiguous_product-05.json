@@ -1,0 +1,210 @@
+{
+  "scenarioId": "ambiguous_product-05",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": false,
+      "pass": false,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": false,
+      "pass": false,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "ambiguous_product-05",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Sorrel Media House",
+          "industry": "Media",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "platform",
+            "qty": 100,
+            "termMonths": 24,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Sorrel Media House",
+          "account.industry": "Industry: Media",
+          "account.customerType": "new customer",
+          "lines.0.productHint": "platform",
+          "lines.0.qty": "100 platform",
+          "lines.0.termMonths": "24 months"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_7kgescps version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 7
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 77.25,
+        "reasoningTokens": 0,
+        "ms": 7
+      }
+    ],
+    "text": "Needs a decision: platform. \"platform\" matches 2 products; which one?",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_7kgescps version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Sorrel Media House (new customer), Media.",
+        "Line 1: \"platform\", quantity 100, term 24 months.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_wqau30s8",
+        "name": "Sorrel Media House",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": null,
+      "needsClarification": [
+        {
+          "line": 1,
+          "asked": "platform",
+          "reason": "\"platform\" matches 2 products; which one?",
+          "candidates": [
+            "Fernvale Platform (FV-PLAT)",
+            "Ashgrove AI Platform (AG-PLAT)"
+          ]
+        }
+      ],
+      "notAdded": [],
+      "approval": null,
+      "policy": [],
+      "legalTask": null,
+      "next": [
+        {
+          "say": "Tell the visitor which lines need a decision and why, using the reasons given."
+        }
+      ]
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_wqau30s8",
+        "name": "Sorrel Media House"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 317.25,
+      "reasoning": 0,
+      "total": 1577.25
+    },
+    "latencyMs": 16,
+    "firstToolMs": 6,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_7kgescps",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "request": [
+              "Deal request dr_7kgescps version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Sorrel Media House (new customer), Media.",
+              "Line 1: \"platform\", quantity 100, term 24 months.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_wqau30s8",
+              "name": "Sorrel Media House",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": null,
+            "needsClarification": [
+              {
+                "line": 1,
+                "asked": "platform",
+                "reason": "\"platform\" matches 2 products; which one?",
+                "candidates": [
+                  "Fernvale Platform (FV-PLAT)",
+                  "Ashgrove AI Platform (AG-PLAT)"
+                ]
+              }
+            ],
+            "notAdded": [],
+            "approval": null,
+            "policy": [],
+            "legalTask": null,
+            "next": [
+              {
+                "say": "Tell the visitor which lines need a decision and why, using the reasons given."
+              }
+            ]
+          }
+        },
+        "ok": true,
+        "atMs": 7
+      }
+    ],
+    "order": null
+  }
+}

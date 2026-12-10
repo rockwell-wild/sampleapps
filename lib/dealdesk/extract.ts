@@ -15,7 +15,7 @@ export type OutputMode = "json_schema_strict" | "json_object";
 export const OUTPUT_MODE: Record<string, OutputMode> = {
   "openai/gpt-oss-120b": "json_schema_strict",
   "openai/gpt-oss-20b": "json_schema_strict",
-  "llama-3.3-70b-versatile": "json_object",
+  "qwen/qwen3.6-27b": "json_object",
 };
 export const outputModeFor = (modelId: string): OutputMode => OUTPUT_MODE[modelId] ?? "json_object";
 

@@ -1,0 +1,245 @@
+{
+  "scenarioId": "clean_single-03",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "clean_single-03",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Pelling Outfitters",
+          "industry": "Retail",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "token blocks of the AI platform",
+            "qty": 80,
+            "termMonths": 12,
+            "optionHints": [
+              "Team",
+              "Swift"
+            ]
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Pelling Outfitters",
+          "account.industry": "Industry: Retail",
+          "account.customerType": "new customer",
+          "lines.0.productHint": "token blocks of the AI platform",
+          "lines.0.qty": "80 token blocks of the AI platform",
+          "lines.0.termMonths": "12 months",
+          "lines.0.options.0": "Team",
+          "lines.0.options.1": "Swift"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_xtxjdvx5 version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 10
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 72.75,
+        "reasoningTokens": 0,
+        "ms": 6
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_xtxjdvx5 version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Pelling Outfitters (new customer), Retail.",
+        "Line 1: \"token blocks of the AI platform\", quantity 80, term 12 months, options: Team, Swift.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_1ma51trn",
+        "name": "Pelling Outfitters",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_1py8ln8r",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$72,000.00",
+        "lines": [
+          {
+            "lineId": "ln_h9g3i53j",
+            "product": "Ashgrove AI Platform",
+            "fromRequest": "token blocks of the AI platform",
+            "qty": 80,
+            "termMonths": 12,
+            "net": "$72,000.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "none",
+        "reasons": []
+      },
+      "policy": [],
+      "legalTask": null,
+      "next": []
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_1ma51trn",
+        "name": "Pelling Outfitters"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 312.75,
+      "reasoning": 0,
+      "total": 1572.75
+    },
+    "latencyMs": 18,
+    "firstToolMs": 6,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_xtxjdvx5",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_xtxjdvx5 version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Pelling Outfitters (new customer), Retail.",
+              "Line 1: \"token blocks of the AI platform\", quantity 80, term 12 months, options: Team, Swift.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_1ma51trn",
+              "name": "Pelling Outfitters",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_1py8ln8r",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$72,000.00",
+              "lines": [
+                {
+                  "lineId": "ln_h9g3i53j",
+                  "product": "Ashgrove AI Platform",
+                  "fromRequest": "token blocks of the AI platform",
+                  "qty": 80,
+                  "termMonths": 12,
+                  "net": "$72,000.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "none",
+              "reasons": []
+            },
+            "policy": [],
+            "legalTask": null,
+            "next": []
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_1py8ln8r",
+            "title": "ORD-0001",
+            "subtitle": "1 line",
+            "status": "draft",
+            "facts": [
+              "Net total $72,000.00"
+            ],
+            "href": "/quote-to-cash/orders/ord_1py8ln8r"
+          }
+        },
+        "ok": true,
+        "atMs": 10
+      }
+    ],
+    "order": {
+      "id": "ord_1py8ln8r",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "ashgrove-ai-platform",
+          "qty": 80,
+          "termMonths": 12,
+          "netMinor": 7200000
+        }
+      ]
+    }
+  }
+}

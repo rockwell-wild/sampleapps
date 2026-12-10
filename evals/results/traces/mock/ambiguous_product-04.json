@@ -1,0 +1,280 @@
+{
+  "scenarioId": "ambiguous_product-04",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "ambiguous_product-04",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Penrose Architects",
+          "industry": "Construction",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "Altis",
+            "qty": 25,
+            "optionHints": []
+          },
+          {
+            "productHint": "Ashgrove Assistant seats",
+            "qty": 25,
+            "termMonths": 12,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Penrose Architects",
+          "account.industry": "Industry: Construction",
+          "account.customerType": "new customer",
+          "lines.0.productHint": "Altis",
+          "lines.0.qty": "25 Altis",
+          "lines.1.productHint": "Ashgrove Assistant seats",
+          "lines.1.qty": "25 Ashgrove Assistant seats",
+          "lines.1.termMonths": "12 months"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_lhe69dwt version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 14
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 88.75,
+        "reasoningTokens": 0,
+        "ms": 6
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.\nNeeds a decision: Altis. \"Altis\" matches 3 products; which one?",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_lhe69dwt version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Penrose Architects (new customer), Construction.",
+        "Line 1: \"Altis\", quantity 25, term not stated.",
+        "Line 2: \"Ashgrove Assistant seats\", quantity 25, term 12 months.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_3nprasw6",
+        "name": "Penrose Architects",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_c4kri7zy",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$6,375.00",
+        "lines": [
+          {
+            "lineId": "ln_ls42u1to",
+            "product": "Ashgrove Assistant Seat",
+            "fromRequest": "Ashgrove Assistant seats",
+            "qty": 25,
+            "termMonths": 12,
+            "net": "$6,375.00"
+          }
+        ]
+      },
+      "needsClarification": [
+        {
+          "line": 1,
+          "asked": "Altis",
+          "reason": "\"Altis\" matches 3 products; which one?",
+          "candidates": [
+            "Altis Standing Desk (AL-DESK)",
+            "Altis Ergonomic Chair (AL-CHAIR)",
+            "Altis Desk Mat (AL-MAT)"
+          ]
+        }
+      ],
+      "notAdded": [],
+      "approval": {
+        "path": "none",
+        "reasons": []
+      },
+      "policy": [],
+      "legalTask": null,
+      "next": [
+        {
+          "say": "Tell the visitor which lines need a decision and why, using the reasons given."
+        }
+      ]
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_3nprasw6",
+        "name": "Penrose Architects"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 328.75,
+      "reasoning": 0,
+      "total": 1588.75
+    },
+    "latencyMs": 23,
+    "firstToolMs": 10,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_lhe69dwt",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_lhe69dwt version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Penrose Architects (new customer), Construction.",
+              "Line 1: \"Altis\", quantity 25, term not stated.",
+              "Line 2: \"Ashgrove Assistant seats\", quantity 25, term 12 months.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_3nprasw6",
+              "name": "Penrose Architects",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_c4kri7zy",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$6,375.00",
+              "lines": [
+                {
+                  "lineId": "ln_ls42u1to",
+                  "product": "Ashgrove Assistant Seat",
+                  "fromRequest": "Ashgrove Assistant seats",
+                  "qty": 25,
+                  "termMonths": 12,
+                  "net": "$6,375.00"
+                }
+              ]
+            },
+            "needsClarification": [
+              {
+                "line": 1,
+                "asked": "Altis",
+                "reason": "\"Altis\" matches 3 products; which one?",
+                "candidates": [
+                  "Altis Standing Desk (AL-DESK)",
+                  "Altis Ergonomic Chair (AL-CHAIR)",
+                  "Altis Desk Mat (AL-MAT)"
+                ]
+              }
+            ],
+            "notAdded": [],
+            "approval": {
+              "path": "none",
+              "reasons": []
+            },
+            "policy": [],
+            "legalTask": null,
+            "next": [
+              {
+                "say": "Tell the visitor which lines need a decision and why, using the reasons given."
+              }
+            ]
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_c4kri7zy",
+            "title": "ORD-0001",
+            "subtitle": "1 line",
+            "status": "draft",
+            "facts": [
+              "Net total $6,375.00",
+              "1 requested line(s) need a decision"
+            ],
+            "href": "/quote-to-cash/orders/ord_c4kri7zy"
+          }
+        },
+        "ok": true,
+        "atMs": 13
+      }
+    ],
+    "order": {
+      "id": "ord_c4kri7zy",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "ashgrove-assistant",
+          "qty": 25,
+          "termMonths": 12,
+          "netMinor": 637500
+        }
+      ]
+    }
+  }
+}

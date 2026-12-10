@@ -1,0 +1,385 @@
+{
+  "scenarioId": "discount_within_limit-04",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "discount_within_limit-04",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Ashby Voltworks",
+          "industry": "Energy",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "token blocks of the AI platform",
+            "qty": 90,
+            "termMonths": 12,
+            "optionHints": [
+              "Team",
+              "Balanced"
+            ]
+          }
+        ],
+        "discountAsk": {
+          "kind": "percent",
+          "percent": 9
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Ashby Voltworks",
+          "account.industry": "Industry: Energy",
+          "account.customerType": "new customer",
+          "lines.0.productHint": "token blocks of the AI platform",
+          "lines.0.qty": "90 token blocks of the AI platform",
+          "lines.0.termMonths": "12 months",
+          "lines.0.options.0": "Team",
+          "lines.0.options.1": "Balanced",
+          "discountAsk": "9% off"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_th1j2yeg version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 12
+      },
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 6
+      },
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 7
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 79.5,
+        "reasoningTokens": 0,
+        "ms": 7
+      }
+    ],
+    "text": "A confirmation card is waiting for you in the chat. Nothing has been done yet.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_th1j2yeg version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Ashby Voltworks (new customer), Energy.",
+        "Line 1: \"token blocks of the AI platform\", quantity 90, term 12 months, options: Team, Balanced.",
+        "Discount ask: 9% off."
+      ],
+      "account": {
+        "id": "acc_hjgxfjqo",
+        "name": "Ashby Voltworks",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_ov1ofqkh",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$117,000.00",
+        "lines": [
+          {
+            "lineId": "ln_06t2oa6f",
+            "product": "Ashgrove AI Platform",
+            "fromRequest": "token blocks of the AI platform",
+            "qty": 90,
+            "termMonths": 12,
+            "net": "$117,000.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "review",
+        "reasons": [
+          "The order is $117,000.00, above the $100,000.00 threshold."
+        ]
+      },
+      "policy": [
+        {
+          "ask": "9% off",
+          "category": "discount",
+          "decision": "allowed",
+          "reason": "Below 10%, a discount needs only the visitor's confirmation."
+        }
+      ],
+      "legalTask": null,
+      "next": [
+        {
+          "tool": "check_deal_health",
+          "args": {
+            "orderId": "ord_ov1ofqkh",
+            "discountPercent": 9
+          },
+          "why": "Preview what the asked discount does to margin and approvals."
+        },
+        {
+          "tool": "adjust_order_pricing",
+          "args": {
+            "orderId": "ord_ov1ofqkh",
+            "discountPercent": 9,
+            "reason": "Customer request"
+          },
+          "why": "Propose it for the visitor to confirm."
+        }
+      ]
+    },
+    "pending": [
+      {
+        "kind": "adjust_pricing",
+        "args": {
+          "orderId": "ord_ov1ofqkh",
+          "discountBps": 900,
+          "reason": "Customer request"
+        }
+      }
+    ],
+    "accounts": [
+      {
+        "id": "acc_hjgxfjqo",
+        "name": "Ashby Voltworks"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1500,
+      "output": 439.5,
+      "reasoning": 0,
+      "total": 1939.5
+    },
+    "latencyMs": 34,
+    "firstToolMs": 6,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_th1j2yeg",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_th1j2yeg version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Ashby Voltworks (new customer), Energy.",
+              "Line 1: \"token blocks of the AI platform\", quantity 90, term 12 months, options: Team, Balanced.",
+              "Discount ask: 9% off."
+            ],
+            "account": {
+              "id": "acc_hjgxfjqo",
+              "name": "Ashby Voltworks",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_ov1ofqkh",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$117,000.00",
+              "lines": [
+                {
+                  "lineId": "ln_06t2oa6f",
+                  "product": "Ashgrove AI Platform",
+                  "fromRequest": "token blocks of the AI platform",
+                  "qty": 90,
+                  "termMonths": 12,
+                  "net": "$117,000.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "review",
+              "reasons": [
+                "The order is $117,000.00, above the $100,000.00 threshold."
+              ]
+            },
+            "policy": [
+              {
+                "ask": "9% off",
+                "category": "discount",
+                "decision": "allowed",
+                "reason": "Below 10%, a discount needs only the visitor's confirmation."
+              }
+            ],
+            "legalTask": null,
+            "next": [
+              {
+                "tool": "check_deal_health",
+                "args": {
+                  "orderId": "ord_ov1ofqkh",
+                  "discountPercent": 9
+                },
+                "why": "Preview what the asked discount does to margin and approvals."
+              },
+              {
+                "tool": "adjust_order_pricing",
+                "args": {
+                  "orderId": "ord_ov1ofqkh",
+                  "discountPercent": 9,
+                  "reason": "Customer request"
+                },
+                "why": "Propose it for the visitor to confirm."
+              }
+            ]
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_ov1ofqkh",
+            "title": "ORD-0001",
+            "subtitle": "1 line",
+            "status": "draft",
+            "facts": [
+              "Net total $117,000.00",
+              "Allowed: 9% off"
+            ],
+            "href": "/quote-to-cash/orders/ord_ov1ofqkh"
+          }
+        },
+        "ok": true,
+        "atMs": 11
+      },
+      {
+        "name": "check_deal_health",
+        "input": {
+          "orderId": "ord_ov1ofqkh",
+          "discountPercent": 9
+        },
+        "output": {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "order": "ORD-0001",
+            "current": {
+              "net": "$117,000.00",
+              "margin": "65.3%",
+              "approval": "Contract needs approval before signing"
+            },
+            "withDiscount": {
+              "percent": 9,
+              "net": "$106,470.00",
+              "margin": "61.9%",
+              "approval": "Contract needs approval before signing"
+            },
+            "reasons": [
+              "The order is $106,470.00, above the $100,000.00 threshold."
+            ],
+            "note": "Nothing was changed. To apply it, use adjust_order_pricing, which asks the user to confirm."
+          }
+        },
+        "ok": true,
+        "atMs": 18
+      },
+      {
+        "name": "adjust_order_pricing",
+        "input": {
+          "orderId": "ord_ov1ofqkh",
+          "discountPercent": 9,
+          "reason": "Customer request"
+        },
+        "output": {
+          "ok": true,
+          "status": 202,
+          "pending": {
+            "actionId": "act_w8s6mbi7",
+            "kind": "adjust_pricing",
+            "summary": "Apply a 9% discount on ORD-0001",
+            "facts": [
+              "1 of 1 lines",
+              "Net $117,000.00 to $106,470.00"
+            ],
+            "expiresAt": "2026-12-10T14:39:46.623Z"
+          },
+          "data": {
+            "awaitingUserConfirmation": true,
+            "actionId": "act_w8s6mbi7",
+            "note": "The user must click Confirm in the chat. Do not claim it is done."
+          }
+        },
+        "ok": true,
+        "atMs": 25
+      }
+    ],
+    "order": {
+      "id": "ord_ov1ofqkh",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "ashgrove-ai-platform",
+          "qty": 90,
+          "termMonths": 12,
+          "netMinor": 11700000
+        }
+      ]
+    }
+  }
+}

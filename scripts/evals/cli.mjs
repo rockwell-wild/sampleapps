@@ -2,9 +2,10 @@
 // Runs the deal desk evals. Usage:
 //   npm run evals -- --model mock
 //   npm run evals -- --model groq:openai/gpt-oss-120b --smoke --max-tokens 250000
-// Options: --model mock|groq:<id>  --set public|heldout  --smoke  --only id1,id2  --repeats N
-//          --max-tokens N  --delay-ms N  --out file.json  --baseline evals/baseline.json  --max-drop 5
-//          --write-baseline
+//   npm run evals -- --model matrix --with-heldout --out evals/results/latest.json --traces evals/results/traces
+// Options: --model mock|matrix|groq:<id>[,groq:<id>]  --reference <gateway model id>  --set public|heldout
+//          --with-heldout  --smoke  --only id1,id2  --repeats N  --max-tokens N  --delay-ms N
+//          --out file.json  --traces dir  --baseline evals/baseline.json  --max-drop 5  --write-baseline
 // The runner is a vitest file so it gets the app's path aliases and server-only stub without a new
 // dependency; this wrapper only turns flags into one JSON environment variable.
 import { spawnSync } from "node:child_process";

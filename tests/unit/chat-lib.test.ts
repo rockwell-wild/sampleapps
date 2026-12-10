@@ -130,10 +130,10 @@ describe("config flags", () => {
     expect(modelId()).toBe("openai/gpt-oss-120b");
     expect(dailyBudget()).toBe(150_000);
     vi.stubEnv("CHAT_ENABLED", "off");
-    vi.stubEnv("GROQ_MODEL", " llama-3.3-70b-versatile ");
+    vi.stubEnv("GROQ_MODEL", " qwen/qwen3.6-27b ");
     vi.stubEnv("CHAT_DAILY_TOKEN_BUDGET", "123456");
     expect(chatEnabled()).toBe(false);
-    expect(modelId()).toBe("llama-3.3-70b-versatile");
+    expect(modelId()).toBe("qwen/qwen3.6-27b");
     expect(dailyBudget()).toBe(123_456);
     vi.stubEnv("CHAT_DAILY_TOKEN_BUDGET", "nonsense");
     expect(dailyBudget()).toBe(150_000);
@@ -173,7 +173,7 @@ describe("model prices", () => {
     const { MODEL_PRICES, worstCaseCostUsd } = await import("@/lib/chat/model-prices");
     expect(MODEL_PRICES["openai/gpt-oss-120b"]).toMatchObject({ input: 0.15, output: 0.6 });
     expect(worstCaseCostUsd("openai/gpt-oss-120b", 500_000)).toBeCloseTo(0.3, 10);
-    expect(worstCaseCostUsd("llama-3.3-70b-versatile", 1_000_000)).toBeCloseTo(0.79, 10);
+    expect(worstCaseCostUsd("openai/gpt-oss-20b", 1_000_000)).toBeCloseTo(0.3, 10);
     expect(worstCaseCostUsd("qwen/qwen3.6-27b", 500_000)).toBeCloseTo(1.5, 10);
     expect(worstCaseCostUsd("unknown", 10)).toBeNull();
     expect(worstCaseCostUsd("openai/gpt-oss-120b", -1)).toBeNull();

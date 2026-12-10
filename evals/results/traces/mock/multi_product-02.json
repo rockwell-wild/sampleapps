@@ -1,0 +1,302 @@
+{
+  "scenarioId": "multi_product-02",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "multi_product-02",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Fennick Software",
+          "industry": "Software",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "Pinecrest Analytics seats",
+            "qty": 200,
+            "termMonths": 24,
+            "optionHints": []
+          },
+          {
+            "productHint": "Onboarding Workshop",
+            "qty": 1,
+            "optionHints": []
+          },
+          {
+            "productHint": "Training Credits packs",
+            "qty": 10,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Fennick Software",
+          "account.industry": "Industry: Software",
+          "account.customerType": "new customer",
+          "lines.0.productHint": "Pinecrest Analytics seats",
+          "lines.0.qty": "200 Pinecrest Analytics seats",
+          "lines.0.termMonths": "24 months",
+          "lines.1.productHint": "Onboarding Workshop",
+          "lines.1.qty": "1 Onboarding Workshop",
+          "lines.2.productHint": "Training Credits packs",
+          "lines.2.qty": "10 Training Credits packs"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_jbphm0am version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 9
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 72.75,
+        "reasoningTokens": 0,
+        "ms": 7
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_jbphm0am version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Fennick Software (new customer), Software.",
+        "Line 1: \"Pinecrest Analytics seats\", quantity 200, term 24 months.",
+        "Line 2: \"Onboarding Workshop\", quantity 1, term not stated.",
+        "Line 3: \"Training Credits packs\", quantity 10, term not stated.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_gfgstotv",
+        "name": "Fennick Software",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_1263falc",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$57,060.00",
+        "lines": [
+          {
+            "lineId": "ln_66ks9v0d",
+            "product": "Pinecrest Analytics Seat",
+            "fromRequest": "Pinecrest Analytics seats",
+            "qty": 200,
+            "termMonths": 24,
+            "net": "$34,560.00"
+          },
+          {
+            "lineId": "ln_310es8ik",
+            "product": "Onboarding Workshop",
+            "fromRequest": "Onboarding Workshop",
+            "qty": 1,
+            "termMonths": 0,
+            "net": "$4,500.00"
+          },
+          {
+            "lineId": "ln_upqtpnzs",
+            "product": "Training Credits (10-pack)",
+            "fromRequest": "Training Credits packs",
+            "qty": 10,
+            "termMonths": 0,
+            "net": "$18,000.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "none",
+        "reasons": []
+      },
+      "policy": [],
+      "legalTask": null,
+      "next": []
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_gfgstotv",
+        "name": "Fennick Software"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 312.75,
+      "reasoning": 0,
+      "total": 1572.75
+    },
+    "latencyMs": 18,
+    "firstToolMs": 6,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_jbphm0am",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_jbphm0am version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Fennick Software (new customer), Software.",
+              "Line 1: \"Pinecrest Analytics seats\", quantity 200, term 24 months.",
+              "Line 2: \"Onboarding Workshop\", quantity 1, term not stated.",
+              "Line 3: \"Training Credits packs\", quantity 10, term not stated.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_gfgstotv",
+              "name": "Fennick Software",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_1263falc",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$57,060.00",
+              "lines": [
+                {
+                  "lineId": "ln_66ks9v0d",
+                  "product": "Pinecrest Analytics Seat",
+                  "fromRequest": "Pinecrest Analytics seats",
+                  "qty": 200,
+                  "termMonths": 24,
+                  "net": "$34,560.00"
+                },
+                {
+                  "lineId": "ln_310es8ik",
+                  "product": "Onboarding Workshop",
+                  "fromRequest": "Onboarding Workshop",
+                  "qty": 1,
+                  "termMonths": 0,
+                  "net": "$4,500.00"
+                },
+                {
+                  "lineId": "ln_upqtpnzs",
+                  "product": "Training Credits (10-pack)",
+                  "fromRequest": "Training Credits packs",
+                  "qty": 10,
+                  "termMonths": 0,
+                  "net": "$18,000.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "none",
+              "reasons": []
+            },
+            "policy": [],
+            "legalTask": null,
+            "next": []
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_1263falc",
+            "title": "ORD-0001",
+            "subtitle": "3 lines",
+            "status": "draft",
+            "facts": [
+              "Net total $57,060.00"
+            ],
+            "href": "/quote-to-cash/orders/ord_1263falc"
+          }
+        },
+        "ok": true,
+        "atMs": 9
+      }
+    ],
+    "order": {
+      "id": "ord_1263falc",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "pinecrest-analytics",
+          "qty": 200,
+          "termMonths": 24,
+          "netMinor": 3456000
+        },
+        {
+          "productId": "onboarding-workshop",
+          "qty": 1,
+          "termMonths": 0,
+          "netMinor": 450000
+        },
+        {
+          "productId": "training-credits",
+          "qty": 10,
+          "termMonths": 0,
+          "netMinor": 1800000
+        }
+      ]
+    }
+  }
+}

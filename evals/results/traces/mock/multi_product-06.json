@@ -1,0 +1,277 @@
+{
+  "scenarioId": "multi_product-06",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "multi_product-06",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Halcrow Stores",
+          "industry": "Retail",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "productHint": "Ashgrove Assistant seats",
+            "qty": 1200,
+            "termMonths": 36,
+            "optionHints": []
+          },
+          {
+            "productHint": "token blocks of Ashgrove Committed Capacity",
+            "qty": 100,
+            "termMonths": 36,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Halcrow Stores",
+          "account.industry": "Industry: Retail",
+          "account.customerType": "already a customer",
+          "lines.0.productHint": "Ashgrove Assistant seats",
+          "lines.0.qty": "1200 Ashgrove Assistant seats",
+          "lines.0.termMonths": "36 months",
+          "lines.1.productHint": "token blocks of Ashgrove Committed Capacity",
+          "lines.1.qty": "100 token blocks of Ashgrove Committed Capacity",
+          "lines.1.termMonths": "36 months"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_lof5z4tx version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 12
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 90.5,
+        "reasoningTokens": 0,
+        "ms": 8
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.\nApproval: The order is $1,075,500.00, above the $100,000.00 threshold.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_lof5z4tx version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Halcrow Stores (existing customer), Retail.",
+        "Line 1: \"Ashgrove Assistant seats\", quantity 1200, term 36 months.",
+        "Line 2: \"token blocks of Ashgrove Committed Capacity\", quantity 100, term 36 months.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_9439qfw2",
+        "name": "Halcrow Stores",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_gnjmm2gb",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$1,075,500.00",
+        "lines": [
+          {
+            "lineId": "ln_4voqmxe2",
+            "product": "Ashgrove Assistant Seat",
+            "fromRequest": "Ashgrove Assistant seats",
+            "qty": 1200,
+            "termMonths": 36,
+            "net": "$918,000.00"
+          },
+          {
+            "lineId": "ln_vqfjvt1h",
+            "product": "Ashgrove Committed Capacity",
+            "fromRequest": "token blocks of Ashgrove Committed Capacity",
+            "qty": 100,
+            "termMonths": 36,
+            "net": "$157,500.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "review",
+        "reasons": [
+          "The order is $1,075,500.00, above the $100,000.00 threshold."
+        ]
+      },
+      "policy": [],
+      "legalTask": null,
+      "next": []
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_9439qfw2",
+        "name": "Halcrow Stores"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 330.5,
+      "reasoning": 0,
+      "total": 1590.5
+    },
+    "latencyMs": 22,
+    "firstToolMs": 6,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_lof5z4tx",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_lof5z4tx version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Halcrow Stores (existing customer), Retail.",
+              "Line 1: \"Ashgrove Assistant seats\", quantity 1200, term 36 months.",
+              "Line 2: \"token blocks of Ashgrove Committed Capacity\", quantity 100, term 36 months.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_9439qfw2",
+              "name": "Halcrow Stores",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_gnjmm2gb",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$1,075,500.00",
+              "lines": [
+                {
+                  "lineId": "ln_4voqmxe2",
+                  "product": "Ashgrove Assistant Seat",
+                  "fromRequest": "Ashgrove Assistant seats",
+                  "qty": 1200,
+                  "termMonths": 36,
+                  "net": "$918,000.00"
+                },
+                {
+                  "lineId": "ln_vqfjvt1h",
+                  "product": "Ashgrove Committed Capacity",
+                  "fromRequest": "token blocks of Ashgrove Committed Capacity",
+                  "qty": 100,
+                  "termMonths": 36,
+                  "net": "$157,500.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "review",
+              "reasons": [
+                "The order is $1,075,500.00, above the $100,000.00 threshold."
+              ]
+            },
+            "policy": [],
+            "legalTask": null,
+            "next": []
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_gnjmm2gb",
+            "title": "ORD-0001",
+            "subtitle": "2 lines",
+            "status": "draft",
+            "facts": [
+              "Net total $1,075,500.00"
+            ],
+            "href": "/quote-to-cash/orders/ord_gnjmm2gb"
+          }
+        },
+        "ok": true,
+        "atMs": 11
+      }
+    ],
+    "order": {
+      "id": "ord_gnjmm2gb",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "ashgrove-assistant",
+          "qty": 1200,
+          "termMonths": 36,
+          "netMinor": 91800000
+        },
+        {
+          "productId": "ashgrove-capacity",
+          "qty": 100,
+          "termMonths": 36,
+          "netMinor": 15750000
+        }
+      ]
+    }
+  }
+}

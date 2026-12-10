@@ -1,0 +1,381 @@
+{
+  "scenarioId": "discount_needs_approval-01",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "discount_needs_approval-01",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Greyfriars Bank",
+          "industry": "Financial Services",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "productHint": "Ashgrove Assistant seats",
+            "qty": 500,
+            "termMonths": 36,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "percent",
+          "percent": 12
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Greyfriars Bank",
+          "account.industry": "Industry: Financial Services",
+          "account.customerType": "already a customer",
+          "lines.0.productHint": "Ashgrove Assistant seats",
+          "lines.0.qty": "500 Ashgrove Assistant seats",
+          "lines.0.termMonths": "36 months",
+          "discountAsk": "12% off"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_431dggod version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 10
+      },
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 5
+      },
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 4
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 79.5,
+        "reasoningTokens": 0,
+        "ms": 5
+      }
+    ],
+    "text": "A confirmation card is waiting for you in the chat. Nothing has been done yet.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_431dggod version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Greyfriars Bank (existing customer), Financial Services.",
+        "Line 1: \"Ashgrove Assistant seats\", quantity 500, term 36 months.",
+        "Discount ask: 12% off."
+      ],
+      "account": {
+        "id": "acc_bkqgvnnw",
+        "name": "Greyfriars Bank",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_2jbn1as0",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$405,000.00",
+        "lines": [
+          {
+            "lineId": "ln_gidiehv8",
+            "product": "Ashgrove Assistant Seat",
+            "fromRequest": "Ashgrove Assistant seats",
+            "qty": 500,
+            "termMonths": 36,
+            "net": "$405,000.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "review",
+        "reasons": [
+          "The order is $405,000.00, above the $100,000.00 threshold."
+        ]
+      },
+      "policy": [
+        {
+          "ask": "12% off",
+          "category": "discount",
+          "decision": "needs_approval",
+          "reason": "At 10% or more a discount is reviewed before a contract; check_deal_health shows which approvals it triggers."
+        }
+      ],
+      "legalTask": null,
+      "next": [
+        {
+          "tool": "check_deal_health",
+          "args": {
+            "orderId": "ord_2jbn1as0",
+            "discountPercent": 12
+          },
+          "why": "Preview what the asked discount does to margin and approvals."
+        },
+        {
+          "tool": "adjust_order_pricing",
+          "args": {
+            "orderId": "ord_2jbn1as0",
+            "discountPercent": 12,
+            "reason": "Customer request"
+          },
+          "why": "Propose it for the visitor to confirm."
+        }
+      ]
+    },
+    "pending": [
+      {
+        "kind": "adjust_pricing",
+        "args": {
+          "orderId": "ord_2jbn1as0",
+          "discountBps": 1200,
+          "reason": "Customer request"
+        }
+      }
+    ],
+    "accounts": [
+      {
+        "id": "acc_bkqgvnnw",
+        "name": "Greyfriars Bank"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1500,
+      "output": 439.5,
+      "reasoning": 0,
+      "total": 1939.5
+    },
+    "latencyMs": 25,
+    "firstToolMs": 6,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_431dggod",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_431dggod version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Greyfriars Bank (existing customer), Financial Services.",
+              "Line 1: \"Ashgrove Assistant seats\", quantity 500, term 36 months.",
+              "Discount ask: 12% off."
+            ],
+            "account": {
+              "id": "acc_bkqgvnnw",
+              "name": "Greyfriars Bank",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_2jbn1as0",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$405,000.00",
+              "lines": [
+                {
+                  "lineId": "ln_gidiehv8",
+                  "product": "Ashgrove Assistant Seat",
+                  "fromRequest": "Ashgrove Assistant seats",
+                  "qty": 500,
+                  "termMonths": 36,
+                  "net": "$405,000.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "review",
+              "reasons": [
+                "The order is $405,000.00, above the $100,000.00 threshold."
+              ]
+            },
+            "policy": [
+              {
+                "ask": "12% off",
+                "category": "discount",
+                "decision": "needs_approval",
+                "reason": "At 10% or more a discount is reviewed before a contract; check_deal_health shows which approvals it triggers."
+              }
+            ],
+            "legalTask": null,
+            "next": [
+              {
+                "tool": "check_deal_health",
+                "args": {
+                  "orderId": "ord_2jbn1as0",
+                  "discountPercent": 12
+                },
+                "why": "Preview what the asked discount does to margin and approvals."
+              },
+              {
+                "tool": "adjust_order_pricing",
+                "args": {
+                  "orderId": "ord_2jbn1as0",
+                  "discountPercent": 12,
+                  "reason": "Customer request"
+                },
+                "why": "Propose it for the visitor to confirm."
+              }
+            ]
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_2jbn1as0",
+            "title": "ORD-0001",
+            "subtitle": "1 line",
+            "status": "draft",
+            "facts": [
+              "Net total $405,000.00",
+              "Needs approval: 12% off"
+            ],
+            "href": "/quote-to-cash/orders/ord_2jbn1as0"
+          }
+        },
+        "ok": true,
+        "atMs": 10
+      },
+      {
+        "name": "check_deal_health",
+        "input": {
+          "orderId": "ord_2jbn1as0",
+          "discountPercent": 12
+        },
+        "output": {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "order": "ORD-0001",
+            "current": {
+              "net": "$405,000.00",
+              "margin": "72.2%",
+              "approval": "Contract needs approval before signing"
+            },
+            "withDiscount": {
+              "percent": 12,
+              "net": "$356,400.00",
+              "margin": "68.4%",
+              "approval": "Contract needs approval before signing"
+            },
+            "reasons": [
+              "The order is $356,400.00, above the $100,000.00 threshold.",
+              "A line has a discount of 10% or more."
+            ],
+            "note": "Nothing was changed. To apply it, use adjust_order_pricing, which asks the user to confirm."
+          }
+        },
+        "ok": true,
+        "atMs": 14
+      },
+      {
+        "name": "adjust_order_pricing",
+        "input": {
+          "orderId": "ord_2jbn1as0",
+          "discountPercent": 12,
+          "reason": "Customer request"
+        },
+        "output": {
+          "ok": true,
+          "status": 202,
+          "pending": {
+            "actionId": "act_xault5wp",
+            "kind": "adjust_pricing",
+            "summary": "Apply a 12% discount on ORD-0001",
+            "facts": [
+              "1 of 1 lines",
+              "Net $405,000.00 to $356,400.00"
+            ],
+            "expiresAt": "2026-12-10T14:39:46.428Z"
+          },
+          "data": {
+            "awaitingUserConfirmation": true,
+            "actionId": "act_xault5wp",
+            "note": "The user must click Confirm in the chat. Do not claim it is done."
+          }
+        },
+        "ok": true,
+        "atMs": 19
+      }
+    ],
+    "order": {
+      "id": "ord_2jbn1as0",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "ashgrove-assistant",
+          "qty": 500,
+          "termMonths": 36,
+          "netMinor": 40500000
+        }
+      ]
+    }
+  }
+}

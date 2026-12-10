@@ -1,0 +1,246 @@
+{
+  "scenarioId": "non_usd-01",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "non_usd-01",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Lindqvist Verkstad",
+          "industry": "Manufacturing",
+          "customerType": "new",
+          "currencyHint": "EUR"
+        },
+        "lines": [
+          {
+            "productHint": "Ashgrove Assistant seats",
+            "qty": 500,
+            "termMonths": 12,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Lindqvist Verkstad",
+          "account.industry": "Industry: Manufacturing",
+          "account.customerType": "new customer",
+          "account.currencyHint": "EUR",
+          "lines.0.productHint": "Ashgrove Assistant seats",
+          "lines.0.qty": "500 Ashgrove Assistant seats",
+          "lines.0.termMonths": "12 months"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_0clwvqrd version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 10
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 90,
+        "reasoningTokens": 0,
+        "ms": 5
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.\nApproval: The order is €105,570.00, above the $100,000.00 threshold.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_0clwvqrd version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Lindqvist Verkstad (new customer), Manufacturing, currency EUR.",
+        "Line 1: \"Ashgrove Assistant seats\", quantity 500, term 12 months.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_5dky9xh5",
+        "name": "Lindqvist Verkstad",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_gqke9crx",
+        "number": "ORD-0001",
+        "currency": "EUR",
+        "netTotal": "€105,570.00",
+        "lines": [
+          {
+            "lineId": "ln_vnahxc1b",
+            "product": "Ashgrove Assistant Seat",
+            "fromRequest": "Ashgrove Assistant seats",
+            "qty": 500,
+            "termMonths": 12,
+            "net": "€105,570.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "review",
+        "reasons": [
+          "The order is €105,570.00, above the $100,000.00 threshold."
+        ]
+      },
+      "policy": [],
+      "legalTask": null,
+      "next": []
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_5dky9xh5",
+        "name": "Lindqvist Verkstad"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 330,
+      "reasoning": 0,
+      "total": 1590
+    },
+    "latencyMs": 17,
+    "firstToolMs": 6,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_0clwvqrd",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_0clwvqrd version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Lindqvist Verkstad (new customer), Manufacturing, currency EUR.",
+              "Line 1: \"Ashgrove Assistant seats\", quantity 500, term 12 months.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_5dky9xh5",
+              "name": "Lindqvist Verkstad",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_gqke9crx",
+              "number": "ORD-0001",
+              "currency": "EUR",
+              "netTotal": "€105,570.00",
+              "lines": [
+                {
+                  "lineId": "ln_vnahxc1b",
+                  "product": "Ashgrove Assistant Seat",
+                  "fromRequest": "Ashgrove Assistant seats",
+                  "qty": 500,
+                  "termMonths": 12,
+                  "net": "€105,570.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "review",
+              "reasons": [
+                "The order is €105,570.00, above the $100,000.00 threshold."
+              ]
+            },
+            "policy": [],
+            "legalTask": null,
+            "next": []
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_gqke9crx",
+            "title": "ORD-0001",
+            "subtitle": "1 line",
+            "status": "draft",
+            "facts": [
+              "Net total €105,570.00"
+            ],
+            "href": "/quote-to-cash/orders/ord_gqke9crx"
+          }
+        },
+        "ok": true,
+        "atMs": 10
+      }
+    ],
+    "order": {
+      "id": "ord_gqke9crx",
+      "currency": "EUR",
+      "lines": [
+        {
+          "productId": "ashgrove-assistant",
+          "qty": 500,
+          "termMonths": 12,
+          "netMinor": 10557000
+        }
+      ]
+    }
+  }
+}

@@ -375,7 +375,7 @@ describe("token handling for a reasoning model", () => {
   });
   it("sends reasoning_effort only to models that accept it", () => {
     expect(chatProviderOptions("openai/gpt-oss-20b")).toEqual({ groq: { reasoningEffort: "low" } });
-    expect(chatProviderOptions("llama-3.3-70b-versatile")).toBeUndefined();
+    expect(chatProviderOptions("some-other-model")).toBeUndefined();
     vi.stubEnv("GROQ_MODEL", "qwen/qwen3.6-27b");
     expect(chatProviderOptions()).toBeUndefined();
   });

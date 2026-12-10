@@ -1,0 +1,468 @@
+{
+  "scenarioId": "messy_thread-01",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "messy_thread-01",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Halden Freight GmbH",
+          "industry": "Logistics",
+          "customerType": "existing",
+          "currencyHint": "EUR"
+        },
+        "lines": [
+          {
+            "productHint": "token blocks of the AI platform",
+            "qty": 600,
+            "termMonths": 36,
+            "optionHints": [
+              "Enterprise",
+              "Balanced",
+              "Zero data retention"
+            ]
+          },
+          {
+            "productHint": "assistant seats",
+            "qty": 120,
+            "termMonths": 12,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "percent",
+          "percent": 15
+        },
+        "startDate": "2029-07-01",
+        "paymentTermsAsk": {
+          "days": 90
+        },
+        "nonStandardAsks": [
+          {
+            "category": "most_favored_customer",
+            "text": "Most favored customer pricing"
+          }
+        ],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Halden Freight GmbH",
+          "account.industry": "Industry: Logistics",
+          "account.customerType": "already a customer on the old plan",
+          "account.currencyHint": "EUR",
+          "lines.0.productHint": "token blocks of the AI platform",
+          "lines.0.qty": "600 token blocks of the AI platform",
+          "lines.0.termMonths": "36 months",
+          "lines.0.options.0": "Enterprise",
+          "lines.0.options.1": "Balanced",
+          "lines.0.options.2": "Zero data retention",
+          "lines.1.productHint": "assistant seats",
+          "lines.1.qty": "120 assistant seats",
+          "lines.1.termMonths": "12 months",
+          "discountAsk": "15% off",
+          "startDate": "Start date: 2029-07-01",
+          "paymentTermsAsk": "Net 90",
+          "nonStandardAsks.0": "most favored customer pricing"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 3
+    },
+    "message": "Build the quote from deal request dr_5ou314sp version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 17
+      },
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 9
+      },
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 8
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 79.5,
+        "reasoningTokens": 0,
+        "ms": 5
+      }
+    ],
+    "text": "A confirmation card is waiting for you in the chat. Nothing has been done yet.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_5ou314sp version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Halden Freight GmbH (existing customer), Logistics, currency EUR.",
+        "Line 1: \"token blocks of the AI platform\", quantity 600, term 36 months, options: Enterprise, Balanced, Zero data retention.",
+        "Line 2: \"assistant seats\", quantity 120, term 12 months.",
+        "Discount ask: 15% off.",
+        "Requested start: 2029-07-01.",
+        "Payment terms asked: Net 90.",
+        "Non-standard ask (most_favored_customer): Most favored customer pricing."
+      ],
+      "account": {
+        "id": "acc_28hm5st1",
+        "name": "Halden Freight GmbH",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_s555s56j",
+        "number": "ORD-0001",
+        "currency": "EUR",
+        "netTotal": "€2,639,664.00",
+        "lines": [
+          {
+            "lineId": "ln_qq1jxqih",
+            "product": "Ashgrove AI Platform",
+            "fromRequest": "token blocks of the AI platform",
+            "qty": 600,
+            "termMonths": 36,
+            "net": "€2,608,200.00"
+          },
+          {
+            "lineId": "ln_ajzk9q3g",
+            "product": "Ashgrove Assistant Seat",
+            "fromRequest": "assistant seats",
+            "qty": 120,
+            "termMonths": 12,
+            "net": "€31,464.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "review",
+        "reasons": [
+          "The order is €2,639,664.00, above the $100,000.00 threshold."
+        ]
+      },
+      "policy": [
+        {
+          "ask": "Most favored customer pricing",
+          "category": "most_favored_customer",
+          "decision": "route_to_legal",
+          "reason": "Most favored customer terms bind future pricing for every customer; legal decides."
+        },
+        {
+          "ask": "Net 90",
+          "category": "payment_terms",
+          "decision": "route_to_legal",
+          "reason": "Payment terms longer than Net 60 are outside the standard paper; legal decides."
+        },
+        {
+          "ask": "15% off",
+          "category": "discount",
+          "decision": "needs_approval",
+          "reason": "At 10% or more a discount is reviewed before a contract; check_deal_health shows which approvals it triggers."
+        }
+      ],
+      "legalTask": "tsk_tkmrtifv",
+      "next": [
+        {
+          "tool": "check_deal_health",
+          "args": {
+            "orderId": "ord_s555s56j",
+            "discountPercent": 15
+          },
+          "why": "Preview what the asked discount does to margin and approvals."
+        },
+        {
+          "tool": "adjust_order_pricing",
+          "args": {
+            "orderId": "ord_s555s56j",
+            "discountPercent": 15,
+            "reason": "Customer request"
+          },
+          "why": "Propose it for the visitor to confirm."
+        }
+      ]
+    },
+    "pending": [
+      {
+        "kind": "adjust_pricing",
+        "args": {
+          "orderId": "ord_s555s56j",
+          "discountBps": 1500,
+          "reason": "Customer request"
+        }
+      }
+    ],
+    "accounts": [
+      {
+        "id": "acc_28hm5st1",
+        "name": "Halden Freight GmbH"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1500,
+      "output": 439.5,
+      "reasoning": 0,
+      "total": 1939.5
+    },
+    "latencyMs": 43,
+    "firstToolMs": 5,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_5ou314sp",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_5ou314sp version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Halden Freight GmbH (existing customer), Logistics, currency EUR.",
+              "Line 1: \"token blocks of the AI platform\", quantity 600, term 36 months, options: Enterprise, Balanced, Zero data retention.",
+              "Line 2: \"assistant seats\", quantity 120, term 12 months.",
+              "Discount ask: 15% off.",
+              "Requested start: 2029-07-01.",
+              "Payment terms asked: Net 90.",
+              "Non-standard ask (most_favored_customer): Most favored customer pricing."
+            ],
+            "account": {
+              "id": "acc_28hm5st1",
+              "name": "Halden Freight GmbH",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_s555s56j",
+              "number": "ORD-0001",
+              "currency": "EUR",
+              "netTotal": "€2,639,664.00",
+              "lines": [
+                {
+                  "lineId": "ln_qq1jxqih",
+                  "product": "Ashgrove AI Platform",
+                  "fromRequest": "token blocks of the AI platform",
+                  "qty": 600,
+                  "termMonths": 36,
+                  "net": "€2,608,200.00"
+                },
+                {
+                  "lineId": "ln_ajzk9q3g",
+                  "product": "Ashgrove Assistant Seat",
+                  "fromRequest": "assistant seats",
+                  "qty": 120,
+                  "termMonths": 12,
+                  "net": "€31,464.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "review",
+              "reasons": [
+                "The order is €2,639,664.00, above the $100,000.00 threshold."
+              ]
+            },
+            "policy": [
+              {
+                "ask": "Most favored customer pricing",
+                "category": "most_favored_customer",
+                "decision": "route_to_legal",
+                "reason": "Most favored customer terms bind future pricing for every customer; legal decides."
+              },
+              {
+                "ask": "Net 90",
+                "category": "payment_terms",
+                "decision": "route_to_legal",
+                "reason": "Payment terms longer than Net 60 are outside the standard paper; legal decides."
+              },
+              {
+                "ask": "15% off",
+                "category": "discount",
+                "decision": "needs_approval",
+                "reason": "At 10% or more a discount is reviewed before a contract; check_deal_health shows which approvals it triggers."
+              }
+            ],
+            "legalTask": "tsk_tkmrtifv",
+            "next": [
+              {
+                "tool": "check_deal_health",
+                "args": {
+                  "orderId": "ord_s555s56j",
+                  "discountPercent": 15
+                },
+                "why": "Preview what the asked discount does to margin and approvals."
+              },
+              {
+                "tool": "adjust_order_pricing",
+                "args": {
+                  "orderId": "ord_s555s56j",
+                  "discountPercent": 15,
+                  "reason": "Customer request"
+                },
+                "why": "Propose it for the visitor to confirm."
+              }
+            ]
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_s555s56j",
+            "title": "ORD-0001",
+            "subtitle": "2 lines",
+            "status": "draft",
+            "facts": [
+              "Net total €2,639,664.00",
+              "Sent to legal: Most favored customer pricing",
+              "Sent to legal: Net 90",
+              "Needs approval: 15% off",
+              "Legal review task created"
+            ],
+            "href": "/quote-to-cash/orders/ord_s555s56j"
+          }
+        },
+        "ok": true,
+        "atMs": 17
+      },
+      {
+        "name": "check_deal_health",
+        "input": {
+          "orderId": "ord_s555s56j",
+          "discountPercent": 15
+        },
+        "output": {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "order": "ORD-0001",
+            "current": {
+              "net": "€2,639,664.00",
+              "margin": "65.0%",
+              "approval": "Contract needs approval before signing"
+            },
+            "withDiscount": {
+              "percent": 15,
+              "net": "€2,243,714.40",
+              "margin": "58.8%",
+              "approval": "Contract needs approval before signing"
+            },
+            "reasons": [
+              "The order is €2,243,714.40, above the $100,000.00 threshold.",
+              "2 lines have a discount of 10% or more."
+            ],
+            "note": "Nothing was changed. To apply it, use adjust_order_pricing, which asks the user to confirm."
+          }
+        },
+        "ok": true,
+        "atMs": 26
+      },
+      {
+        "name": "adjust_order_pricing",
+        "input": {
+          "orderId": "ord_s555s56j",
+          "discountPercent": 15,
+          "reason": "Customer request"
+        },
+        "output": {
+          "ok": true,
+          "status": 202,
+          "pending": {
+            "actionId": "act_zk7z1ak3",
+            "kind": "adjust_pricing",
+            "summary": "Apply a 15% discount on ORD-0001",
+            "facts": [
+              "2 of 2 lines",
+              "Net €2,639,664.00 to €2,243,714.40"
+            ],
+            "expiresAt": "2026-12-10T14:39:46.668Z"
+          },
+          "data": {
+            "awaitingUserConfirmation": true,
+            "actionId": "act_zk7z1ak3",
+            "note": "The user must click Confirm in the chat. Do not claim it is done."
+          }
+        },
+        "ok": true,
+        "atMs": 34
+      }
+    ],
+    "order": {
+      "id": "ord_s555s56j",
+      "currency": "EUR",
+      "lines": [
+        {
+          "productId": "ashgrove-ai-platform",
+          "qty": 600,
+          "termMonths": 36,
+          "netMinor": 260820000
+        },
+        {
+          "productId": "ashgrove-assistant",
+          "qty": 120,
+          "termMonths": 12,
+          "netMinor": 3146400
+        }
+      ]
+    }
+  }
+}

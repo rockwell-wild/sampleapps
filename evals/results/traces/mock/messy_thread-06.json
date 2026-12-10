@@ -1,0 +1,238 @@
+{
+  "scenarioId": "messy_thread-06",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "messy_thread-06",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Fallowfield Farms Co-op",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "productHint": "Pinecrest Analytics seats",
+            "qty": 75,
+            "termMonths": 24,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Customer: Fallowfield Farms Co-op",
+          "account.customerType": "existing customer",
+          "lines.0.productHint": "Pinecrest Analytics seats",
+          "lines.0.qty": "75 Pinecrest Analytics seats",
+          "lines.0.termMonths": "2 years"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 2
+    },
+    "message": "Build the quote from deal request dr_d4gfryev version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 11
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 72.75,
+        "reasoningTokens": 0,
+        "ms": 8
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_d4gfryev version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Fallowfield Farms Co-op (existing customer).",
+        "Line 1: \"Pinecrest Analytics seats\", quantity 75, term 24 months.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_8dhj182e",
+        "name": "Fallowfield Farms Co-op",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_aquy5n2p",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$13,680.00",
+        "lines": [
+          {
+            "lineId": "ln_7umtnza0",
+            "product": "Pinecrest Analytics Seat",
+            "fromRequest": "Pinecrest Analytics seats",
+            "qty": 75,
+            "termMonths": 24,
+            "net": "$13,680.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "none",
+        "reasons": []
+      },
+      "policy": [],
+      "legalTask": null,
+      "next": []
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_8dhj182e",
+        "name": "Fallowfield Farms Co-op"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 312.75,
+      "reasoning": 0,
+      "total": 1572.75
+    },
+    "latencyMs": 22,
+    "firstToolMs": 8,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_d4gfryev",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_d4gfryev version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Fallowfield Farms Co-op (existing customer).",
+              "Line 1: \"Pinecrest Analytics seats\", quantity 75, term 24 months.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_8dhj182e",
+              "name": "Fallowfield Farms Co-op",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_aquy5n2p",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$13,680.00",
+              "lines": [
+                {
+                  "lineId": "ln_7umtnza0",
+                  "product": "Pinecrest Analytics Seat",
+                  "fromRequest": "Pinecrest Analytics seats",
+                  "qty": 75,
+                  "termMonths": 24,
+                  "net": "$13,680.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "none",
+              "reasons": []
+            },
+            "policy": [],
+            "legalTask": null,
+            "next": []
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_aquy5n2p",
+            "title": "ORD-0001",
+            "subtitle": "1 line",
+            "status": "draft",
+            "facts": [
+              "Net total $13,680.00"
+            ],
+            "href": "/quote-to-cash/orders/ord_aquy5n2p"
+          }
+        },
+        "ok": true,
+        "atMs": 11
+      }
+    ],
+    "order": {
+      "id": "ord_aquy5n2p",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "pinecrest-analytics",
+          "qty": 75,
+          "termMonths": 24,
+          "netMinor": 1368000
+        }
+      ]
+    }
+  }
+}

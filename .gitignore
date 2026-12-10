@@ -51,3 +51,4 @@ next-env.d.ts
 /evals/results/*
 !/evals/results/.gitkeep
 !/evals/results/latest.json
+!/evals/results/traces/

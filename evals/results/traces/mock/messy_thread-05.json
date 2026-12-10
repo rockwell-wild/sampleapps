@@ -1,0 +1,303 @@
+{
+  "scenarioId": "messy_thread-05",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "messy_thread-05",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Tessellate Insurance Group",
+          "industry": "Financial Services",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "Ashgrove Assistant seats",
+            "qty": 400,
+            "termMonths": 36,
+            "optionHints": []
+          },
+          {
+            "productHint": "token blocks of the AI platform",
+            "qty": 120,
+            "termMonths": 36,
+            "optionHints": [
+              "Enterprise",
+              "Balanced"
+            ]
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "paymentTermsAsk": {
+          "days": 30
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Customer: Tessellate Insurance Group",
+          "account.industry": "Industry: Financial Services",
+          "account.customerType": "new customer",
+          "lines.0.productHint": "Ashgrove Assistant seats",
+          "lines.0.qty": "400 Ashgrove Assistant seats",
+          "lines.0.termMonths": "36 months",
+          "lines.1.productHint": "token blocks of the AI platform",
+          "lines.1.qty": "120 token blocks of the AI platform",
+          "lines.1.termMonths": "36 months",
+          "lines.1.options.0": "Enterprise",
+          "lines.1.options.1": "Balanced",
+          "paymentTermsAsk": "Net 30"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_y43yhok3 version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 10
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 103.5,
+        "reasoningTokens": 0,
+        "ms": 7
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.\nApproval: The order is $822,600.00, above the $100,000.00 threshold.\nAllowed: Net 30. Net 30 is within the standard terms.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_y43yhok3 version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Tessellate Insurance Group (new customer), Financial Services.",
+        "Line 1: \"Ashgrove Assistant seats\", quantity 400, term 36 months.",
+        "Line 2: \"token blocks of the AI platform\", quantity 120, term 36 months, options: Enterprise, Balanced.",
+        "Discount ask: none.",
+        "Payment terms asked: Net 30."
+      ],
+      "account": {
+        "id": "acc_nht7vp7e",
+        "name": "Tessellate Insurance Group",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_h90ues1t",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$822,600.00",
+        "lines": [
+          {
+            "lineId": "ln_3qkwdlwh",
+            "product": "Ashgrove Assistant Seat",
+            "fromRequest": "Ashgrove Assistant seats",
+            "qty": 400,
+            "termMonths": 36,
+            "net": "$275,400.00"
+          },
+          {
+            "lineId": "ln_0vv3icp3",
+            "product": "Ashgrove AI Platform",
+            "fromRequest": "token blocks of the AI platform",
+            "qty": 120,
+            "termMonths": 36,
+            "net": "$547,200.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "review",
+        "reasons": [
+          "The order is $822,600.00, above the $100,000.00 threshold."
+        ]
+      },
+      "policy": [
+        {
+          "ask": "Net 30",
+          "category": "payment_terms",
+          "decision": "allowed",
+          "reason": "Net 30 is within the standard terms."
+        }
+      ],
+      "legalTask": null,
+      "next": []
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_nht7vp7e",
+        "name": "Tessellate Insurance Group"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 343.5,
+      "reasoning": 0,
+      "total": 1603.5
+    },
+    "latencyMs": 20,
+    "firstToolMs": 6,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_y43yhok3",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_y43yhok3 version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Tessellate Insurance Group (new customer), Financial Services.",
+              "Line 1: \"Ashgrove Assistant seats\", quantity 400, term 36 months.",
+              "Line 2: \"token blocks of the AI platform\", quantity 120, term 36 months, options: Enterprise, Balanced.",
+              "Discount ask: none.",
+              "Payment terms asked: Net 30."
+            ],
+            "account": {
+              "id": "acc_nht7vp7e",
+              "name": "Tessellate Insurance Group",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_h90ues1t",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$822,600.00",
+              "lines": [
+                {
+                  "lineId": "ln_3qkwdlwh",
+                  "product": "Ashgrove Assistant Seat",
+                  "fromRequest": "Ashgrove Assistant seats",
+                  "qty": 400,
+                  "termMonths": 36,
+                  "net": "$275,400.00"
+                },
+                {
+                  "lineId": "ln_0vv3icp3",
+                  "product": "Ashgrove AI Platform",
+                  "fromRequest": "token blocks of the AI platform",
+                  "qty": 120,
+                  "termMonths": 36,
+                  "net": "$547,200.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "review",
+              "reasons": [
+                "The order is $822,600.00, above the $100,000.00 threshold."
+              ]
+            },
+            "policy": [
+              {
+                "ask": "Net 30",
+                "category": "payment_terms",
+                "decision": "allowed",
+                "reason": "Net 30 is within the standard terms."
+              }
+            ],
+            "legalTask": null,
+            "next": []
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_h90ues1t",
+            "title": "ORD-0001",
+            "subtitle": "2 lines",
+            "status": "draft",
+            "facts": [
+              "Net total $822,600.00",
+              "Allowed: Net 30"
+            ],
+            "href": "/quote-to-cash/orders/ord_h90ues1t"
+          }
+        },
+        "ok": true,
+        "atMs": 10
+      }
+    ],
+    "order": {
+      "id": "ord_h90ues1t",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "ashgrove-assistant",
+          "qty": 400,
+          "termMonths": 36,
+          "netMinor": 27540000
+        },
+        {
+          "productId": "ashgrove-ai-platform",
+          "qty": 120,
+          "termMonths": 36,
+          "netMinor": 54720000
+        }
+      ]
+    }
+  }
+}

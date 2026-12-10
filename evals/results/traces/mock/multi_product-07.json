@@ -1,0 +1,302 @@
+{
+  "scenarioId": "multi_product-07",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "multi_product-07",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Veldt Power Cooperative",
+          "industry": "Energy",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "Gateway Hubs",
+            "qty": 20,
+            "optionHints": []
+          },
+          {
+            "productHint": "Edge Sensor Kits",
+            "qty": 120,
+            "optionHints": []
+          },
+          {
+            "productHint": "Compliance Reports Module licenses",
+            "qty": 5,
+            "termMonths": 12,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Veldt Power Cooperative",
+          "account.industry": "Industry: Energy",
+          "account.customerType": "new customer",
+          "lines.0.productHint": "Gateway Hubs",
+          "lines.0.qty": "20 Gateway Hubs",
+          "lines.1.productHint": "Edge Sensor Kits",
+          "lines.1.qty": "120 Edge Sensor Kits",
+          "lines.2.productHint": "Compliance Reports Module licenses",
+          "lines.2.qty": "5 Compliance Reports Module licenses",
+          "lines.2.termMonths": "12 months"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_qlm3dum9 version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 7
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 72.75,
+        "reasoningTokens": 0,
+        "ms": 7
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_qlm3dum9 version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Veldt Power Cooperative (new customer), Energy.",
+        "Line 1: \"Gateway Hubs\", quantity 20, term not stated.",
+        "Line 2: \"Edge Sensor Kits\", quantity 120, term not stated.",
+        "Line 3: \"Compliance Reports Module licenses\", quantity 5, term 12 months.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_kq0t6rmd",
+        "name": "Veldt Power Cooperative",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_85xw2hah",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$95,792.00",
+        "lines": [
+          {
+            "lineId": "ln_agvjwpo5",
+            "product": "Gateway Hub",
+            "fromRequest": "Gateway Hubs",
+            "qty": 20,
+            "termMonths": 0,
+            "net": "$23,000.00"
+          },
+          {
+            "lineId": "ln_8dgzigpy",
+            "product": "Edge Sensor Kit",
+            "fromRequest": "Edge Sensor Kits",
+            "qty": 120,
+            "termMonths": 0,
+            "net": "$33,792.00"
+          },
+          {
+            "lineId": "ln_lu8s0ho8",
+            "product": "Compliance Reports Module",
+            "fromRequest": "Compliance Reports Module licenses",
+            "qty": 5,
+            "termMonths": 12,
+            "net": "$39,000.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "none",
+        "reasons": []
+      },
+      "policy": [],
+      "legalTask": null,
+      "next": []
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_kq0t6rmd",
+        "name": "Veldt Power Cooperative"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 312.75,
+      "reasoning": 0,
+      "total": 1572.75
+    },
+    "latencyMs": 15,
+    "firstToolMs": 5,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_qlm3dum9",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_qlm3dum9 version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Veldt Power Cooperative (new customer), Energy.",
+              "Line 1: \"Gateway Hubs\", quantity 20, term not stated.",
+              "Line 2: \"Edge Sensor Kits\", quantity 120, term not stated.",
+              "Line 3: \"Compliance Reports Module licenses\", quantity 5, term 12 months.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_kq0t6rmd",
+              "name": "Veldt Power Cooperative",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_85xw2hah",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$95,792.00",
+              "lines": [
+                {
+                  "lineId": "ln_agvjwpo5",
+                  "product": "Gateway Hub",
+                  "fromRequest": "Gateway Hubs",
+                  "qty": 20,
+                  "termMonths": 0,
+                  "net": "$23,000.00"
+                },
+                {
+                  "lineId": "ln_8dgzigpy",
+                  "product": "Edge Sensor Kit",
+                  "fromRequest": "Edge Sensor Kits",
+                  "qty": 120,
+                  "termMonths": 0,
+                  "net": "$33,792.00"
+                },
+                {
+                  "lineId": "ln_lu8s0ho8",
+                  "product": "Compliance Reports Module",
+                  "fromRequest": "Compliance Reports Module licenses",
+                  "qty": 5,
+                  "termMonths": 12,
+                  "net": "$39,000.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "none",
+              "reasons": []
+            },
+            "policy": [],
+            "legalTask": null,
+            "next": []
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_85xw2hah",
+            "title": "ORD-0001",
+            "subtitle": "3 lines",
+            "status": "draft",
+            "facts": [
+              "Net total $95,792.00"
+            ],
+            "href": "/quote-to-cash/orders/ord_85xw2hah"
+          }
+        },
+        "ok": true,
+        "atMs": 7
+      }
+    ],
+    "order": {
+      "id": "ord_85xw2hah",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "gateway-hub",
+          "qty": 20,
+          "termMonths": 0,
+          "netMinor": 2300000
+        },
+        {
+          "productId": "edge-sensor-kit",
+          "qty": 120,
+          "termMonths": 0,
+          "netMinor": 3379200
+        },
+        {
+          "productId": "compliance-reports",
+          "qty": 5,
+          "termMonths": 12,
+          "netMinor": 3900000
+        }
+      ]
+    }
+  }
+}

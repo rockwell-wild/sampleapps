@@ -1,0 +1,407 @@
+{
+  "scenarioId": "discount_needs_approval-02",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "discount_needs_approval-02",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Mistral Point Logistics",
+          "industry": "Logistics",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "Pinecrest Analytics seats",
+            "qty": 200,
+            "termMonths": 12,
+            "optionHints": []
+          },
+          {
+            "productHint": "Implementation Package",
+            "qty": 1,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "percent",
+          "percent": 15
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Mistral Point Logistics",
+          "account.industry": "Industry: Logistics",
+          "account.customerType": "new customer",
+          "lines.0.productHint": "Pinecrest Analytics seats",
+          "lines.0.qty": "200 Pinecrest Analytics seats",
+          "lines.0.termMonths": "12 months",
+          "lines.1.productHint": "Implementation Package",
+          "lines.1.qty": "1 Implementation Package",
+          "discountAsk": "15% off"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 0
+    },
+    "message": "Build the quote from deal request dr_3vojxvif version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 7
+      },
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 4
+      },
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 5
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 79.5,
+        "reasoningTokens": 0,
+        "ms": 6
+      }
+    ],
+    "text": "A confirmation card is waiting for you in the chat. Nothing has been done yet.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_3vojxvif version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Mistral Point Logistics (new customer), Logistics.",
+        "Line 1: \"Pinecrest Analytics seats\", quantity 200, term 12 months.",
+        "Line 2: \"Implementation Package\", quantity 1, term not stated.",
+        "Discount ask: 15% off."
+      ],
+      "account": {
+        "id": "acc_z5qo1ci8",
+        "name": "Mistral Point Logistics",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_f4yyjvps",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$35,280.00",
+        "lines": [
+          {
+            "lineId": "ln_t8dms037",
+            "product": "Pinecrest Analytics Seat",
+            "fromRequest": "Pinecrest Analytics seats",
+            "qty": 200,
+            "termMonths": 12,
+            "net": "$17,280.00"
+          },
+          {
+            "lineId": "ln_q7by0jkb",
+            "product": "Implementation Package",
+            "fromRequest": "Implementation Package",
+            "qty": 1,
+            "termMonths": 0,
+            "net": "$18,000.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "none",
+        "reasons": []
+      },
+      "policy": [
+        {
+          "ask": "15% off",
+          "category": "discount",
+          "decision": "needs_approval",
+          "reason": "At 10% or more a discount is reviewed before a contract; check_deal_health shows which approvals it triggers."
+        }
+      ],
+      "legalTask": null,
+      "next": [
+        {
+          "tool": "check_deal_health",
+          "args": {
+            "orderId": "ord_f4yyjvps",
+            "discountPercent": 15
+          },
+          "why": "Preview what the asked discount does to margin and approvals."
+        },
+        {
+          "tool": "adjust_order_pricing",
+          "args": {
+            "orderId": "ord_f4yyjvps",
+            "discountPercent": 15,
+            "reason": "Customer request"
+          },
+          "why": "Propose it for the visitor to confirm."
+        }
+      ]
+    },
+    "pending": [
+      {
+        "kind": "adjust_pricing",
+        "args": {
+          "orderId": "ord_f4yyjvps",
+          "discountBps": 1500,
+          "reason": "Customer request"
+        }
+      }
+    ],
+    "accounts": [
+      {
+        "id": "acc_z5qo1ci8",
+        "name": "Mistral Point Logistics"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1500,
+      "output": 439.5,
+      "reasoning": 0,
+      "total": 1939.5
+    },
+    "latencyMs": 23,
+    "firstToolMs": 5,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_3vojxvif",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_3vojxvif version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Mistral Point Logistics (new customer), Logistics.",
+              "Line 1: \"Pinecrest Analytics seats\", quantity 200, term 12 months.",
+              "Line 2: \"Implementation Package\", quantity 1, term not stated.",
+              "Discount ask: 15% off."
+            ],
+            "account": {
+              "id": "acc_z5qo1ci8",
+              "name": "Mistral Point Logistics",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_f4yyjvps",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$35,280.00",
+              "lines": [
+                {
+                  "lineId": "ln_t8dms037",
+                  "product": "Pinecrest Analytics Seat",
+                  "fromRequest": "Pinecrest Analytics seats",
+                  "qty": 200,
+                  "termMonths": 12,
+                  "net": "$17,280.00"
+                },
+                {
+                  "lineId": "ln_q7by0jkb",
+                  "product": "Implementation Package",
+                  "fromRequest": "Implementation Package",
+                  "qty": 1,
+                  "termMonths": 0,
+                  "net": "$18,000.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "none",
+              "reasons": []
+            },
+            "policy": [
+              {
+                "ask": "15% off",
+                "category": "discount",
+                "decision": "needs_approval",
+                "reason": "At 10% or more a discount is reviewed before a contract; check_deal_health shows which approvals it triggers."
+              }
+            ],
+            "legalTask": null,
+            "next": [
+              {
+                "tool": "check_deal_health",
+                "args": {
+                  "orderId": "ord_f4yyjvps",
+                  "discountPercent": 15
+                },
+                "why": "Preview what the asked discount does to margin and approvals."
+              },
+              {
+                "tool": "adjust_order_pricing",
+                "args": {
+                  "orderId": "ord_f4yyjvps",
+                  "discountPercent": 15,
+                  "reason": "Customer request"
+                },
+                "why": "Propose it for the visitor to confirm."
+              }
+            ]
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_f4yyjvps",
+            "title": "ORD-0001",
+            "subtitle": "2 lines",
+            "status": "draft",
+            "facts": [
+              "Net total $35,280.00",
+              "Needs approval: 15% off"
+            ],
+            "href": "/quote-to-cash/orders/ord_f4yyjvps"
+          }
+        },
+        "ok": true,
+        "atMs": 7
+      },
+      {
+        "name": "check_deal_health",
+        "input": {
+          "orderId": "ord_f4yyjvps",
+          "discountPercent": 15
+        },
+        "output": {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "order": "ORD-0001",
+            "current": {
+              "net": "$35,280.00",
+              "margin": "53.8%",
+              "approval": "No approval needed"
+            },
+            "withDiscount": {
+              "percent": 15,
+              "net": "$29,988.00",
+              "margin": "45.6%",
+              "approval": "Contract needs approval before signing"
+            },
+            "reasons": [
+              "2 lines have a discount of 10% or more."
+            ],
+            "note": "Nothing was changed. To apply it, use adjust_order_pricing, which asks the user to confirm."
+          }
+        },
+        "ok": true,
+        "atMs": 11
+      },
+      {
+        "name": "adjust_order_pricing",
+        "input": {
+          "orderId": "ord_f4yyjvps",
+          "discountPercent": 15,
+          "reason": "Customer request"
+        },
+        "output": {
+          "ok": true,
+          "status": 202,
+          "pending": {
+            "actionId": "act_y88n7fwk",
+            "kind": "adjust_pricing",
+            "summary": "Apply a 15% discount on ORD-0001",
+            "facts": [
+              "2 of 2 lines",
+              "Net $35,280.00 to $29,988.00"
+            ],
+            "expiresAt": "2026-12-10T14:39:46.449Z"
+          },
+          "data": {
+            "awaitingUserConfirmation": true,
+            "actionId": "act_y88n7fwk",
+            "note": "The user must click Confirm in the chat. Do not claim it is done."
+          }
+        },
+        "ok": true,
+        "atMs": 16
+      }
+    ],
+    "order": {
+      "id": "ord_f4yyjvps",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "pinecrest-analytics",
+          "qty": 200,
+          "termMonths": 12,
+          "netMinor": 1728000
+        },
+        {
+          "productId": "implementation-package",
+          "qty": 1,
+          "termMonths": 0,
+          "netMinor": 1800000
+        }
+      ]
+    }
+  }
+}
