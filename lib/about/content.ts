@@ -169,6 +169,7 @@ export const ABOUT: Record<AppId, AboutContent> = {
       "E-signature records a hash, a typed name and optionally a drawn mark, not a certified signature.",
       "Review invites are in-app only: they record the invite, show an email preview and a link, and never send email.",
       "Seed data is generated and fictional. Pricing is generic and not any vendor's schema.",
+      "Ashgrove, the AI platform line (token blocks, committed capacity, assistant seats, an evaluation sprint), is a fictional vendor built from the same pricing primitives. Usage above a token commitment is a contract term billed at list, not something the pricing engine computes.",
       "The assistant is capped in tokens, not dollars. Model prices (in the README) explain the cost of those caps and should be re-checked before relying on a dollar figure.",
     ],
   },

@@ -35,6 +35,7 @@ export const MSA_CLAUSES: Clause[] = [
     body: [
       '{{customerName}} ("Customer") will pay the fees set out in each Order Form in {{currency}}. Invoices are payable {{paymentTerms}} from the invoice date.',
       "Fees are non-cancellable and non-refundable except as expressly stated in this Agreement.",
+      "{{usageTerms}}",
     ],
   },
   {

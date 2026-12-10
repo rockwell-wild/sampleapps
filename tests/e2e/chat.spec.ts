@@ -89,7 +89,7 @@ test.describe("assistant drawer", () => {
     });
     await page.goto("/quote-to-cash/catalog");
     await expect(page.getByRole("list", { name: "Products" }).getByRole("listitem")).toHaveCount(
-      17,
+      21,
     );
     expect(chatRequests).toEqual([]);
     await page.getByTestId("chat-toggle").click();

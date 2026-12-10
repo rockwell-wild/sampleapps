@@ -5,7 +5,7 @@ test("catalog tiles are visible immediately and the whole tile opens the product
 }) => {
   await page.goto("/quote-to-cash/catalog", { waitUntil: "domcontentloaded" });
   const tiles = page.getByRole("list", { name: "Products" }).getByRole("listitem");
-  await expect(tiles).toHaveCount(17);
+  await expect(tiles).toHaveCount(21);
   const tile = tiles.first();
   await tile.scrollIntoViewIfNeeded(); // tiles now lead with art and can be taller than the viewport
   const box = (await tile.boundingBox())!;

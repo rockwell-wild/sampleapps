@@ -24,6 +24,17 @@ describe("selectTools", () => {
     expect(t).toContain("invite_reviewer");
     expect(t).toContain("sign_contract");
   });
+  it("offers the catalog tools when a message names the AI products by a buyer's words", () => {
+    for (const m of [
+      "quote 200 token blocks",
+      "pricing for an LLM platform",
+      "we want copilot seats",
+      "a fine-tuning sprint",
+    ])
+      expect(selectTools([m], [])!, m).toEqual(
+        expect.arrayContaining(["search_catalog", "get_product", "configure_product"]),
+      );
+  });
   it("only the last two visitor messages count", () => {
     const t = selectTools(["amend the contract", "hi", "show my accounts"], [])!;
     expect(t).not.toContain("amend_lines");

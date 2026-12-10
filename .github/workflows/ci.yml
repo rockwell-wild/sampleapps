@@ -5,7 +5,8 @@ on:
     branches: [main, "claude/**"]
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Pinned: on the 26.04 image `playwright install --with-deps` cannot find its font packages.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

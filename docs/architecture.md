@@ -46,6 +46,25 @@ Rule types: `requires`, `excludes`, `requiredIf`, `qty` (min/max, optionally con
 
 The result lists violations and a per-option state. An unselected option is **disabled** when selecting it would introduce a new `requires`, `excludes` or group-max violation, and the state carries the human-readable reasons shown in the UI.
 
+## Catalog and the Ashgrove AI line (`lib/catalog`)
+
+The catalog is data (`lib/catalog/products.ts`), priced only by the engines above. Each product may carry `aliases`, other words a buyer uses for it ("copilot", "LLM"). They are read by catalog search only (`searchProducts`, so `GET /api/v1/catalog/products?query=` and the assistant's `search_catalog`); global search, pricing and rules ignore them.
+
+Ashgrove is a fictional AI platform vendor added for the deal desk work, built only from existing primitives:
+
+| Product                                    | SKU     | Kind                     | Primitives                                                                                   |
+| ------------------------------------------ | ------- | ------------------------ | -------------------------------------------------------------------------------------------- |
+| Ashgrove AI Platform                       | AG-PLAT | configurable, annual     | option adders (edition, model tier, deployment, data controls, modules), rules, volume tiers |
+| Ashgrove Committed Capacity                | AG-CAP  | ramp, annual (36 months) | quantity ramp 50%, 75%, 100%; rebate on annual spend at or above $250,000                    |
+| Ashgrove Assistant Seat                    | AG-SEAT | standalone, annual       | volume tiers at 50, 250, 1,000; launch promotion for new customers on 12 months or more      |
+| Ashgrove Evaluation and Fine-tuning Sprint | AG-EVAL | one-time service         | list price only                                                                              |
+
+The platform's unit is a token block of 10 million tokens. Its rules: zero data retention and regional residency require Enterprise; Enterprise includes SSO and SCIM (`includes`, price waived); Dedicated capacity requires Enterprise and at least 200 blocks; Priority throughput is excluded with Dedicated capacity; Team is limited to 100 blocks. All-units volume tiers apply at 100, 500 and 2,000 blocks. Three presets (Startup pilot, Mid-market rollout, Regulated enterprise) are rules-valid at the default quantity, and every preset and sample keeps margin at list between 55% and 80% (`tests/unit/catalog-ashgrove.test.ts`, which also pins each sample's trace in a snapshot).
+
+**Overage is a contract term, not a price.** The platform and Committed Capacity are marked `usageCommitted`. The MSA's Fees clause has a `{{usageTerms}}` variable: when any line is a usage commitment it states that usage above the committed quantity is billed monthly in arrears at the then-current list rate and that Order Form discounts do not apply to it; otherwise it states that the fees are not based on usage. The engine never prices overage.
+
+**Seed data is unchanged.** Generated orders pick from the products that existed before the Ashgrove line (`lib/orders/sample-lines.ts`), so every seeded order, report and the tests that read them stay the same.
+
 ## API
 
 `POST /api/v1/contracts/:id/renewal` (optional `upliftAnnualBps`, 0 to 2000) starts a renewal quote from an active master contract: `lib/orders/renewal.ts` turns its active, term based assets into lines at their current quantity and configuration, a draft order is stored with `renewsContractId`, and the cross-links in `/api/v1/related` are derived from that key. One open renewal per contract (`renewal_in_progress`), nothing to renew gives `nothing_to_renew`. The renewal starts the day the current term ends (`startsOn` on the order: the latest `termEnd` of the renewed assets, or today if that has passed; term ends are exclusive, so there is no gap and no overlap), and its contract takes effect then. With mixed term lengths every line starts at the latest end. Signing the renewal stamps `renewedByContractId` on the renewed contract, which then refuses another renewal with `already_renewed` and offers "Open the renewal" instead of Renew.

@@ -11,7 +11,8 @@ const GROUPS: Record<string, { words: RegExp; tools: string[] }> = {
     tools: ["create_account", "get_account", "update_account"],
   },
   catalog: {
-    words: /\b(catalog|products?|pric\w*|quote|seats?|licen[cs]es?|discounts?|configure|tiers?)\b/i,
+    words:
+      /\b(catalog|products?|pric\w*|quote|seats?|licen[cs]es?|discounts?|configure|tiers?|ai|llms?|tokens?|models?|copilots?|inference|capacity|fine-?tun\w*|evals?)\b/i,
     tools: ["search_catalog", "get_product", "configure_product", "price_line"],
   },
   order: {
