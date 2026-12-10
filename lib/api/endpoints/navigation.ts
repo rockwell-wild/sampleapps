@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
+import { navigation } from "@/lib/api/responses/setup";
 import { deleteRecord, getRecord, listRecords, putRecord } from "@/lib/data/records";
 import {
   EMPTY_NAV,
@@ -36,6 +37,7 @@ export const getNavigation = defineEndpoint({
   name: "admin.navigation.get",
   method: "GET",
   path: "/api/v1/admin/navigation",
+  output: navigation,
   async run(ctx) {
     return json(await current(ctx));
   },
@@ -47,6 +49,7 @@ export const putNavigation = defineEndpoint({
   name: "admin.navigation.put",
   method: "PUT",
   path: "/api/v1/admin/navigation",
+  output: navigation,
   input: z.strictObject({
     order: z.array(key).max(40),
     hidden: z.array(key).max(40),
@@ -75,6 +78,7 @@ export const resetNavigation = defineEndpoint({
   name: "admin.navigation.reset",
   method: "DELETE",
   path: "/api/v1/admin/navigation",
+  output: navigation,
   async run(ctx) {
     await deleteRecord(ctx, "navcfg", ID);
     return json(await current(ctx));

@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
 import { notFound } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
+import { syncPreview, syncSent } from "@/lib/api/responses/setup";
 import type { Contract } from "@/lib/contracts/types";
 import { getRecord, listRecords, todayIso } from "@/lib/data/records";
 import {
@@ -39,6 +40,7 @@ export const previewOrderSync = defineEndpoint({
   name: "orders.syncPreview",
   method: "GET",
   path: "/api/v1/orders/:id/sync",
+  output: syncPreview,
   async run(ctx) {
     return json({ ...(await load(ctx, ctx.params.id!)), auth: AUTH_EXAMPLE });
   },
@@ -49,6 +51,7 @@ export const sendOrderSync = defineEndpoint({
   name: "orders.sync",
   method: "POST",
   path: "/api/v1/orders/:id/sync",
+  output: syncSent,
   input: z.strictObject({
     targets: z
       .array(z.enum(["crm", "erp"]))

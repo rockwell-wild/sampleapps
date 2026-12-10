@@ -114,4 +114,4 @@ export const AUTH_EXAMPLE = {
   },
   idempotency:
     "Both calls are upserts keyed by the order id, so retrying never duplicates a record.",
-} as const;
+};
