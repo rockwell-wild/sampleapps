@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { apiCsp, cspHeaderName, familyTreeCsp, staticCsp } from "./lib/csp";
+import { REPORTING_ENDPOINTS, apiCsp, cspHeaderName, familyTreeCsp, staticCsp } from "./lib/csp";
 
 /**
  * Content-Security-Policy is enforced on every route (policies in lib/csp.ts). Every path starts with
@@ -16,7 +16,12 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Set only in Vercel builds. The BotID client loads a challenge script from a path that exists
   // only on Vercel, so it must never run in local or CI builds (the chat request would never be sent).
-  env: { NEXT_PUBLIC_BOTID: process.env.VERCEL ? "1" : "0" },
+  env: {
+    NEXT_PUBLIC_BOTID: process.env.VERCEL ? "1" : "0",
+    // Inlined into proxy.ts too, so its nonce policy uses the same header name as the rules below,
+    // which are fixed at build time (lib/csp.ts, cspHeaderName).
+    CSP_REPORT_ONLY: process.env.CSP_REPORT_ONLY === "1" ? "1" : "0",
+  },
   async headers() {
     return [
       {
@@ -37,7 +42,15 @@ const nextConfig: NextConfig = {
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
         ],
       },
-      { source: ALL_PATHS, headers: [{ key: cspHeaderName(), value: staticCsp }] },
+      {
+        source: ALL_PATHS,
+        headers: [
+          { key: cspHeaderName(), value: staticCsp },
+          // Names the endpoint `report-to csp` refers to. The Family Tree policy has no `report-to`, so
+          // the header is inert there.
+          { key: "Reporting-Endpoints", value: REPORTING_ENDPOINTS },
+        ],
+      },
       {
         source: "/api/:path*",
         headers: [

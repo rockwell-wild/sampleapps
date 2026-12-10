@@ -44,7 +44,56 @@ test.describe("Family Tree Builder", () => {
     expect(csp).toContain("connect-src 'self'");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("form-action 'self'");
+    // Violation reports would leave the browser: the Family Tree's policy names no report endpoint.
+    expect(csp).not.toMatch(/report-(uri|to)/);
     expect(res.headers()["referrer-policy"]).toBe("no-referrer");
+  });
+
+  test("prints the tree as an image (no HTML is built from names), without a request or a violation", async ({
+    page,
+  }) => {
+    const sent: string[] = [];
+    const violations: string[] = [];
+    await page.addInitScript(() => {
+      const w = window as unknown as { __printed: number };
+      w.__printed = 0;
+      window.print = () => {
+        w.__printed++;
+      };
+    });
+    await open(page);
+    page.on("request", (r) => sent.push(`${r.url()} ${r.postData() ?? ""}`));
+    page.on("console", (m) => {
+      if (/content security policy/i.test(m.text())) violations.push(m.text());
+    });
+    // A name that would be markup if it were ever parsed as HTML.
+    await page.getByRole("button", { name: "Add person" }).click();
+    await page
+      .getByLabel("Given name(s)")
+      .first()
+      .fill(`<img src=x onerror="window.__xss=1">${MARKER}`);
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Print / PDF" }).click();
+    const sheet = page.locator("img#print-sheet");
+    await expect(sheet).toHaveAttribute("src", /^blob:/);
+    await expect(sheet).toHaveAttribute("alt", /^Family tree/);
+    await expect
+      .poll(() => sheet.evaluate((i: HTMLImageElement) => i.naturalWidth))
+      .toBeGreaterThan(0);
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __printed: number }).__printed))
+      .toBe(1);
+    expect(
+      await page.evaluate(() => (window as unknown as { __xss?: number }).__xss),
+    ).toBeUndefined();
+
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+    await expect(sheet).toHaveCount(0);
+    // The page's own prefetches and analytics may run meanwhile; none of them carries the tree.
+    expect(sent.filter((r) => decodeURIComponent(r).includes(MARKER))).toEqual([]);
+    expect(violations).toEqual([]);
   });
 
   for (const scheme of ["light", "dark"] as const) {
