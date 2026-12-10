@@ -127,7 +127,7 @@ A developer panel that shows every API call as it happens: method, path, status 
 
 **How calls get into the log**
 
-- UI calls all go through one fetch wrapper (`apiFetch`). It stamps a client request id, which the server echoes back in `x-request-id` (the logged id is the server's, so server and client logs correlate), and reads the server handler time from the `Server-Timing` response header.
+- UI calls all go through one fetch wrapper (`apiFetch`). It stamps a client request id, which the server echoes back in `x-request-id` (the logged id is the server's, so server and client logs correlate), and reads the server handler time from the `Server-Timing` response header. The server keeps a client id only if it is plain and short (`lib/api/request-id.ts`: at most 64 letters, digits, `.`, `_` or `-`) and mints a fresh one otherwise. The `x-api-source` header the wrapper sends is for the API panel's copy-as-curl only: over HTTP every change is attributed to the UI, and only the assistant's in-process path (`invoke`) records `chatbot`. Per-IP limits read `x-vercel-forwarded-for` on Vercel and nothing a client can set; off Vercel they fall back to `x-real-ip` and `x-forwarded-for`, which is only safe behind a proxy that overwrites them.
 - Server-initiated calls (the assistant's tools) run the same handlers in-process through `invoke()`, which returns the same event shape. The chat stream hands those events to the browser, which pushes them into the log with `source: "chatbot"`. Nothing special is needed on the panel side.
 - Bodies over 64 KB are replaced by a small marker with a preview, and the log is a 300-entry ring buffer.
 

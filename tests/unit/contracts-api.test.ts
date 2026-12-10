@@ -468,19 +468,35 @@ describe("server-side tracked edits (the chatbot path)", () => {
       authorKind: "user",
     });
 
-    const bot = await suggest(
+    // A browser cannot claim to be the assistant (review finding P3-6): the header is ignored.
+    const spoof = await suggest(
       c.id,
-      { find: "Each party will protect", replace: "Each party shall protect" },
+      { find: "in a professional manner", replace: "in a workmanlike manner" },
       { "x-api-source": "chatbot" },
     );
-    expect(bot.body.contract.changeMeta[bot.body.changeId]).toMatchObject({
+    expect(spoof.status).toBe(201);
+    expect(spoof.body.contract.changeMeta[spoof.body.changeId]).toMatchObject({
+      author: "You",
+      authorKind: "user",
+    });
+    // The assistant's own path runs in process, through invoke.
+    const { invoke } = await import("@/lib/api/endpoint");
+    const { getStore } = await import("@/lib/store");
+    const sid = cookie.slice(4).split(".")[0]!;
+    const bot = (
+      await invoke(
+        ep.suggestEdit,
+        { requestId: "r-bot", sid, ip: "203.0.113.5", store: getStore(), params: { id: c.id } },
+        { find: "Each party will protect", replace: "Each party shall protect" },
+      )
+    ).result.body as any;
+    expect(bot.contract.changeMeta[bot.changeId]).toMatchObject({
       author: "Assistant",
       authorKind: "assistant",
     });
-    expect(bot.body.contract.version).toBe(3);
 
-    const after = parseDoc(bot.body.contract.doc);
-    expect(listChanges(after)).toHaveLength(2);
+    const after = parseDoc(bot.contract.doc);
+    expect(listChanges(after)).toHaveLength(3);
     expect(docText(after, "final")).toContain("Fees are cancellable");
     expect(docText(after, "original")).toContain("Fees are non-cancellable");
   });
