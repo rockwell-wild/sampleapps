@@ -109,3 +109,36 @@ test("sheet: group the selected lines, name it, then ungroup", async ({ page }) 
   await expect(page.getByTestId("group-header")).toHaveCount(0);
   await expect(page.getByTestId("line-grip")).toHaveCount(0);
 });
+
+test("order page: groups fold, lines reorder by drag and by button, selected lines group", async ({
+  page,
+}) => {
+  const id = await sheet(page);
+  await page.goto(`/quote-to-cash/orders/${id}`);
+  const cards = page.getByTestId("order-line");
+  await expect(cards).toHaveCount(3);
+  const label = page.getByTestId("line-group-label");
+  await expect(label).toContainText("Workspace bundle");
+
+  // fold the bundle: its two lines leave, the mat stays
+  await label.getByRole("button").click();
+  await expect(cards).toHaveCount(1);
+  await label.getByRole("button").click();
+  await expect(cards).toHaveCount(3);
+
+  // drag the mat just above the chair (neighbours, so both stay in view for the whole drag)
+  const order = () =>
+    page.request
+      .get(`/api/v1/orders/${id}`)
+      .then((r) => r.json())
+      .then((o) => o.lines.map((l: { productId: string }) => l.productId));
+  await cards
+    .filter({ hasText: "Altis Desk Mat" })
+    .getByTestId("order-line-grip")
+    .dragTo(cards.nth(1), { targetPosition: { x: 40, y: 8 } });
+  await expect.poll(order).toEqual(["altis-desk", "altis-desk-mat", "altis-chair"]);
+
+  // and back down with the button
+  await page.getByRole("button", { name: "Move Altis Desk Mat down" }).click();
+  await expect.poll(order).toEqual(["altis-desk", "altis-chair", "altis-desk-mat"]);
+});
