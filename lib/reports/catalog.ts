@@ -263,6 +263,15 @@ export function allSources(objects: ObjectDef[]): SourceMeta[] {
   ];
 }
 
+/**
+ * An order's money in USD, converted line by line and then summed, the same way the lines report
+ * converts. Converting the order's sum once instead would round differently, so the orders,
+ * contracts and accounts reports could disagree with the lines report by a cent per line.
+ */
+type LinePricing = Order["lines"][number]["pricing"];
+const orderUsd = (o: Order, pick: (p: LinePricing) => number) =>
+  sum(o.lines.map((l) => toUsdMinor(pick(l.pricing), o.currency)));
+
 /** One row per record, with the money converted to USD and the status in words. */
 export function buildRows(id: string, d: ReportData): Row[] {
   const acct = new Map(d.accounts.map((a) => [a.id, a]));
@@ -275,10 +284,9 @@ export function buildRows(id: string, d: ReportData): Row[] {
   switch (id) {
     case "orders":
       return d.orders.map((o) => {
-        const usd = (n: number) => toUsdMinor(n, o.currency);
-        const list = usd(sum(o.lines.map((l) => listOf(l.pricing))));
-        const net = usd(sum(o.lines.map((l) => l.pricing.netTotalMinor)));
-        const cost = usd(sum(o.lines.map((l) => l.pricing.costTotalMinor)));
+        const list = orderUsd(o, listOf);
+        const net = orderUsd(o, (p) => p.netTotalMinor);
+        const cost = orderUsd(o, (p) => p.costTotalMinor);
         return {
           number: o.number,
           ...who(o.accountId),
@@ -334,7 +342,7 @@ export function buildRows(id: string, d: ReportData): Row[] {
           effective: day(c.effectiveDate),
           created: day(c.createdAt),
           version: c.version,
-          net: o ? toUsdMinor(sum(o.lines.map((l) => l.pricing.netTotalMinor)), o.currency) : 0,
+          net: o ? orderUsd(o, (p) => p.netTotalMinor) : 0,
         };
       });
     case "amendments":
@@ -368,7 +376,7 @@ export function buildRows(id: string, d: ReportData): Row[] {
       const open = new Map<string, number>();
       const count = new Map<string, number>();
       for (const o of d.orders) {
-        const net = toUsdMinor(sum(o.lines.map((l) => l.pricing.netTotalMinor)), o.currency);
+        const net = orderUsd(o, (p) => p.netTotalMinor);
         const m = o.contractId ? won : open;
         m.set(o.accountId, (m.get(o.accountId) ?? 0) + net);
         count.set(o.accountId, (count.get(o.accountId) ?? 0) + 1);
