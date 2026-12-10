@@ -217,3 +217,35 @@ describe("report validation", () => {
       expect(buildRows(id, EMPTY_DATA)).toEqual([]);
   });
 });
+
+describe("money in USD (review finding P3-11)", () => {
+  // Two EUR lines of 5 cents: each converts to 5 US cents, while their 10 cent sum converts to 11.
+  const line = (id: string) => ({
+    id,
+    productId: "pinecrest-analytics",
+    productName: "Pinecrest Analytics",
+    sku: "PA",
+    qty: 1,
+    termMonths: 12,
+    pricing: { grossListMinor: 5, netTotalMinor: 5, costTotalMinor: 5 },
+  });
+  const o = {
+    id: "ord_aaaaaaaa",
+    number: "ORD-0001",
+    accountId: "acc_aaaaaaaa",
+    ownerId: "u_mgr",
+    currency: "EUR",
+    contractId: "ctr_aaaaaaaa",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    lines: [line("l1"), line("l2")],
+  };
+  const data = { ...EMPTY_DATA, orders: [o] } as unknown as typeof EMPTY_DATA;
+  const net = (id: string) => buildRows(id, data).reduce((a, r) => a + Number(r.net), 0);
+
+  it("the orders report agrees with the lines report to the cent (contracts and accounts use the same helper)", () => {
+    expect(net("lines")).toBe(10);
+    expect(net("orders")).toBe(10);
+    const rows = buildRows("orders", data);
+    expect(rows[0]).toMatchObject({ list: 10, net: 10, cost: 10 });
+  });
+});

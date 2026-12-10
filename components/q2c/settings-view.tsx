@@ -5,6 +5,8 @@ import { useId, useState } from "react";
 import { Download, Globe, Handshake, RotateCcw, Table2 } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { DevicesCard } from "@/components/q2c/workspace/devices-card";
+import { useWorkspace } from "@/components/q2c/workspace/use-workspace";
+import { useAccess } from "@/components/q2c/access/use-access";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api/client";
 import { updateSettings, useSettings, type Settings } from "@/lib/q2c/settings";
@@ -115,6 +117,8 @@ const SHORTCUTS: Array<[string, string]> = [
 
 export function SettingsView() {
   const s = useSettings();
+  const { can, why } = useAccess();
+  const shared = useWorkspace((w) => w.shared);
   const push = useToasts((t) => t.push);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -176,7 +180,9 @@ export function SettingsView() {
   async function resetAll() {
     if (
       !window.confirm(
-        "Reset to blank? This deletes every record in your session, including the example data. Other visitors are not affected.",
+        shared
+          ? "Reset to blank? This deletes every record in this shared workspace, including the example data, on every device that has joined it."
+          : "Reset to blank? This deletes every record in your session, including the example data. Other visitors are not affected.",
       )
     )
       return;
@@ -350,7 +356,11 @@ export function SettingsView() {
         </Card>
         <Card
           title="Reset to blank"
-          hint="Deletes every record in your session, including the example data, and starts empty. Other visitors are not affected. Export first if you want a copy."
+          hint={
+            shared
+              ? "Deletes every record in this shared workspace, on every device that has joined it, and starts empty. Export first if you want a copy."
+              : "Deletes every record in your session, including the example data, and starts empty. Other visitors are not affected. Export first if you want a copy."
+          }
         >
           <div>
             <Button
@@ -358,6 +368,11 @@ export function SettingsView() {
               size="sm"
               onClick={() => void resetAll()}
               disabled={resetting}
+              blockedReason={
+                shared && !can("setup:manage")
+                  ? `${why("setup:manage")} On a shared workspace a reset clears every device, so it needs a System Administrator.`
+                  : undefined
+              }
               data-testid="reset-blank"
             >
               <RotateCcw aria-hidden className="size-4" />

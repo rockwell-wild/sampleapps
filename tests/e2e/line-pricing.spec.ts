@@ -116,7 +116,9 @@ test("ramp by quarter with a period discount, and quarterly billing", async ({ p
   const dlg = page.getByRole("dialog", { name: /Tidewell Growth/ });
 
   await dlg.getByLabel("Set the ramp").selectOption("quarterly");
-  await expect(dlg.getByRole("row")).toHaveCount(13); // header plus 12 quarters
+  await expect(
+    dlg.getByRole("region", { name: "Ramp periods, scrollable" }).getByRole("row"),
+  ).toHaveCount(13); // header plus 12 quarters
   await dlg.getByLabel("Y3 Q4 extra discount (%)").fill("25");
   await expect(dlg.getByText(/Period discounts \(1 of 12 periods\)/)).toBeVisible();
   await expect(dlg.getByText(/needs approval/).first()).toBeVisible();

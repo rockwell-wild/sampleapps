@@ -144,3 +144,60 @@ test("order page: groups fold, lines reorder by drag and by button, selected lin
   await page.getByRole("button", { name: "Move Altis Desk Mat down" }).click();
   await expect.poll(order).toEqual(["altis-desk", "altis-chair", "altis-desk-mat"]);
 });
+
+/** What another device of a shared workspace does: regroup the order behind this page's back. */
+async function changeElsewhere(page: Page, id: string) {
+  const o = await (await page.request.get(`/api/v1/orders/${id}`)).json();
+  const r = await page.request.patch(`/api/v1/orders/${id}/arrange`, {
+    data: {
+      order: o.lines.map((l: { id: string }) => l.id),
+      groups: { [o.lines[2].id]: "Changed elsewhere" },
+      rev: o.rev,
+    },
+  });
+  expect(r.status()).toBe(200);
+}
+const productIds = (page: Page, id: string) =>
+  page.request
+    .get(`/api/v1/orders/${id}`)
+    .then((r) => r.json())
+    .then((o) => o.lines.map((l: { productId: string }) => l.productId));
+const CONFLICT = /changed elsewhere, so this change was not applied/;
+
+test("order page: a move from an out-of-date view is refused, the latest order shows, and a retry works", async ({
+  page,
+}) => {
+  const id = await sheet(page);
+  await page.goto(`/quote-to-cash/orders/${id}`);
+  await expect(page.getByTestId("order-line")).toHaveCount(3);
+  await changeElsewhere(page, id);
+
+  await page.getByRole("button", { name: "Move Altis Desk Mat up" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: CONFLICT })).toBeVisible();
+  // nothing moved, and the other device's change is now on screen instead of being undone
+  expect(await productIds(page, id)).toEqual(["altis-desk", "altis-chair", "altis-desk-mat"]);
+  await expect(
+    page.getByTestId("line-group-label").filter({ hasText: "Changed elsewhere" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Move Altis Desk Mat up" }).click();
+  await expect
+    .poll(() => productIds(page, id))
+    .toEqual(["altis-desk", "altis-desk-mat", "altis-chair"]);
+  await expect(page.getByText(CONFLICT)).toHaveCount(0);
+});
+
+test("sheet: a move from an out-of-date view is refused and the latest order shows", async ({
+  page,
+}) => {
+  const id = await sheet(page);
+  await changeElsewhere(page, id);
+  const mat = page.getByRole("row").filter({ hasText: "Altis Desk Mat" });
+  await mat.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Move up" }).click();
+  await expect(page.getByText(CONFLICT)).toBeVisible();
+  expect(await productIds(page, id)).toEqual(["altis-desk", "altis-chair", "altis-desk-mat"]);
+  await expect(
+    page.getByTestId("group-header").filter({ hasText: "Changed elsewhere" }),
+  ).toBeVisible();
+});
