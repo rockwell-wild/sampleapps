@@ -218,7 +218,7 @@ describe("tools, streaming and server-held history", () => {
       status: 201,
       source: "chatbot",
     });
-    expect(log.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(log!.id).toMatch(/^[0-9a-f-]{36}$/);
     // transient: not stored in the conversation
     const hist = (await api(ep.chatHistory, "GET", "/api/v1/chat/history")).body.messages;
     expect(JSON.stringify(hist)).not.toContain("data-apilog");
