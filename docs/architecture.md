@@ -536,5 +536,6 @@ A privacy-first family tree app. **Everything runs in the browser.** There is no
 
 1. Import the repo in Vercel (framework preset Next.js, `vercel.json` pins it).
 2. Add Upstash Redis from the Marketplace, and set `SESSION_SECRET` and `GROQ_API_KEY`.
+   Functions run in the region `vercel.json` names (`sfo1`, San Francisco), which must sit next to the Redis database (`us-west-1` here). A request makes about seven Redis round trips, so a cross-country hop adds roughly 400 ms to every API call. If the database lives elsewhere, change `regions` to match.
 3. Optional: a Vercel WAF rate-limit rule on `/api/chat` as a second layer.
 4. Check the preview: tour, a quote-to-cash run, one assistant message, the family tree.
