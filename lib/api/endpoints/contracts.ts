@@ -5,6 +5,7 @@ import type { Account } from "@/lib/accounts/schema";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
 import { assertOwner, need } from "@/lib/access/enforce";
+import { appendAudit, appendStatus } from "@/lib/contracts/trail";
 import {
   auditEvent,
   contractCount,
@@ -128,7 +129,7 @@ async function commit(
         comments: listCommentAnchors(node).length,
       },
     ],
-    audit: [...c.audit, auditEvent(auditType, `Version ${n}: ${note}`, author, t)],
+    audit: appendAudit(c.audit, auditEvent(auditType, `Version ${n}: ${note}`, author, t)),
     rev: c.rev + 1,
     updatedAt: t,
   };
@@ -340,16 +341,16 @@ export const transitionContract = defineEndpoint({
               r.id === reviewer.id ? { ...r, status: "approved", approvedAt: t } : r,
             )
           : c.reviewers,
-      history: [...c.history, { at: t, from: c.status, to, by }],
-      audit: [
-        ...c.audit,
+      history: appendStatus(c.history, { at: t, from: c.status, to, by }),
+      audit: appendAudit(
+        c.audit,
         auditEvent(
           "status_changed",
           `${c.status} to ${to}${skippedApproval ? ` (${skippedApproval})` : ""}`,
           by,
           t,
         ),
-      ],
+      ),
       rev: c.rev + 1,
       updatedAt: t,
     };
@@ -497,13 +498,13 @@ export const inviteReviewer = defineEndpoint({
       status: "in_review",
       reviewers: [...existing, reviewer],
       history: moving
-        ? [...c.history, { at: t, from: "draft", to: "in_review", by: "You" }]
+        ? appendStatus(c.history, { at: t, from: "draft", to: "in_review", by: "You" })
         : c.history,
-      audit: [
-        ...c.audit,
+      audit: appendAudit(
+        c.audit,
         auditEvent("reviewer_invited", `Invited ${reviewer.name} (${reviewer.email})`, "You", t),
         ...(moving ? [auditEvent("status_changed", "draft to in_review", "You", t)] : []),
-      ],
+      ),
       rev: c.rev + 1,
       updatedAt: t,
     };
