@@ -2,6 +2,7 @@ import "server-only";
 import type { Store } from "@/lib/store";
 import { SESSION_TTL_SECONDS } from "@/lib/session/sign";
 import { newId } from "@/lib/data/records";
+import { INJECTION_SIGNALS, type InjectionSignal } from "./injection";
 import { dealRequestSchema, type DealRequest, type DroppedField } from "./request";
 
 /**
@@ -25,6 +26,8 @@ export interface StoredRequest {
   dropped: DroppedField[];
   /** "extracted" until the visitor edits it. */
   source: "extracted" | "edited";
+  /** Instruction-like text found in the pasted email (names only, never the text). Shown in the run viewer. */
+  signals?: InjectionSignal[];
 }
 
 export type RequestLookup =
@@ -47,8 +50,9 @@ export async function saveRequest(
   sid: string,
   request: DealRequest,
   dropped: DroppedField[],
-  now: Date = new Date(),
+  opts: { signals?: InjectionSignal[]; now?: Date } = {},
 ): Promise<StoredRequest> {
+  const now = opts.now ?? new Date();
   const all = await store.hgetall(key(sid));
   const recs = Object.values(all)
     .map(parse)
@@ -67,6 +71,7 @@ export async function saveRequest(
     request: dealRequestSchema.parse(request),
     dropped,
     source: "extracted",
+    signals: (opts.signals ?? []).filter((x) => INJECTION_SIGNALS.includes(x)),
   };
   await store.hset(key(sid), { [rec.id]: JSON.stringify(rec) });
   await store.expire(key(sid), SESSION_TTL_SECONDS);

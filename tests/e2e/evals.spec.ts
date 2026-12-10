@@ -60,8 +60,13 @@ test("the evals page shows the run, the scorers, the models and every scenario",
     .click();
   await expect(page).toHaveURL(/\/evals\/traces\/mock\/target_total-01$/);
   await expect(page.getByTestId("trace-scores")).toContainText("price_exact");
-  await expect(page.getByTestId("trace-tools")).toContainText("build_quote_from_request");
-  await page.getByText("Input and output").first().click();
+  // The same run viewer visitors use for their own replies.
+  await expect(page.getByTestId("run-summary")).toContainText("Scripted test model");
+  const tool = page.locator('[data-testid="run-tool"][data-tool="build_quote_from_request"]');
+  await tool.getByRole("button").first().click();
+  await expect(tool.getByTestId("run-api-calls")).toContainText("/api/v1/orders");
+  await tool.getByTestId("run-api-calls").getByRole("button").first().click();
+  await expect(tool.getByRole("button", { name: "Copy as cURL" }).first()).toBeVisible();
   await axe(page, "trace");
 });
 
@@ -86,6 +91,8 @@ test.describe("phone", () => {
     await axe(page, "scenario phone");
     await page.goto("/quote-to-cash/evals/traces/mock/messy_thread-01");
     await expect(page.getByTestId("trace-scores")).toBeVisible();
+    await page.getByTestId("run-tool").first().getByRole("button").first().click();
+    await page.getByTestId("run-api-calls").getByRole("button").first().click();
     await noSideScroll(page);
     await axe(page, "trace phone");
   });

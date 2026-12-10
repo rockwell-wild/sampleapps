@@ -2,6 +2,7 @@ import { createUIMessageStreamResponse } from "ai";
 import { requestIdFrom } from "@/lib/api/request-id";
 import { countMessage, messagesLeft } from "@/lib/api/endpoints/chat";
 import { admit, Refusal } from "@/lib/chat/guard";
+import { mockModelEnabled } from "@/lib/chat/config";
 import { getChatModel } from "@/lib/chat/model";
 import { friendly, runChatTurn } from "@/lib/chat/turn";
 import { otherMethods } from "@/lib/api/routes";
@@ -52,6 +53,7 @@ export async function POST(req: Request): Promise<Response> {
       message,
       context,
       model,
+      traceModel: mockModelEnabled() ? "mock" : undefined,
       settle: (tokens) => reservation.settle(tokens),
       signal: req.signal,
     });

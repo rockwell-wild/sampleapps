@@ -5,6 +5,9 @@ import { create } from "zustand";
 /** Width of the assistant drawer; the page and the API panel make room for it. */
 export const CHAT_WIDTH = 420;
 
+/** Below the `sm` breakpoint the drawer covers the whole screen, so it behaves as a modal there. */
+export const FULL_SCREEN = "(max-width: 639.98px)";
+
 interface ChatUi {
   open: boolean;
   /** Mounted once opened so the conversation survives closing the drawer. */

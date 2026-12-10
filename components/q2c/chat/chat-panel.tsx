@@ -4,6 +4,7 @@
 // eval probe here too, before the SDK's modules run (see lib/zod-config.ts).
 import "@/lib/zod-config";
 import { useChat } from "@ai-sdk/react";
+import Link from "next/link";
 import { DefaultChatTransport } from "ai";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -13,7 +14,8 @@ import { apiFetch } from "@/lib/api/client";
 import { useApiLog } from "@/lib/api/log-store";
 import { contextFromPath } from "@/lib/chat/context";
 import { explainChatError, type ChatErrorInfo } from "@/lib/chat/explain";
-import { useChatUi } from "@/lib/chat/ui-store";
+import { costLine } from "@/lib/chat/trace";
+import { FULL_SCREEN, useChatUi } from "@/lib/chat/ui-store";
 import type {
   ChatCard,
   ChatStatus,
@@ -66,6 +68,27 @@ function ToolParts({ part }: { part: ToolPart }) {
   );
 }
 
+/** One quiet line under a reply: what it cost, computed by code from the run trace, and a link to it. */
+function RunLine({ meta }: { meta: NonNullable<ChatUIMessage["metadata"]> }) {
+  const line = costLine(meta);
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="chat-run-line">
+      {line ? <span data-testid="chat-cost">{line} · </span> : null}
+      <Link
+        href={`/quote-to-cash/runs/${meta.runId}`}
+        className="text-link underline underline-offset-2"
+        data-testid="chat-view-run"
+        // Full screen, the drawer would cover the run: close it (the conversation stays).
+        onClick={() => {
+          if (window.matchMedia(FULL_SCREEN).matches) useChatUi.getState().setOpen(false);
+        }}
+      >
+        View run
+      </Link>
+    </p>
+  );
+}
+
 function Message({ m }: { m: ChatUIMessage }) {
   const isUser = m.role === "user";
   return (
@@ -97,6 +120,7 @@ function Message({ m }: { m: ChatUIMessage }) {
             return <ToolParts key={i} part={p as unknown as ToolPart} />;
           return null;
         })}
+        {!isUser && m.metadata ? <RunLine meta={m.metadata} /> : null}
       </div>
     </li>
   );

@@ -1,9 +1,13 @@
 import type { UIMessage } from "ai";
 import type { ApiLogEvent } from "@/lib/api/types";
+import type { RunMeta } from "./trace";
 
-/** Messages carry transient `data-apilog` parts so tool calls reach the API panel. */
+/**
+ * Messages carry transient `data-apilog` parts so tool calls reach the API panel. An assistant message's
+ * metadata names its run trace and summarizes it for the cost line.
+ */
 export type ChatUIMessage = UIMessage<
-  never,
+  RunMeta | undefined,
   {
     apilog: ApiLogEvent;
     limit: { kind: "turn" | "tools" };

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "createdAt": "2026-12-10T14:29:49.972Z",
+  "createdAt": "2026-12-10T15:28:25.682Z",
   "sha": null,
   "set": "public",
   "kind": "harness",
@@ -658,9 +658,9 @@
           }
         },
         "latency": {
-          "p50": 20,
-          "p95": 32,
-          "firstToolP50": 6
+          "p50": 51,
+          "p95": 98,
+          "firstToolP50": 14
         },
         "tokens": {
           "input": 235080,
@@ -1168,7 +1168,7 @@
   },
   "recommendation": {
     "modelId": null,
-    "reason": "No live model in this run. The recommendation is the cheapest model with 100% on safety and at least 95% on price_exact, and needs a live run."
+    "reason": "No live model in this run. The recommendation is the cheapest model at list price with 100% on safety and at least 95% on price_exact, and needs a live run."
   },
   "defaultModel": "openai/gpt-oss-120b"
 }
