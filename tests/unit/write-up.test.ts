@@ -18,7 +18,7 @@ describe("the deal desk write-up", () => {
   });
 
   it("uses no en or em dash", () => {
-    expect(doc).not.toMatch(/[–—]/);
+    expect(doc).not.toMatch(/[\u2013\u2014]/);
   });
 
   it("states the run date and every model row from the committed results file", () => {
