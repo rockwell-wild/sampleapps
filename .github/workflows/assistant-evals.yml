@@ -1,0 +1,49 @@
+name: Assistant evals
+# The fixed assistant cases in evals/assistant against the real model (see docs/architecture.md,
+# "Assistant evals"). Weekly and on demand, never on pull requests: each run spends provider tokens.
+on:
+  schedule:
+    - cron: "37 10 * * 1" # Mondays, 10:37 UTC
+  workflow_dispatch:
+    inputs:
+      repeat:
+        description: Runs per case (1 to 5)
+        default: "1"
+      only:
+        description: Comma-separated case ids (empty for all)
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: assistant-evals
+  cancel-in-progress: false
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run the evals
+        env:
+          # A key of its own, so the evals can never spend the live assistant's daily allowance.
+          GROQ_API_KEY: ${{ secrets.GROQ_EVAL_API_KEY }}
+          EVAL_REPEAT: ${{ inputs.repeat || '1' }}
+          EVAL_ONLY: ${{ inputs.only || '' }}
+        run: |
+          if [ -z "$GROQ_API_KEY" ]; then
+            echo "::notice::The GROQ_EVAL_API_KEY repository secret is not set, so the evals did not run."
+            exit 0
+          fi
+          npm run eval:assistant
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: assistant-evals
+          path: eval-results/
+          if-no-files-found: ignore
+          retention-days: 30
