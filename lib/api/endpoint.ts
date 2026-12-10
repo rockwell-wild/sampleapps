@@ -9,13 +9,8 @@ import { ensureBootstrapped } from "@/lib/seed/bootstrap";
 import { markWrite } from "@/lib/workspace";
 import { ApiError } from "./errors";
 import { assertJsonContentType, assertSameOrigin } from "./request-guard";
-import {
-  HEADER_REQUEST_ID,
-  HEADER_SOURCE,
-  type ApiErrorBody,
-  type ApiLogEvent,
-  type ApiSource,
-} from "./types";
+import { requestIdFrom } from "./request-id";
+import { HEADER_REQUEST_ID, type ApiErrorBody, type ApiLogEvent, type ApiSource } from "./types";
 
 export interface HandlerCtx {
   requestId: string;
@@ -74,10 +69,16 @@ export function defineEndpoint<S extends z.ZodType | undefined, O>(
 
 /* ----------------------------- request helpers ---------------------------- */
 
+/**
+ * The visitor's IP, for rate limits. On Vercel only the platform's own header counts. Elsewhere (local
+ * runs, tests, a host behind its own proxy) the usual forwarding headers are read, which is only safe
+ * behind a proxy that overwrites them.
+ */
 export function clientIp(req: Request): string {
   const h = req.headers;
   const vercel = h.get("x-vercel-forwarded-for");
   if (vercel) return vercel.split(",")[0]!.trim();
+  if (process.env.VERCEL) return "unknown";
   const real = h.get("x-real-ip");
   if (real) return real.trim();
   const xff = h.get("x-forwarded-for");
@@ -153,9 +154,11 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
 
   return async function route(req: Request, routeCtx?: RouteCtx): Promise<Response> {
     const started = Date.now();
-    const requestId = req.headers.get(HEADER_REQUEST_ID) ?? crypto.randomUUID();
+    const requestId = requestIdFrom(req.headers);
     const url = new URL(req.url);
-    const source: ApiSource = req.headers.get(HEADER_SOURCE) === "chatbot" ? "chatbot" : "ui";
+    // Over HTTP the caller is always the UI (or a script): only `invoke` below, which the assistant
+    // calls in process, attributes a change to the assistant. A browser header cannot claim it.
+    const source: ApiSource = "ui";
     let rl: LimitResult | null = null;
 
     const respond = (
