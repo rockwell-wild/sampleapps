@@ -9,6 +9,7 @@ import {
   verifySessionCookie,
 } from "@/lib/session/sign";
 import { appCsp, cspHeaderName, themeScriptSource } from "@/lib/csp";
+import { requestIdFrom } from "@/lib/api/request-id";
 
 /**
  * Runs for /api/*, /quote-to-cash/* and /api-panel. Never for /family-tree (that app sets no cookies).
@@ -23,7 +24,7 @@ export async function proxy(req: NextRequest) {
   const requestHeaders = new Headers(req.headers);
   requestHeaders.delete("x-sid-new");
   requestHeaders.delete("x-did-new");
-  const requestId = req.headers.get("x-request-id") ?? crypto.randomUUID();
+  const requestId = requestIdFrom(req.headers);
   requestHeaders.set("x-request-id", requestId);
 
   const path = req.nextUrl.pathname;

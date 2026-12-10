@@ -1,5 +1,5 @@
-import type { Order } from "@/lib/orders/types";
 import "server-only";
+import type { Order } from "@/lib/orders/types";
 import { ApiError } from "@/lib/api/errors";
 import type { HandlerCtx } from "@/lib/api/endpoint";
 import type { Account } from "@/lib/accounts/schema";
@@ -13,13 +13,6 @@ import { computeDelta } from "./engine";
 import type { Amendment } from "./types";
 
 const now = () => new Date().toISOString();
-
-/** Active assets of the contract an amendment amends. */
-export async function parentAssets(ctx: HandlerCtx, parentContractId: string): Promise<Asset[]> {
-  return (await listRecords<Asset>(ctx, "asset")).filter(
-    (a) => a.contractId === parentContractId || a.origin.id === parentContractId,
-  );
-}
 
 /** Every asset that belongs to the contract's order (including ones added by earlier amendments). */
 export async function ledgerForOrder(ctx: HandlerCtx, orderId: string): Promise<Asset[]> {

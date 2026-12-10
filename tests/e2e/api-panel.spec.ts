@@ -1,8 +1,10 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 async function axe(page: Page) {
-  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const r = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(
     r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`),
   ).toEqual([]);
@@ -349,6 +351,9 @@ test.describe("API call panel", () => {
   test("accessible in light and dark mode, and operable by keyboard", async ({ page }) => {
     await withCalls(page);
     await inject(page, chatbotEvent());
+    // The channel delivers asynchronously: wait until the injected event is the newest row before
+    // focusing, or Enter opens whichever row was first a moment earlier.
+    await expect(events(page).first()).toContainText("Chatbot");
     await events(page).first().getByRole("button").focus();
     await page.keyboard.press("Enter");
     await expect(events(page).first().getByTestId("api-event-detail")).toBeVisible();

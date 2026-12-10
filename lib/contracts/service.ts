@@ -11,6 +11,7 @@ import type { PMJson } from "@/lib/editor/schema";
 import { hashDocument } from "@/lib/hash";
 import type { Order } from "@/lib/orders/types";
 import { fictionalAuditBlock } from "@/lib/signing/audit";
+import { appendAudit, appendStatus } from "./trail";
 import type { AuditEvent, Contract, ContractVersion } from "./types";
 
 export const nowIso = () => new Date().toISOString();
@@ -150,10 +151,10 @@ export async function signContract(
         {
           ...renewed,
           renewedByContractId: c.id,
-          audit: [
-            ...renewed.audit,
+          audit: appendAudit(
+            renewed.audit,
             auditEvent("renewed", `Renewed by ${c.number} from ${c.effectiveDate}`, "System", t),
-          ],
+          ),
           rev: renewed.rev + 1,
           updatedAt: t,
         } satisfies Contract,
@@ -192,13 +193,13 @@ export async function signContract(
       mark: args.mark ?? { kind: "typed" },
       ...(args.mark?.kind === "drawn" ? { markHash: await hashDocument(args.mark) } : {}),
     },
-    history: [
-      ...c.history,
+    history: appendStatus(
+      c.history,
       { at: t, from: c.status, to: "signed", by: args.name },
       { at: t, from: "signed", to: "active", by: "System" },
-    ],
-    audit: [
-      ...c.audit,
+    ),
+    audit: appendAudit(
+      c.audit,
       auditEvent(
         "signed",
         `Signed by ${args.name} (${args.mark?.kind === "drawn" ? "drawn signature" : "typed name"}). Document hash ${documentHash.slice(0, 16)}…`,
@@ -213,7 +214,7 @@ export async function signContract(
         "System",
         t,
       ),
-    ],
+    ),
     rev: c.rev + 1,
     updatedAt: t,
   };

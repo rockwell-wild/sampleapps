@@ -1,9 +1,11 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
 async function axe(page: Page) {
-  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const r = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(
     r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`),
   ).toEqual([]);
@@ -116,7 +118,8 @@ test("build a report: summary with a filter and a second measure, chart, save, d
   const preview = page.getByTestId("report-preview");
   await expect(preview.getByRole("columnheader", { name: "Sum of Net value (USD)" })).toBeVisible();
   await expect(page.getByTestId("report-chart")).toBeVisible();
-  const won = await preview.getByTestId("report-count").textContent();
+  // The count line ends with "as of <time>", which moves on at a minute boundary; compare the count only.
+  const won = (await preview.getByTestId("report-count").textContent())!.split(", as of")[0];
   await axe(page);
 
   // an invalid report says why and does not run
@@ -137,7 +140,7 @@ test("build a report: summary with a filter and a second measure, chart, save, d
   await expect(page).toHaveURL(/reports\/rpt_[a-z0-9]{8}$/);
   await page.reload();
   await expect(page.getByLabel("Report name")).toHaveValue("Won by account");
-  await expect(page.getByTestId("report-count")).toHaveText(won!);
+  await expect(page.getByTestId("report-count")).toHaveText(new RegExp(`^${won}, as of `));
 
   // drill into a group
   await preview

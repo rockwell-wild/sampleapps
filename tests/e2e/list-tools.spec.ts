@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test } from "@playwright/test";
 
 test("saved views and bulk actions on the orders list", async ({ page }) => {
@@ -41,7 +41,9 @@ test("saved views and bulk actions on the orders list", async ({ page }) => {
   await page.getByLabel("Select all shown rows").check();
   const bar = page.getByTestId("bulk-bar");
   await expect(bar).toContainText(`${before - 1} selected`);
-  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const axe = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
   await bar.getByRole("button", { name: "Delete drafts" }).click();
   await expect(bar.getByRole("alertdialog")).toContainText(`Move ${drafts} draft order`);

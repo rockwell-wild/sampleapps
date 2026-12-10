@@ -4,6 +4,8 @@ test("Run the golden path plays the steps, can be skipped, and stops on Escape",
   page,
 }) => {
   test.slow();
+  // a controllable clock (it runs at normal speed until fast-forwarded) to prove a pause holds
+  await page.clock.install();
   await page.goto("/quote-to-cash");
   await page.getByTestId("run-demo").click();
   const player = page.getByTestId("demo-player");
@@ -13,8 +15,10 @@ test("Run the golden path plays the steps, can be skipped, and stops on Escape",
   // Left alone, it moves on by itself after the step's dwell time.
   await expect(player).toHaveAttribute("data-step", "order", { timeout: 12_000 });
   await page.getByRole("button", { name: "Pause" }).click();
-  await page.waitForTimeout(500);
   await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
+  // a minute of page time is longer than any step's dwell; paused, the step stays put
+  await page.clock.runFor(60_000);
+  await expect(player).toHaveAttribute("data-step", "order");
   // Pausing holds the step; skipping moves on and does the next step's real work.
   await expect(page).toHaveURL(/\/orders\/ord_/);
   await page.getByRole("button", { name: "Resume" }).click();

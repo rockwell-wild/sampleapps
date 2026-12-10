@@ -15,8 +15,10 @@ import {
 import { assertDraft, buildLine, repriceLine } from "@/lib/orders/lines";
 import { smartPrice, solveTarget, toWonDeal, type SmartEvidence } from "@/lib/orders/price-plan";
 import { assertOwner, need } from "@/lib/access/enforce";
+import { userName } from "@/lib/access/model";
 import { adjustSchema, groupName, lineInputSchema } from "./schemas";
 import { orderNet } from "@/lib/orders/totals";
+import { idPattern } from "@/lib/ids";
 
 const now = () => new Date().toISOString();
 
@@ -44,7 +46,7 @@ export const createOrder = defineEndpoint({
   name: "orders.create",
   method: "POST",
   path: "/api/v1/orders",
-  input: z.strictObject({ accountId: z.string().regex(/^acc_[a-z0-9]{8}$/) }),
+  input: z.strictObject({ accountId: z.string().regex(idPattern("acc")) }),
   async run(ctx, input) {
     const account = await getRecord<Account>(ctx, "account", input.accountId);
     if (!account) throw notFound("Account");
@@ -370,7 +372,8 @@ export const decideOrderApproval = defineEndpoint({
           : input.action === "approve"
             ? "approved"
             : "rejected",
-      actor: input.action === "request" ? "Sales rep (you)" : "Deal desk approver (demo)",
+      // The person Run as is set to: approval history shows who asked and who decided.
+      actor: userName(ctx.userId),
       ...(input.comment ? { comment: input.comment } : {}),
       fingerprint: fingerprint(order),
     };

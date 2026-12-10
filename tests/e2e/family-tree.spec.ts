@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
@@ -89,16 +89,30 @@ test.describe("Family Tree Builder", () => {
     await page.getByRole("tab", { name: "People" }).click();
     await page.getByRole("searchbox", { name: "Search people" }).fill(MARKER);
     await expect(page.getByRole("button", { name: new RegExp(MARKER) })).toBeVisible();
-    // Give the debounced IndexedDB write time to run.
+    // Wait for the debounced IndexedDB write to land: the stored tree holds what was typed.
     await expect
       .poll(async () =>
-        page.evaluate(async () => {
-          const dbs = await indexedDB.databases();
-          return dbs.some((d) => d.name === "family-tree-demo");
-        }),
+        page.evaluate(async (marker) => {
+          // never open (and so create) the database before the app has
+          if (!(await indexedDB.databases()).some((d) => d.name === "family-tree-demo"))
+            return false;
+          return new Promise<boolean>((resolve) => {
+            const req = indexedDB.open("family-tree-demo");
+            req.onerror = () => resolve(false);
+            req.onsuccess = () => {
+              const db = req.result;
+              if (!db.objectStoreNames.contains("tree")) return (db.close(), resolve(false));
+              const get = db.transaction("tree").objectStore("tree").get("current");
+              get.onerror = () => (db.close(), resolve(false));
+              get.onsuccess = () => {
+                db.close();
+                resolve(JSON.stringify(get.result ?? null).includes(`${marker} note`));
+              };
+            };
+          });
+        }, MARKER),
       )
       .toBe(true);
-    await page.waitForTimeout(600);
 
     const after = requests.slice(before);
     expect(after.filter((r) => r.method !== "GET" && !r.url.includes("/_vercel/"))).toEqual([]);
@@ -239,7 +253,7 @@ test.describe("Family Tree Builder", () => {
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
       const r = await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
         .analyze();
       expect(
         r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`),
@@ -270,7 +284,9 @@ test.describe("Family Tree Builder", () => {
     await expect(preview).not.toContainText("loop");
     await page.getByRole("button", { name: "Add relationship" }).click();
     await expect(preview).toContainText("is now recorded");
-    const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    const r = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+      .analyze();
     expect(r.violations.map((v) => v.id)).toEqual([]);
   });
 
@@ -427,7 +443,7 @@ test.describe("Family Tree Builder", () => {
       for (const tab of ["Person", "Sources", "Checks"]) {
         await page.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
         const r = await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
           .analyze();
         expect(
           r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`),
@@ -439,6 +455,8 @@ test.describe("Family Tree Builder", () => {
   test("GEDCOM with sources and a living flag round-trips through import", async ({ page }) => {
     await open(page);
     await page.getByTestId("sourced-sample").click();
+    // Export only once the sourced sample has replaced the default tree (26 people) on screen.
+    await expect(summary(page)).toContainText("17 people");
     const [dl] = await Promise.all([
       page.waitForEvent("download"),
       page.getByRole("button", { name: "GEDCOM", exact: true }).click(),
