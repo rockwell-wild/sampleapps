@@ -3,6 +3,8 @@ import { z } from "zod";
 import { need } from "@/lib/access/enforce";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
+import { note, noteList } from "@/lib/api/responses/work";
+import { ok } from "@/lib/api/responses/kit";
 import {
   deleteRecord,
   getRecord,
@@ -33,6 +35,7 @@ export const listNotes = defineEndpoint({
   name: "notes.list",
   method: "GET",
   path: "/api/v1/notes",
+  output: noteList,
   input: z.strictObject(recordRef),
   async run(ctx, input) {
     await need(ctx, `${input.kind}:read`);
@@ -47,6 +50,7 @@ export const createNote = defineEndpoint({
   name: "notes.create",
   method: "POST",
   path: "/api/v1/notes",
+  output: note,
   input: z.strictObject({
     kind: recordRef.kind,
     id: recordRef.id,
@@ -81,6 +85,7 @@ export const deleteNote = defineEndpoint({
   name: "notes.delete",
   method: "DELETE",
   path: "/api/v1/notes/:id",
+  output: ok,
   async run(ctx) {
     if (!(await getRecord<Note>(ctx, "note", ctx.params.id!))) throw notFound("Note");
     await deleteRecord(ctx, "note", ctx.params.id!);

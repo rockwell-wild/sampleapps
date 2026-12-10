@@ -4,6 +4,14 @@ import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
+import {
+  contract,
+  contractApprovalSchema,
+  contractPage,
+  contractVersion,
+  suggestion,
+} from "@/lib/api/responses/work";
+import { order as orderSchema } from "@/lib/api/responses/commerce";
 import { assertOwner, need } from "@/lib/access/enforce";
 import { appendAudit, appendStatus } from "@/lib/contracts/trail";
 import { auditEvent, createContractRecord, signContract } from "@/lib/contracts/service";
@@ -141,6 +149,7 @@ export const listContracts = defineEndpoint({
   name: "contracts.list",
   method: "GET",
   path: "/api/v1/contracts",
+  output: contractPage,
   input: z.strictObject(pageParams),
   async run(ctx, input) {
     const page = paginate(await listRecords<Contract>(ctx, "contract"), input);
@@ -156,6 +165,7 @@ export const getContract = defineEndpoint({
   name: "contracts.get",
   method: "GET",
   path: "/api/v1/contracts/:id",
+  output: contract,
   async run(ctx) {
     return json(await loadContract(ctx));
   },
@@ -166,6 +176,7 @@ export const createContract = defineEndpoint({
   name: "contracts.create",
   method: "POST",
   path: "/api/v1/contracts",
+  output: contract,
   input: z.strictObject({
     orderId: z.string().regex(idPattern("ord")),
     /** Optional clauses to include (ids from the optional terms library). */
@@ -231,6 +242,7 @@ export const saveDocument = defineEndpoint({
   name: "contracts.saveDocument",
   method: "PUT",
   path: "/api/v1/contracts/:id/document",
+  output: contract,
   maxBodyBytes: MAX_DOC_BYTES,
   input: z.strictObject({
     doc: z.record(z.string(), z.unknown()),
@@ -279,6 +291,7 @@ export const transitionContract = defineEndpoint({
   name: "contracts.transition",
   method: "POST",
   path: "/api/v1/contracts/:id/transition",
+  output: contract,
   input: z.strictObject({
     to: z.enum(["draft", "in_review", "approved"]),
     /** Act as an invited reviewer (from a shared review link). */
@@ -361,6 +374,7 @@ export const getContractApproval = defineEndpoint({
   name: "contracts.approval",
   method: "GET",
   path: "/api/v1/contracts/:id/approval",
+  output: contractApprovalSchema,
   async run(ctx) {
     const c = await loadContract(ctx);
     const order = await getRecord<Order>(ctx, "order", c.orderId);
@@ -378,6 +392,7 @@ export const startRenewal = defineEndpoint({
   name: "contracts.renew",
   method: "POST",
   path: "/api/v1/contracts/:id/renewal",
+  output: orderSchema,
   input: z.strictObject({
     upliftAnnualBps: z.number().int().min(0).max(MAX_UPLIFT_BPS).optional(),
   }),
@@ -456,6 +471,7 @@ export const inviteReviewer = defineEndpoint({
   name: "contracts.invite",
   method: "POST",
   path: "/api/v1/contracts/:id/invites",
+  output: contract,
   input: z.strictObject({
     name: z.string().trim().min(2).max(80),
     email: z.string().trim().toLowerCase().email().max(120),
@@ -515,6 +531,7 @@ export const suggestEdit = defineEndpoint({
   name: "contracts.suggestEdit",
   method: "POST",
   path: "/api/v1/contracts/:id/suggestions",
+  output: suggestion,
   input: z.strictObject({ find: z.string().min(1).max(500), replace: z.string().max(2000) }),
   async run(ctx, input) {
     const c = await loadContract(ctx);
@@ -548,6 +565,7 @@ export const resolveContractChange = defineEndpoint({
   name: "contracts.resolveChange",
   method: "POST",
   path: "/api/v1/contracts/:id/changes/:changeId",
+  output: contract,
   input: z.strictObject({ action: z.enum(["accept", "reject"]) }),
   async run(ctx, input) {
     const c = await loadContract(ctx);
@@ -572,6 +590,7 @@ export const getContractVersion = defineEndpoint({
   name: "contracts.getVersion",
   method: "GET",
   path: "/api/v1/contracts/:id/versions/:n",
+  output: contractVersion,
   async run(ctx) {
     await loadContract(ctx);
     const v = await getRecord<ContractVersion>(
@@ -589,6 +608,7 @@ export const signContractEndpoint = defineEndpoint({
   name: "contracts.sign",
   method: "POST",
   path: "/api/v1/contracts/:id/sign",
+  output: contract,
   input: z.strictObject({
     typedName: z.string().trim().min(2).max(80),
     consent: z.literal(true),
