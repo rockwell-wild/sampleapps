@@ -225,11 +225,11 @@ export async function seedDealHistory(
         {
           at: created,
           action: "requested",
-          actor: "Sales rep (you)",
+          actor: "Sales rep",
           comment: "Competitive bid",
           fingerprint: fp,
         },
-        { at: created, action: "approved", actor: "Deal desk approver (demo)", fingerprint: fp },
+        { at: created, action: "approved", actor: "Morgan Lee", fingerprint: fp },
       ];
     }
     await putRecord(ctx, "order", order, true);
