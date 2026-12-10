@@ -8,11 +8,13 @@ import type { StoredRequest } from "./store";
  * every number here is one the customer wrote and the evidence check confirmed.
  */
 export function summarizeRequest(
-  rec: Pick<StoredRequest, "id" | "version">,
+  rec: Pick<StoredRequest, "id" | "version"> & { source?: StoredRequest["source"] },
   r: DealRequest,
 ): string[] {
   const out: string[] = [
-    `Deal request ${rec.id} version ${rec.version}, read from a pasted email (the email itself is not shown).`,
+    rec.source === "agent"
+      ? `Deal request ${rec.id} version ${rec.version}, sent already structured by a connected agent.`
+      : `Deal request ${rec.id} version ${rec.version}, read from a pasted email (the email itself is not shown).`,
   ];
   const a = r.account;
   out.push(
