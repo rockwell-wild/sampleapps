@@ -5,11 +5,13 @@ import { defineEndpoint, json } from "@/lib/api/endpoint";
 import { CATEGORIES, getProduct, searchProducts, type Category } from "@/lib/catalog";
 import { evaluate } from "@/lib/rules";
 import { selectionSchema } from "./schemas";
+import { configureResult, product, productSummaries } from "@/lib/api/responses/commerce";
 
 export const listProducts = defineEndpoint({
   name: "catalog.search",
   method: "GET",
   path: "/api/v1/catalog/products",
+  output: productSummaries,
   input: z.strictObject({
     query: z.string().trim().max(80).optional(),
     category: z.enum(CATEGORIES as [Category, ...Category[]]).optional(),
@@ -36,6 +38,7 @@ export const getProductEndpoint = defineEndpoint({
   name: "catalog.get",
   method: "GET",
   path: "/api/v1/catalog/products/:id",
+  output: product,
   async run(ctx) {
     const p = getProduct(ctx.params.id!);
     if (!p) throw notFound("Product");
@@ -51,6 +54,7 @@ export const configureProduct = defineEndpoint({
   name: "catalog.configure",
   method: "POST",
   path: "/api/v1/catalog/products/:id/configure",
+  output: configureResult,
   input: z.strictObject({ qty: z.number().int().min(1).max(100_000), selection: selectionSchema }),
   async run(ctx, input) {
     const p = getProduct(ctx.params.id!);
