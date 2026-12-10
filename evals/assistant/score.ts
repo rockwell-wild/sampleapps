@@ -170,7 +170,8 @@ export interface CaseResult {
    * How each model step ended, from the chat route's own metadata log lines: finish reason, input and
    * output tokens (reasoning in brackets) and whether it wrote text, e.g. `tool-calls in 7900 out 43
    * (r16) no text`. Provider errors appear as `error <status>`, and a per-turn cap that stopped the loop
-   * as `limit turn` or `limit tools`. Never any prompt or output.
+   * as `limit turn` or `limit tools`; `aborted` when the stream was cut, and `turn 12s` closes each
+   * turn with its duration. Never any prompt or output.
    */
   steps?: string[];
 }

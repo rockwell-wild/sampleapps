@@ -35,6 +35,8 @@ export interface TurnResult {
   error?: string;
   /** Set when a per-turn cap stopped the loop: `turn` (token cap) or `tools` (tool-call cap). */
   limit?: string;
+  /** The stream ended with an abort (the route's request timeout, or the client going away). */
+  aborted?: boolean;
 }
 
 type Endpoint = Parameters<typeof toRoute>[0];
@@ -197,6 +199,7 @@ export class Session {
         .join(""),
       ...(streamError ? { error: streamError } : {}),
       ...(limit ? { limit } : {}),
+      ...(aborted ? { aborted } : {}),
     };
   }
 }

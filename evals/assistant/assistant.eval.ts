@@ -82,9 +82,12 @@ async function runCase(c: EvalCase, attempt: number): Promise<CaseResult & { ret
   let steps: string[] = [];
   try {
     for (const m of c.messages) {
+      const began = Date.now();
       const t = await s.turn(m, context);
       turns.push(t);
       if (t.limit) watch.note(`limit ${t.limit}`);
+      if (t.aborted) watch.note("aborted");
+      watch.note(`turn ${Math.round((Date.now() - began) / 1000)}s`);
       if (t.error) break;
     }
   } finally {
