@@ -1,4 +1,5 @@
 import type { DealRequest, DroppedField } from "@/lib/dealdesk/request";
+import type { RunTrace } from "@/lib/chat/trace";
 import type { Order } from "@/lib/orders/types";
 
 /** What one scenario run produced, recorded by the runner and read by the scorers. */
@@ -57,6 +58,8 @@ export interface RunResult {
   latencyMs: number;
   firstToolMs: number | null;
   costUsd: number | null;
+  /** The chat turn's run trace, as the run viewer shows it. */
+  trace?: RunTrace;
   error?: string;
 }
 

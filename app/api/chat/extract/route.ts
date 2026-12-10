@@ -6,6 +6,7 @@ import { CHAT, modelId } from "@/lib/chat/config";
 import { getChatModel } from "@/lib/chat/model";
 import { friendly } from "@/lib/chat/turn";
 import { verify } from "@/lib/dealdesk/evidence";
+import { injectionSignals } from "@/lib/dealdesk/injection";
 import { ExtractionBusy, ExtractionFailed, extractDealRequest } from "@/lib/dealdesk/extract";
 import { MAX_PASTE_CHARS, MIN_PASTE_CHARS, sanitizePaste } from "@/lib/dealdesk/request";
 import { saveRequest } from "@/lib/dealdesk/store";
@@ -92,7 +93,9 @@ export async function POST(req: Request): Promise<Response> {
     });
     tokens = result.tokens;
     const { request, dropped } = verify(result.wire, body.text);
-    const rec = await saveRequest(store, sid, request, dropped);
+    const rec = await saveRequest(store, sid, request, dropped, {
+      signals: injectionSignals(body.text),
+    });
     // Metadata only: never the email, the quotes or any extracted value.
     console.info("[dealdesk] extracted", {
       requestId,

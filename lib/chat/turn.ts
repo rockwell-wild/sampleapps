@@ -18,6 +18,9 @@ import { loadHistory, saveHistory, trimHistory } from "./history";
 import { SYSTEM_PROMPT } from "./system-prompt";
 import { awaitsConfirmation } from "./pending-lock";
 import { buildTools } from "./tools";
+import type { RunTrace } from "./trace";
+import { TraceRecorder } from "./trace-recorder";
+import { saveTrace } from "./trace-store";
 import { ensureAnswerText } from "./turn-end";
 import type { ChatUIMessage } from "./types";
 
@@ -60,6 +63,10 @@ export interface TurnInput {
   signal: AbortSignal;
   /** The provider model id, for provider options. Defaults to the configured chat model. */
   modelId?: string;
+  /** The model id recorded in the run trace and priced, when it differs (the scripted model is "mock"). */
+  traceModel?: string;
+  /** Hears the finished run trace (the eval harness). The trace is also saved with the session. */
+  onTrace?: (t: RunTrace) => void;
   /** Hears each step's finish reason, token counts and duration (the eval harness). Metadata only. */
   onStep?: (s: {
     finishReason: string;
@@ -102,6 +109,7 @@ export async function runChatTurn(input: TurnInput): Promise<TurnStream> {
   let redacted = 0;
   let stepStart = Date.now();
   let steps = 0;
+  const trace = new TraceRecorder(input.traceModel ?? input.modelId ?? modelId(), { store, sid });
   const settle = () => input.settle(Math.max(used, 1));
   // A client that disconnects mid-stream must not keep its reservation counted against the budget.
   input.signal.addEventListener("abort", () => void settle().catch(() => undefined), {
@@ -110,9 +118,24 @@ export async function runChatTurn(input: TurnInput): Promise<TurnStream> {
 
   return createUIMessageStream<ChatUIMessage>({
     originalMessages: all,
-    onError: friendly,
+    onError: (e) => {
+      const m = friendly(e);
+      trace.fail(m);
+      return m;
+    },
     onEnd: async ({ messages }) => {
+      const run = trace.finish();
+      // A turn that failed before its finish part still links to its trace once the history is reloaded.
+      const last = (messages as ChatUIMessage[]).at(-1);
+      if (last?.role === "assistant" && !last.metadata) last.metadata = trace.meta();
       await saveHistory(store, sid, messages as ChatUIMessage[]);
+      await saveTrace(store, sid, run).catch((e: unknown) =>
+        console.warn("[chat] run trace not saved", {
+          requestId,
+          error: e instanceof Error ? e.name : "unknown",
+        }),
+      );
+      input.onTrace?.(run);
       await settle();
       // Metadata only: never the prompt, the messages or any record text.
       console.info("[chat] turn", { requestId, tokens: used, toolCalls, steps, redacted });
@@ -120,15 +143,20 @@ export async function runChatTurn(input: TurnInput): Promise<TurnStream> {
     execute: async ({ writer }) => {
       const counter = { n: 0 };
       let limitSent = false;
-      const tools = buildTools(
-        {
-          sid,
-          did,
-          ip,
-          store,
-          emit: (e) => writer.write({ type: "data-apilog", data: e, transient: true }),
-        },
-        counter,
+      const tools = trace.wrapTools(
+        buildTools(
+          {
+            sid,
+            did,
+            ip,
+            store,
+            emit: (e) => {
+              writer.write({ type: "data-apilog", data: e, transient: true });
+              trace.api(e);
+            },
+          },
+          counter,
+        ),
       );
       const result = streamText({
         model,
@@ -154,6 +182,7 @@ export async function runChatTurn(input: TurnInput): Promise<TurnStream> {
         abortSignal: AbortSignal.any([input.signal, AbortSignal.timeout(CHAT.requestTimeoutMs)]),
         onStepEnd: (step) => {
           used += stepTokens(step as never);
+          trace.step(step as never);
           toolCalls = counter.n;
           steps += 1;
           // Metadata only, never prompts or output: why each step stopped and what its tokens went to.
@@ -207,7 +236,13 @@ export async function runChatTurn(input: TurnInput): Promise<TurnStream> {
       });
       const ui: TurnStream = toUIMessageStream({
         stream: result.stream,
-        onError: friendly,
+        onError: (e) => {
+          const m = friendly(e);
+          trace.fail(m);
+          return m;
+        },
+        // The run id and its summary ride on the message, for the cost line and the "View run" link.
+        messageMetadata: ({ part }) => (part.type === "finish" ? trace.meta() : undefined),
       });
       writer.merge(
         ui
@@ -215,6 +250,7 @@ export async function runChatTurn(input: TurnInput): Promise<TurnStream> {
           .pipeThrough(
             priceProvenanceStream<InferUIMessageChunk<ChatUIMessage>>(seedPools(windowed), (n) => {
               redacted += n;
+              trace.amountsNotVerified(n);
               writer.write({
                 type: "data-guardrail",
                 data: { kind: "amount_not_verified", count: n },

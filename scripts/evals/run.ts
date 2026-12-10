@@ -190,7 +190,7 @@ function writeTraces(dir: string, items: Array<{ path: string; trace: EvalTrace 
   for (const t of items) {
     const f = path.join(dir, t.path);
     mkdirSync(path.dirname(f), { recursive: true });
-    writeFileSync(f, `${JSON.stringify(t.trace, null, 2)}\n`);
+    writeFileSync(f, `${JSON.stringify(t.trace)}\n`);
   }
 }
 

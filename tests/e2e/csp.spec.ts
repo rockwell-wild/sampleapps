@@ -58,6 +58,7 @@ const PAGES = [
   "/quote-to-cash/evals",
   "/quote-to-cash/evals/scenarios/messy_thread-01",
   "/quote-to-cash/evals/traces/mock/messy_thread-01",
+  "/quote-to-cash/runs/run_00000000",
   "/api-panel",
   "/this-page-does-not-exist",
 ];

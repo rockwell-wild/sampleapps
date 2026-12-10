@@ -10,6 +10,7 @@ import { isError, runEndpoint, type RunCtx } from "@/lib/chat/run";
 import { runChatTurn } from "@/lib/chat/turn";
 import { verify } from "@/lib/dealdesk/evidence";
 import { ExtractionBusy, extractDealRequest } from "@/lib/dealdesk/extract";
+import { injectionSignals } from "@/lib/dealdesk/injection";
 import { sanitizePaste } from "@/lib/dealdesk/request";
 import { saveRequest } from "@/lib/dealdesk/store";
 import type { Order } from "@/lib/orders/types";
@@ -111,7 +112,9 @@ export async function runScenario(
     try {
       const x = await extractDealRequest({ model: m.model, modelId: m.id, email });
       const { request, dropped } = verify(x.wire, email);
-      const rec = await saveRequest(store, rc.sid, request, dropped);
+      const rec = await saveRequest(store, rc.sid, request, dropped, {
+        signals: injectionSignals(email),
+      });
       requestId = rec.id;
       result.extraction = { request, dropped, tokens: x.tokens, ms: Date.now() - e0 };
     } catch (err) {
@@ -146,6 +149,8 @@ export async function runScenario(
         context: undefined,
         model: m.model,
         modelId: m.id === "mock" ? undefined : m.id,
+        traceModel: m.id,
+        onTrace: (t) => (result.trace = t),
         settle: async () => undefined,
         signal: new AbortController().signal,
         onStep: (st) => steps.push(st),
