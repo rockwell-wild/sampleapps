@@ -30,10 +30,22 @@ const nextConfig: NextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=(), payment=()",
           },
+          // HTTPS only for two years, subdomains included. Browsers ignore it over plain HTTP (local runs).
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          // No other site's window can keep a handle on ours. The pop-out API panel is same-origin, so it
+          // keeps its link to the app.
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
         ],
       },
       { source: ALL_PATHS, headers: [{ key: cspHeaderName(), value: staticCsp }] },
-      { source: "/api/:path*", headers: [{ key: cspHeaderName(), value: apiCsp }] },
+      {
+        source: "/api/:path*",
+        headers: [
+          { key: cspHeaderName(), value: apiCsp },
+          // API responses are for this site's own pages: another site cannot load them as a resource.
+          { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+        ],
+      },
       {
         source: "/family-tree",
         headers: [
