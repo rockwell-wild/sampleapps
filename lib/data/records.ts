@@ -152,7 +152,13 @@ function stampOwner<T extends { id: string }>(ctx: HandlerCtx, kind: Kind, rec: 
   if (!isOwnedKind(kind)) return;
   const r = rec as { ownerId?: string };
   if (r.ownerId) return;
-  const owner = ctx.seed ? seedOwner(rec.id) : ctx.userId;
+  let owner = ctx.userId;
+  if (ctx.seed) {
+    const turns = (ctx.seedTurns ??= {});
+    const n = turns[kind] ?? 0;
+    turns[kind] = n + 1;
+    owner = seedOwner(n);
+  }
   if (owner) r.ownerId = owner;
 }
 
