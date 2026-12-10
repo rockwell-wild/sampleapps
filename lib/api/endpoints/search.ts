@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
 import { loadAccess } from "@/lib/access/enforce";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
+import { searchResults } from "@/lib/api/responses/records";
 import type { Amendment } from "@/lib/amendments/types";
 import type { Asset } from "@/lib/assets/types";
 import { PRODUCTS } from "@/lib/catalog";
@@ -18,6 +19,7 @@ export const searchEndpoint = defineEndpoint({
   name: "search.query",
   method: "GET",
   path: "/api/v1/search",
+  output: searchResults,
   input: z.strictObject({ q: z.string().trim().max(80).optional() }),
   async run(ctx, input) {
     const allowed = (await loadAccess(ctx)).permissions;

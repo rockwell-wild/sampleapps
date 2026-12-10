@@ -30,6 +30,12 @@ const ep = {
   ...(await import("@/lib/api/endpoints/notes")),
   ...(await import("@/lib/api/endpoints/reports")),
   ...(await import("@/lib/api/endpoints/dashboards")),
+  ...(await import("@/lib/api/endpoints/flows")),
+  ...(await import("@/lib/api/endpoints/objects")),
+  ...(await import("@/lib/api/endpoints/bin")),
+  ...(await import("@/lib/api/endpoints/activity")),
+  ...(await import("@/lib/api/endpoints/related")),
+  ...(await import("@/lib/api/endpoints/search")),
 };
 const { docText, parseDoc } = await import("@/lib/editor/changes");
 const { hashDocument } = await import("@/lib/hash");
@@ -343,6 +349,13 @@ describe("responses match public/openapi.json", () => {
 
     const n = await hit(ep.createNote, "/api/v1/notes", { ...link, body: "Signed on time." });
     await hit(ep.listNotes, `/api/v1/notes?kind=contract&id=${id}`);
+    await hit(ep.getAsset, `/api/v1/assets/${asset.id}`, undefined, { id: asset.id });
+    const activity = await hit(ep.activityEndpoint, `/api/v1/activity?kind=contract&id=${id}`);
+    expect(activity.data.some((e: Json) => e.type === "note")).toBe(true);
+    const related = await hit(ep.listRelated, `/api/v1/related?type=contract&id=${id}`);
+    expect(related.data.length).toBeGreaterThan(0);
+    const found = await hit(ep.searchEndpoint, `/api/v1/search?q=${encodeURIComponent(c.number)}`);
+    expect(found.data.length).toBeGreaterThan(0);
     await hit(ep.deleteNote, `/api/v1/notes/${n.id}`, undefined, { id: n.id });
   });
 
@@ -410,6 +423,113 @@ describe("responses match public/openapi.json", () => {
     await hit(ep.runDashboard, `/api/v1/dashboards/${did}/run`, {}, { id: did });
     await hit(ep.deleteDashboard, `/api/v1/dashboards/${did}`, undefined, { id: did });
     await hit(ep.deleteReport, `/api/v1/reports/${rid}`, undefined, { id: rid });
+  });
+
+  it("for flows, custom objects and the recycle bin", async () => {
+    cookie = `sid=${await signSessionId(newSessionId(), "s".repeat(40))}`;
+    await hit(ep.restoreStarterFlows, "/api/v1/flows/starter");
+    let obj = await hit(ep.createObject, "/api/v1/objects", {
+      api: "site_visit",
+      label: "Site visit",
+      plural: "Site visits",
+      description: "A visit to a customer site.",
+      fields: [
+        {
+          id: "stage",
+          label: "Stage",
+          type: "picklist",
+          required: false,
+          options: ["Open", "Done"],
+        },
+        { id: "hours", label: "Hours", type: "number", required: false },
+      ],
+    });
+    const objId = obj.id as string;
+    await hit(ep.listObjects, "/api/v1/objects");
+    await hit(ep.getObject, `/api/v1/objects/${objId}`, undefined, { id: objId });
+    obj = await hit(
+      ep.patchObject,
+      `/api/v1/objects/${objId}`,
+      { description: "A visit.", rev: obj.rev },
+      { id: objId },
+    );
+
+    let flow = await hit(ep.createFlow, "/api/v1/flows", {
+      name: "Close new visits",
+      enabled: true,
+      event: "record_created",
+      objectId: objId,
+      toStatus: null,
+      conditions: [],
+      actions: [{ type: "set_field", field: "record.stage", value: "Done" }],
+    });
+    const fid = flow.id as string;
+
+    let rec = await hit(
+      ep.createObjectRecord,
+      `/api/v1/objects/${objId}/records`,
+      { name: "First visit", values: { stage: "Open", hours: 2 } },
+      { id: objId },
+    );
+    expect(rec.values.stage).toBe("Done");
+    const recId = rec.id as string;
+    await hit(ep.listObjectRecords, `/api/v1/objects/${objId}/records`, undefined, { id: objId });
+    await hit(ep.getObjectRecord, `/api/v1/records/${recId}`, undefined, { id: recId });
+    rec = await hit(
+      ep.patchObjectRecord,
+      `/api/v1/records/${recId}`,
+      { name: "First visit, rescheduled", rev: rec.rev },
+      { id: recId },
+    );
+    const flows = await hit(ep.listFlows, "/api/v1/flows");
+    expect(flows.log.some((r: Json) => r.flowId === fid)).toBe(true);
+    flow = await hit(
+      ep.patchFlow,
+      `/api/v1/flows/${fid}`,
+      { enabled: false, rev: flow.rev },
+      { id: fid },
+    );
+    await hit(ep.deleteFlow, `/api/v1/flows/${fid}`, undefined, { id: fid });
+    await hit(ep.deleteObjectRecord, `/api/v1/records/${recId}`, undefined, { id: recId });
+    await hit(
+      ep.createObjectRecord,
+      `/api/v1/objects/${objId}/records`,
+      { name: "Second visit" },
+      { id: objId },
+    );
+    const gone = await hit(ep.deleteObject, `/api/v1/objects/${objId}`, undefined, { id: objId });
+    expect(gone.recordsDeleted).toBe(1);
+
+    // An account with an unsigned contract: deleting it takes the order and the contract along.
+    await hit(ep.createAccount, "/api/v1/accounts", {});
+    const acc = await hit(ep.createAccount, "/api/v1/accounts", {});
+    const order = await hit(ep.createOrder, "/api/v1/orders", { accountId: acc.id });
+    const oid = order.id as string;
+    await hit(
+      ep.addOrderLine,
+      `/api/v1/orders/${oid}/lines`,
+      { productId: "pinecrest-analytics", qty: 10, termMonths: 12 },
+      { id: oid },
+    );
+    const c = await hit(ep.createContract, "/api/v1/contracts", { orderId: oid });
+    const cid = c.id as string;
+    await hit(ep.deleteContractEndpoint, `/api/v1/contracts/${cid}`, undefined, { id: cid });
+    await hit(ep.binRestore, `/api/v1/bin/contract/${cid}/restore`, undefined, {
+      kind: "contract",
+      id: cid,
+    });
+    await hit(ep.deleteAccountEndpoint, `/api/v1/accounts/${acc.id}`, undefined, { id: acc.id });
+    const bin = await hit(ep.binList, "/api/v1/bin");
+    expect(bin.data.find((b: Json) => b.id === oid)?.via?.id).toBe(acc.id);
+    await hit(ep.binRestore, `/api/v1/bin/account/${acc.id}/restore`, undefined, {
+      kind: "account",
+      id: acc.id,
+    });
+    // Restoring the account brought its order and contract back; deleting the order takes the contract.
+    await hit(ep.deleteOrderEndpoint, `/api/v1/orders/${oid}`, undefined, { id: oid });
+    await hit(ep.binPurge, `/api/v1/bin/contract/${cid}`, undefined, { kind: "contract", id: cid });
+    const emptied = await hit(ep.binEmpty, "/api/v1/bin");
+    expect(emptied.removed).toBeGreaterThan(0);
   });
 
   it("every operation the document types was called", () => {

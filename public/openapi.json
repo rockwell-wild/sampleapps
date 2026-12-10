@@ -713,7 +713,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Ok"
                 }
               }
             }
@@ -1115,7 +1115,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ActivityListResponse"
                 }
               }
             }
@@ -1872,7 +1872,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page"
+                  "$ref": "#/components/schemas/AssetsListResponse"
                 }
               }
             }
@@ -1931,7 +1931,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Asset"
                 }
               }
             }
@@ -1997,7 +1997,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/BinEmptyResponse"
                 }
               }
             }
@@ -2041,7 +2041,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/BinListResponse"
                 }
               }
             }
@@ -2126,7 +2126,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Ok"
                 }
               }
             }
@@ -2211,7 +2211,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Ok"
                 }
               }
             }
@@ -3088,7 +3088,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Ok"
                 }
               }
             }
@@ -5569,7 +5569,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/FlowsListResponse"
                 }
               }
             }
@@ -5956,7 +5956,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Flow"
                 }
               }
             }
@@ -6033,7 +6033,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Ok"
                 }
               }
             }
@@ -6430,7 +6430,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Flow"
                 }
               }
             }
@@ -6496,7 +6496,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/FlowsStarterResponse"
                 }
               }
             }
@@ -6795,7 +6795,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ObjectsListResponse"
                 }
               }
             }
@@ -6950,7 +6950,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/CustomObject"
                 }
               }
             }
@@ -7027,7 +7027,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ObjectsDeleteResponse"
                 }
               }
             }
@@ -7084,7 +7084,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/CustomObject"
                 }
               }
             }
@@ -7244,7 +7244,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/CustomObject"
                 }
               }
             }
@@ -7323,7 +7323,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page"
+                  "$ref": "#/components/schemas/ObjectsRecordsListResponse"
                 }
               }
             }
@@ -7428,7 +7428,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/CustomRecord"
                 }
               }
             }
@@ -8149,7 +8149,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Ok"
                 }
               }
             }
@@ -9955,7 +9955,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Ok"
                 }
               }
             }
@@ -10012,7 +10012,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/CustomRecord"
                 }
               }
             }
@@ -10118,7 +10118,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/CustomRecord"
                 }
               }
             }
@@ -10190,7 +10190,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/RelatedListResponse"
                 }
               }
             }
@@ -11787,7 +11787,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/SearchQueryResponse"
                 }
               }
             }
@@ -13055,6 +13055,60 @@
         ],
         "additionalProperties": false
       },
+      "ActivityEvent": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "status",
+              "signed",
+              "applied",
+              "related",
+              "task_done",
+              "note"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "noteId": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "type",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "ActivityListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityEvent"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
       "Amendment": {
         "type": "object",
         "properties": {
@@ -13451,6 +13505,328 @@
         "required": [
           "data",
           "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "Asset": {
+        "type": "object",
+        "properties": {
+          "ownerId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "contractId": {
+            "type": "string"
+          },
+          "lineId": {
+            "type": "string"
+          },
+          "productId": {
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "configSummary": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "integer"
+          },
+          "termMonths": {
+            "type": "integer"
+          },
+          "termStart": {
+            "type": "string"
+          },
+          "termEnd": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD",
+              "EUR",
+              "GBP",
+              "JPY"
+            ]
+          },
+          "netPriceMinor": {
+            "type": "integer"
+          },
+          "netBasisDays": {
+            "type": "integer"
+          },
+          "customerType": {
+            "type": "string",
+            "enum": [
+              "new",
+              "existing"
+            ]
+          },
+          "adjust": {
+            "$ref": "#/components/schemas/PriceAdjust"
+          },
+          "priceAsOf": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "removed"
+            ]
+          },
+          "origin": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "order",
+                  "amendment"
+                ]
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "pricing": {
+            "$ref": "#/components/schemas/PricedLine"
+          },
+          "revisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "amendmentId": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "qtyBefore": {
+                  "type": "integer"
+                },
+                "qtyAfter": {
+                  "type": "integer"
+                },
+                "netBeforeMinor": {
+                  "type": "integer"
+                },
+                "netAfterMinor": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "at",
+                "amendmentId",
+                "description",
+                "qtyBefore",
+                "qtyAfter",
+                "netBeforeMinor",
+                "netAfterMinor"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "rev": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "accountId",
+          "orderId",
+          "contractId",
+          "lineId",
+          "productId",
+          "productName",
+          "sku",
+          "config",
+          "configSummary",
+          "qty",
+          "termMonths",
+          "termStart",
+          "termEnd",
+          "currency",
+          "netPriceMinor",
+          "customerType",
+          "status",
+          "origin",
+          "pricing",
+          "revisions",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "AssetsListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Asset"
+            }
+          },
+          "nextCursor": {
+            "description": "Opaque position after the last record returned; `null` on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "BinEmptyResponse": {
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "removed"
+        ],
+        "additionalProperties": false
+      },
+      "BinItem": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "account",
+              "order",
+              "contract"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "deletedAt": {
+            "type": "string"
+          },
+          "via": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "account",
+                      "order",
+                      "contract"
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "label"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The record it was removed together with, if any."
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "label",
+          "detail",
+          "deletedAt",
+          "via"
+        ],
+        "additionalProperties": false
+      },
+      "BinListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BinItem"
+            }
+          }
+        },
+        "required": [
+          "data"
         ],
         "additionalProperties": false
       },
@@ -14334,6 +14710,100 @@
         ],
         "additionalProperties": false
       },
+      "CustomObject": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "api": {
+            "type": "string",
+            "description": "The object's API name."
+          },
+          "label": {
+            "type": "string"
+          },
+          "plural": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ObjectField"
+            }
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "rev": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "api",
+          "label",
+          "plural",
+          "description",
+          "fields",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "CustomRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "objectId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "values": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            },
+            "description": "Field id to value."
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "rev": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "objectId",
+          "name",
+          "values",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
       "Dashboard": {
         "type": "object",
         "properties": {
@@ -14685,6 +15155,398 @@
         ],
         "additionalProperties": false
       },
+      "Flow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "event": {
+            "type": "string",
+            "enum": [
+              "contract_signed",
+              "obligation_created",
+              "obligation_status_changed",
+              "obligation_due_soon",
+              "obligation_overdue",
+              "record_created",
+              "record_updated"
+            ]
+          },
+          "objectId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "toStatus": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "in_progress",
+                  "blocked",
+                  "done",
+                  "waived"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "op": {
+                  "type": "string",
+                  "enum": [
+                    "eq",
+                    "neq",
+                    "gt",
+                    "gte",
+                    "lt",
+                    "lte",
+                    "contains"
+                  ]
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "field",
+                "op",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlowAction"
+            }
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "rev": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "enabled",
+          "event",
+          "toStatus",
+          "conditions",
+          "actions",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "FlowAction": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "create_obligation"
+              },
+              "title": {
+                "type": "string"
+              },
+              "obType": {
+                "type": "string",
+                "enum": [
+                  "deliverable",
+                  "payment",
+                  "reporting",
+                  "renewal",
+                  "compliance",
+                  "sla",
+                  "notice",
+                  "other"
+                ]
+              },
+              "owner": {
+                "type": "string",
+                "enum": [
+                  "Account manager",
+                  "Legal",
+                  "Finance",
+                  "Customer success",
+                  "Deal desk"
+                ]
+              },
+              "priority": {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "normal",
+                  "high"
+                ]
+              },
+              "dueOffsetDays": {
+                "type": "integer"
+              },
+              "dueFrom": {
+                "type": "string",
+                "enum": [
+                  "today",
+                  "term_end"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "title",
+              "obType",
+              "owner",
+              "priority",
+              "dueOffsetDays",
+              "dueFrom"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "set_owner"
+              },
+              "owner": {
+                "type": "string",
+                "enum": [
+                  "Account manager",
+                  "Legal",
+                  "Finance",
+                  "Customer success",
+                  "Deal desk"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "owner"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "set_priority"
+              },
+              "priority": {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "normal",
+                  "high"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "priority"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "set_status"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "in_progress",
+                  "blocked",
+                  "done",
+                  "waived"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "status"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "create_task"
+              },
+              "title": {
+                "type": "string"
+              },
+              "dueOffsetDays": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "type",
+              "title",
+              "dueOffsetDays"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "set_field"
+              },
+              "field": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "field",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "webhook"
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "url"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "FlowRun": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "flowId": {
+            "type": "string"
+          },
+          "flowName": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string",
+            "enum": [
+              "contract_signed",
+              "obligation_created",
+              "obligation_status_changed",
+              "obligation_due_soon",
+              "obligation_overdue",
+              "record_created",
+              "record_updated"
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "description": "What it fired on, for example \"OBL-0003\"."
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "One line per action."
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "flowId",
+          "flowName",
+          "event",
+          "subject",
+          "results"
+        ],
+        "additionalProperties": false
+      },
+      "FlowsListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Flow"
+            }
+          },
+          "log": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlowRun"
+            }
+          }
+        },
+        "required": [
+          "data",
+          "log"
+        ],
+        "additionalProperties": false
+      },
+      "FlowsStarterResponse": {
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "integer",
+            "description": "Starter flows added (those already present are skipped)."
+          }
+        },
+        "required": [
+          "added"
+        ],
+        "additionalProperties": false
+      },
       "Note": {
         "type": "object",
         "properties": {
@@ -14736,6 +15598,151 @@
         },
         "required": [
           "data"
+        ],
+        "additionalProperties": false
+      },
+      "ObjectField": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "longtext",
+              "number",
+              "currency",
+              "date",
+              "checkbox",
+              "picklist",
+              "email",
+              "url",
+              "lookup"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "type",
+          "required"
+        ],
+        "additionalProperties": false
+      },
+      "ObjectsDeleteResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "recordsDeleted": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ok",
+          "recordsDeleted"
+        ],
+        "additionalProperties": false
+      },
+      "ObjectsListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "api": {
+                  "type": "string",
+                  "description": "The object's API name."
+                },
+                "label": {
+                  "type": "string"
+                },
+                "plural": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ObjectField"
+                  }
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                },
+                "rev": {
+                  "type": "integer"
+                },
+                "recordCount": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "api",
+                "label",
+                "plural",
+                "description",
+                "fields",
+                "createdAt",
+                "updatedAt",
+                "recordCount"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "ObjectsRecordsListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomRecord"
+            }
+          },
+          "nextCursor": {
+            "description": "Opaque position after the last record returned; `null` on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "nextCursor"
         ],
         "additionalProperties": false
       },
@@ -16626,6 +17633,59 @@
         ],
         "additionalProperties": false
       },
+      "RelatedListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelatedRecord"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "RelatedRecord": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "account",
+              "order",
+              "contract",
+              "asset",
+              "amendment"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "relation": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "label",
+          "relation",
+          "href"
+        ],
+        "additionalProperties": false
+      },
       "Reply": {
         "type": "object",
         "properties": {
@@ -17799,6 +18859,59 @@
           "standard",
           "createdAt",
           "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "SearchQueryResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchResult"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SearchResult": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "account",
+              "order",
+              "contract",
+              "asset",
+              "amendment",
+              "task",
+              "obligation",
+              "product"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "label",
+          "detail",
+          "href"
         ],
         "additionalProperties": false
       },
