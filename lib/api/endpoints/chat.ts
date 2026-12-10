@@ -5,6 +5,14 @@ import { userName } from "@/lib/access/model";
 import { z } from "zod";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
+import { ok } from "@/lib/api/responses/kit";
+import {
+  chatAction,
+  chatDecision,
+  chatMessages,
+  chatStatus as chatStatusSchema,
+  runTrace,
+} from "@/lib/api/responses/assistant";
 import { budgetState } from "@/lib/chat/budget";
 import { blockerFor, executePending } from "@/lib/chat/actions";
 import { CHAT, chatEnabled, groqKeyConfigured, mockModelEnabled } from "@/lib/chat/config";
@@ -44,6 +52,7 @@ export const chatStatus = defineEndpoint({
   name: "chat.status",
   method: "GET",
   path: "/api/v1/chat/status",
+  output: chatStatusSchema,
   async run(ctx) {
     const used = Number((await ctx.store.get(msgKey(ctx.sid))) ?? 0);
     const b = await budgetState(ctx.store);
@@ -65,6 +74,7 @@ export const chatHistory = defineEndpoint({
   name: "chat.history",
   method: "GET",
   path: "/api/v1/chat/history",
+  output: chatMessages,
   async run(ctx) {
     return json({ messages: await loadHistory(ctx.store, ctx.sid) });
   },
@@ -74,6 +84,7 @@ export const chatClear = defineEndpoint({
   name: "chat.clear",
   method: "DELETE",
   path: "/api/v1/chat/history",
+  output: ok,
   async run(ctx) {
     await clearHistory(ctx.store, ctx.sid);
     return json({ ok: true });
@@ -85,6 +96,7 @@ export const getChatRun = defineEndpoint({
   name: "chat.getRun",
   method: "GET",
   path: "/api/v1/chat/runs/:id",
+  output: runTrace,
   async run(ctx) {
     const t = await getTrace(ctx.store, ctx.sid, ctx.params.id!);
     if (!t) throw notFound("Run");
@@ -96,6 +108,7 @@ export const getChatAction = defineEndpoint({
   name: "chat.getAction",
   method: "GET",
   path: "/api/v1/chat/actions/:id",
+  output: chatAction,
   async run(ctx) {
     const a = await getPending(ctx.store, ctx.sid, ctx.params.id!);
     if (!a) throw notFound("Action");
@@ -112,6 +125,7 @@ export const decideChatAction = defineEndpoint({
   name: "chat.decideAction",
   method: "POST",
   path: "/api/v1/chat/actions/:id",
+  output: chatDecision,
   input: z.strictObject({ decision: z.enum(["confirm", "cancel"]) }),
   run: (ctx, input) =>
     withLock(ctx, `action:${ctx.params.id}`, async () => {

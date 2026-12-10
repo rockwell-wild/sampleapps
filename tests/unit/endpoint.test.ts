@@ -12,6 +12,7 @@ const echo = defineEndpoint({
   name: "test.echo",
   method: "POST",
   path: "/api/v1/echo",
+  output: z.strictObject({ hello: z.string() }),
   input: z.strictObject({ name: z.string().min(1).max(20) }),
   maxBodyBytes: 200,
   async run(_ctx, input) {
@@ -22,6 +23,7 @@ const ping = defineEndpoint({
   name: "test.ping",
   method: "GET",
   path: "/api/v1/ping",
+  output: z.strictObject({ ok: z.boolean() }),
   async run() {
     return json({ ok: true });
   },
@@ -148,6 +150,7 @@ describe("invoke (chatbot path)", () => {
       name: "test.boom",
       method: "POST",
       path: "/api/v1/boom",
+      output: z.never(),
       input: z.strictObject({ name: z.string() }),
       async run() {
         throw new TypeError("broke");
