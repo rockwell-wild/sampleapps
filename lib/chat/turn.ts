@@ -30,14 +30,26 @@ import type { ChatUIMessage } from "./types";
  * a response; anything else that needs a real turn (the eval harness) calls this the same way.
  */
 
+/**
+ * The provider's own error. The AI SDK retries 429 and 5xx answers and, once retries run out, throws a
+ * RetryError whose own fields carry no status: what the provider said is its `lastError`.
+ */
+const providerError = (e: unknown): unknown =>
+  (e as { lastError?: unknown } | null)?.lastError ?? e;
+
+/** The provider's HTTP status, or null when the call failed without an answer (network, abort). */
+export const providerStatus = (e: unknown): number | null => {
+  const p = providerError(e) as { statusCode?: number; status?: number } | null;
+  return p?.statusCode ?? p?.status ?? null;
+};
+
 /** Never leak provider errors, prompts or keys to the browser. */
 export const friendly = (e: unknown): string => {
-  const status =
-    (e as { statusCode?: number; status?: number } | null)?.statusCode ??
-    (e as { status?: number } | null)?.status;
-  if (status === 429) {
+  if (providerStatus(e) === 429) {
     // Groq's free plan: per-minute and per-day caps. Match on the provider body only to pick our own wording.
-    const body = String((e as { responseBody?: unknown } | null)?.responseBody ?? "");
+    const body = String(
+      (providerError(e) as { responseBody?: unknown } | null)?.responseBody ?? "",
+    );
     return /per day|\bTPD\b|\bRPD\b/i.test(body)
       ? "The model provider's free daily limit is reached. The assistant is back after it resets (UTC midnight)."
       : "The model provider's free per-minute limit was reached. Wait a minute, then send again.";
@@ -222,11 +234,14 @@ export async function runChatTurn(input: TurnInput): Promise<TurnStream> {
             writer.write({ type: "data-limit", data: { kind }, transient: true });
           }
         },
-        // Replace the SDK's default error logging: only the status, never provider text or prompts.
+        // Replace the SDK's default error logging: the status and the SDK's error class, never provider
+        // text or prompts.
         onError: ({ error }) => {
           console.error("[chat] provider error", {
             requestId,
-            status: (error as { statusCode?: number })?.statusCode ?? null,
+            status: providerStatus(error),
+            error: (error as { name?: unknown } | null)?.name ?? typeof error,
+            retries: (error as { errors?: unknown[] } | null)?.errors?.length ?? 0,
           });
         },
         onEnd: async () => {
