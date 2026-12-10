@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Search } from "lucide-react";
+import { ArrowRight, SearchX, Search } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { ProductArt } from "@/components/q2c/product-art";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +18,7 @@ import { loadContractRefs } from "@/components/q2c/order-contracts";
 import { CATEGORIES, type Category, type ProductKind } from "@/lib/catalog/types";
 import { formatMoney } from "@/lib/money";
 import { OrderRail } from "@/components/q2c/order-rail";
+import { MAX_CART_ITEMS, cartKey, useCartStore, type NewCartItem } from "@/lib/q2c/cart";
 import { cn } from "@/lib/utils";
 
 type SortId = "default" | "name" | "price-asc" | "price-desc" | "category";
@@ -118,8 +119,8 @@ export function CatalogView({
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [drafts, setDrafts] = useState<Order[] | null>(null);
   const [target, setTarget] = useState("");
-  const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ text: string; href?: string } | null>(null);
+  const addToCartStore = useCartStore((s) => s.add);
   const names = useAccountNames();
 
   // Only draft orders no contract was generated from can take new lines. Fetched when a first product is picked.
@@ -144,38 +145,45 @@ export function CatalogView({
       return n;
     });
 
-  /** Adds each chosen product with its default quantity, term and configuration. */
-  async function addToOrder() {
-    if (!target) return;
-    setBusy(true);
-    setResult(null);
-    let ok = 0;
-    const failed: string[] = [];
-    for (const id of picked) {
+  /** Puts each chosen product in the order's cart with its default quantity, term and configuration. */
+  function addToCart() {
+    const key = cartKey(target);
+    if (!key) return;
+    const items: NewCartItem[] = [...picked].flatMap((id) => {
       const p = getProduct(id);
-      if (!p) continue;
-      try {
-        await apiFetch(`/api/v1/orders/${target}/lines`, {
-          method: "POST",
-          body: {
-            productId: p.id,
-            qty: p.defaultQty,
-            termMonths: p.billing === "one_time" ? 0 : p.defaultTermMonths,
-          },
-        });
-        ok++;
-      } catch {
-        failed.push(p.name);
-      }
-    }
-    setBusy(false);
-    setPicked(new Set());
+      return p
+        ? [
+            {
+              productId: p.id,
+              qty: p.defaultQty,
+              termMonths: p.billing === "one_time" ? 0 : p.defaultTermMonths,
+            },
+          ]
+        : [];
+    });
     const o = drafts?.find((d) => d.id === target);
+    if (!addToCartStore(key, items)) {
+      setResult({ text: `The cart holds at most ${MAX_CART_ITEMS} items. Nothing was added.` });
+      return;
+    }
+    setPicked(new Set());
     setResult({
-      text: `${ok} product${ok === 1 ? "" : "s"} added${o ? ` to ${o.number}` : ""}${failed.length ? `. Could not add: ${failed.join(", ")}` : ""}.`,
-      href: `/quote-to-cash/orders/${target}`,
+      text: `${items.length} product${items.length === 1 ? "" : "s"} added to the cart${o ? ` for ${o.number}` : ""}. Set quantities and add them to the order on the pricing sheet.`,
+      href: `/quote-to-cash/orders/${target}/sheet`,
     });
   }
+
+  const clearFilters = () => {
+    setQuery("");
+    setCategory("");
+    setBilling("");
+    setKind("");
+  };
+  const activeFilters = [
+    category ? `category ${category}` : null,
+    billing ? (billing === "annual" ? "billed annually" : "one-time") : null,
+    kind ? `type ${KIND_LABEL[kind]}` : null,
+  ].filter(Boolean);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -213,7 +221,8 @@ export function CatalogView({
       <h1 className="text-2xl font-semibold tracking-tight">Catalog</h1>
       {orderId ? (
         <p className="mt-2 text-sm text-muted-foreground" data-testid="catalog-for-order">
-          Items you add go to the order above.
+          Items you add go to the cart for the order above. Add the cart to the order on the pricing
+          sheet.
         </p>
       ) : null}
       <p className="mt-1 text-sm text-muted-foreground">
@@ -343,7 +352,7 @@ export function CatalogView({
                   value={target}
                   onChange={(e) => setTarget(e.target.value)}
                   className="h-8 w-64"
-                  aria-label="Order to add the selected products to"
+                  aria-label="Order whose cart gets the selected products"
                 >
                   {(drafts ?? []).map((o) => (
                     <option key={o.id} value={o.id}>
@@ -353,8 +362,8 @@ export function CatalogView({
                   ))}
                 </Select>
               </label>
-              <Button size="sm" disabled={busy || !target} onClick={addToOrder}>
-                Add to order
+              <Button size="sm" disabled={!target} onClick={addToCart}>
+                Add to cart
               </Button>
             </>
           )}
@@ -368,7 +377,7 @@ export function CatalogView({
           {result.text}{" "}
           {result.href ? (
             <Link href={result.href} className="text-link underline">
-              Open the order
+              Go to pricing sheet
             </Link>
           ) : null}
         </p>
@@ -433,10 +442,27 @@ export function CatalogView({
           </ul>
         </section>
       ))}
-      {shown.length === 0 ? (
-        <p role="status" className="mt-6 text-muted-foreground">
-          No products match your search.
-        </p>
+      {shown.length === 0 && !error ? (
+        <div
+          role="status"
+          data-testid="catalog-empty"
+          className="mt-6 flex flex-col items-start gap-3 rounded-2xl border border-dashed border-border bg-card p-6"
+        >
+          <SearchX aria-hidden className="size-6 text-muted-foreground" />
+          <p className="text-lg font-semibold">No products found</p>
+          <p className="text-sm text-muted-foreground">
+            {query.trim() ? (
+              <>Nothing in the catalog matches &ldquo;{query.trim()}&rdquo;</>
+            ) : (
+              "No products"
+            )}
+            {activeFilters.length ? ` with ${activeFilters.join(", ")}` : ""}. Try a product name, a
+            SKU such as AG-PLAT, or a word like seats, support or tokens.
+          </p>
+          <Button variant="outline" size="sm" onClick={clearFilters}>
+            Clear search and filters
+          </Button>
+        </div>
       ) : null}
     </>
   );

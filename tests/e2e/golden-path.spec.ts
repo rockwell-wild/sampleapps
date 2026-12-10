@@ -20,12 +20,23 @@ test("order first: account, proposal order, configure, back to price, then a con
   await expect(page.getByTestId("order-rail").getByTestId("rail-lines")).toHaveText("0 lines");
   await page.getByRole("link", { name: "Marlowe Care Plan" }).click();
   await expect(page).toHaveURL(/\/catalog\/marlowe-care\?order=ord_/);
-  await page.getByRole("button", { name: "Add to order" }).click();
-  const back = page.getByTestId("added-banner").getByRole("link", { name: /for pricing/ });
-  await expect(back).toBeVisible();
-  await expect(page.getByTestId("rail-lines")).toHaveText("1 line");
-  await expect(page.getByTestId("order-rail")).toContainText("Pricing");
-  await back.click();
+  await page.getByRole("button", { name: "Add to cart" }).click();
+  await expect(page.getByTestId("added-banner")).toBeVisible();
+  // Staged, not yet on the order.
+  await expect(page.getByTestId("rail-lines")).toHaveText("0 lines");
+  await expect(page.getByTestId("rail-cart")).toHaveText("1 in cart");
+  await page
+    .getByTestId("product-cart")
+    .getByRole("button", { name: "Go to pricing sheet" })
+    .click();
+  await expect(page).toHaveURL(`${orderUrl}/sheet`);
+  await page
+    .getByTestId("sheet-cart")
+    .getByRole("button", { name: "Add 1 item to the order" })
+    .click();
+  await expect(page.getByTestId("sheet-stats")).toContainText("1");
+  await expect(page.getByTestId("sheet-cart")).toHaveCount(0);
+  await page.getByRole("link", { name: "Back to order" }).click();
   await expect(page).toHaveURL(orderUrl);
 
   // Pricing stage, and the guide points at the document step.
@@ -90,9 +101,9 @@ test("the order rail follows the desk bundle: the total and line count update af
   await expect(rail.getByTestId("rail-lines")).toHaveText("0 lines");
   const bundle = page.getByTestId("workspace-bundle");
   await bundle.getByRole("checkbox", { name: /Altis Desk Mat/ }).check();
-  await bundle.getByRole("button", { name: /Add desk and 1 item to order/ }).click();
-  await expect(rail.getByTestId("rail-lines")).toHaveText("2 lines");
-  await expect(bundle.getByRole("link", { name: "Back to the order for pricing" })).toBeVisible();
+  await bundle.getByRole("button", { name: /Add desk and 1 item to cart/ }).click();
+  await expect(rail.getByTestId("rail-cart")).toHaveText("2 in cart");
+  await expect(rail.getByRole("link", { name: "Go to pricing sheet" })).toBeVisible();
   // Scrolled far down, the rail is still on screen.
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect(rail).toBeInViewport();

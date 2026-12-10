@@ -149,8 +149,18 @@ test.describe("3D desk configurator", () => {
     await bundle.getByRole("checkbox", { name: /Altis Desk Mat/ }).check();
     await expect(page.getByTestId("bundle-summary")).toContainText("you save");
 
-    await bundle.getByRole("button", { name: /Add desk and 2 items to order/ }).click();
+    await bundle.getByRole("button", { name: /Add desk and 2 items to cart/ }).click();
     await expect(page.getByTestId("bundle-added")).toContainText("Added the desk and 2 more items");
+    await expect(page.getByTestId("product-cart")).toContainText("5% Workspace bundle");
+    await page
+      .getByTestId("product-cart")
+      .getByRole("button", { name: "Go to pricing sheet" })
+      .click();
+    await page
+      .getByTestId("sheet-cart")
+      .getByRole("button", { name: "Add 3 items to the order" })
+      .click();
+    await expect(page.getByTestId("sheet-cart")).toHaveCount(0);
 
     const orders = (await (await page.request.get("/api/v1/orders")).json()).data as any[];
     const order = orders.at(-1);

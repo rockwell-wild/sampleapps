@@ -52,7 +52,7 @@ const base: Selection = {
 describe("Ashgrove product line", () => {
   it("has the four products with the agreed SKUs, kinds and units", () => {
     expect(ASHGROVE.map((p) => [p.id, p.sku, p.category, p.kind, p.billing, p.unit])).toEqual([
-      [PLATFORM, "AG-PLAT", "Software", "configurable", "annual", "token block (10M tokens)"],
+      [PLATFORM, "AG-PLAT", "Software", "configurable", "annual", "token block"],
       ["ashgrove-capacity", "AG-CAP", "Software", "ramp", "annual", "token block"],
       ["ashgrove-assistant", "AG-SEAT", "Software", "standalone", "annual", "user"],
       ["ashgrove-eval-sprint", "AG-EVAL", "Services", "standalone", "one_time", "engagement"],

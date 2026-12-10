@@ -84,8 +84,20 @@ test("bulk actions on catalog tiles and order lines", async ({ page }) => {
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
   expect(axeCat.violations.map((v) => v.id)).toEqual([]);
-  await catBar.getByRole("button", { name: "Add to order" }).click();
-  await expect(page.getByTestId("catalog-bulk-result")).toContainText("3 products added");
+  await catBar.getByLabel("Order whose cart gets the selected products").selectOption(order.id);
+  await catBar.getByRole("button", { name: "Add to cart" }).click();
+  await expect(page.getByTestId("catalog-bulk-result")).toContainText(
+    "3 products added to the cart",
+  );
+  await page
+    .getByTestId("catalog-bulk-result")
+    .getByRole("link", { name: "Go to pricing sheet" })
+    .click();
+  await page
+    .getByTestId("sheet-cart")
+    .getByRole("button", { name: "Add 3 items to the order" })
+    .click();
+  await expect(page.getByTestId("sheet-cart")).toHaveCount(0);
 
   // order lines: select two, discount them, then remove one
   await page.goto(`/quote-to-cash/orders/${order.id}`);
