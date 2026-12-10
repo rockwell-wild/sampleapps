@@ -15,6 +15,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
+import { SheetCart } from "@/components/q2c/cart/cart-panel";
 import { RampPanel } from "@/components/q2c/ramp-panel";
 import { PricePlanner } from "@/components/q2c/price-planner";
 import { LinePricingDialog } from "@/components/q2c/line-pricing-dialog";
@@ -79,6 +80,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
   const [order, setOrder] = useState<Order | null>(null);
   const [contracts, setContracts] = useState<ContractRef[]>([]);
   const [accountName, setAccountName] = useState("");
+  const [customerType, setCustomerType] = useState<"new" | "existing">("existing");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
@@ -126,11 +128,14 @@ export function PricingSheet({ orderId }: { orderId: string }) {
           apiFetch<Order>(`/api/v1/orders/${orderId}`),
           loadContractRefs(),
         ]);
-        const a = await apiFetch<{ name: string }>(`/api/v1/accounts/${o.accountId}`);
+        const a = await apiFetch<{ name: string; customerType: "new" | "existing" }>(
+          `/api/v1/accounts/${o.accountId}`,
+        );
         if (cancelled) return;
         setOrder(o);
         setContracts(refs);
         setAccountName(a.name);
+        setCustomerType(a.customerType);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load order");
       }
@@ -535,6 +540,16 @@ export function PricingSheet({ orderId }: { orderId: string }) {
           <Link href={`/quote-to-cash/orders/${order.id}`}>Back to order</Link>
         </Button>
       </div>
+
+      <SheetCart
+        order={order}
+        customerType={customerType}
+        locked={locked}
+        onAdded={(o, n) => {
+          setOrder(o);
+          push({ message: `Added ${n} line${n === 1 ? "" : "s"} from the cart.` });
+        }}
+      />
 
       <SheetStats stats={stats} currency={cur} />
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Info, Lock } from "lucide-react";
 import { formatMoney, type Currency } from "@/lib/money";
 import type { ConfigModel, EvalResult, Selection } from "@/lib/rules";
@@ -29,6 +30,9 @@ export function ConfigPanel({
   annual,
   onChange,
 }: Props) {
+  // The unavailable option the visitor last tried to pick. Its reason is then shown as an alert, so a
+  // click on a blocked option always answers with why, instead of silently doing nothing.
+  const [tried, setTried] = useState<string | null>(null);
   return (
     <div className="grid gap-6">
       {model.attributes.map((attr) => {
@@ -79,7 +83,11 @@ export function ConfigPanel({
                         aria-describedby={st.reasons.length ? noteId : undefined}
                         className="mt-1 size-4 accent-[var(--primary)]"
                         onChange={() => {
-                          if (blocked) return;
+                          if (blocked) {
+                            if (!st.included) setTried(r);
+                            return;
+                          }
+                          setTried(null);
                           if (attr.type === "single") onChange(attr.id, opt.id);
                           else
                             onChange(
@@ -122,17 +130,27 @@ export function ConfigPanel({
                     {st.reasons.length ? (
                       <p
                         id={noteId}
+                        role={tried === r && blocked ? "alert" : undefined}
+                        data-testid={tried === r && blocked ? "option-blocked" : undefined}
                         className={cn(
                           "mt-1 flex items-start gap-1.5 pl-3 text-xs",
-                          checked && !st.included ? "text-danger" : "text-muted-foreground",
+                          (checked && !st.included) || (tried === r && blocked)
+                            ? "text-danger"
+                            : "text-muted-foreground",
+                          tried === r && blocked && "text-sm font-medium",
                         )}
                       >
                         <Info aria-hidden className="mt-0.5 size-3 shrink-0" />
                         <span>
                           {blocked && !st.included ? (
-                            <span className="font-semibold">Unavailable: </span>
+                            <span className="font-semibold">
+                              {tried === r ? `${opt.label} can't be selected: ` : "Unavailable: "}
+                            </span>
                           ) : null}
                           {st.reasons.join(" ")}
+                          {tried === r && blocked && !st.included
+                            ? " Change that first, then pick it again."
+                            : ""}
                         </span>
                       </p>
                     ) : null}

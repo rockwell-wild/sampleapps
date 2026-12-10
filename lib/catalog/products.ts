@@ -1003,7 +1003,7 @@ export const PRODUCTS: Product[] = [
     tags: ["ai", "llm", "tokens", "platform", "configurable", "usage"],
     aliases: ["tokens", "token blocks", "LLM", "model", "models", "AI platform", "inference"],
     usageCommitted: true,
-    unit: "token block (10M tokens)",
+    unit: "token block",
     billing: "annual",
     listUnitMinor: usd(900),
     costUnitMinor: usd(300),

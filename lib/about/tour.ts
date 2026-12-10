@@ -39,15 +39,15 @@ export const TOURS: TourDef[] = [
       {
         id: "catalog",
         title: "Configure the flagship desk",
-        body: "Orders start at the account as a proposal, and products are configured for that order. Open the Altis Standing Desk, which starts on the Studio build with the light on. Switch the light off and on, pick another pre-built configuration, or change anything yourself: one or two monitors, cable tray, built-in power, a drawer, a backboard with an optional light you can switch on and off, and several colors. The rules engine disables impossible combinations and explains why, and the price trace shows every step in exact integer math. Then take the recommended chair and desk mat as a bundle.",
+        body: "Orders start at the account as a proposal, and products are configured for that order. Open the Altis Standing Desk, which starts on the Studio build with the light on. Switch the light off and on, pick another pre-built configuration, or change anything yourself: one or two monitors, cable tray, built-in power, a drawer, a backboard with an optional light you can switch on and off, and several colors. The rules engine disables impossible combinations and explains why, and the price trace shows every step in exact integer math. Then take the recommended chair and desk mat as a bundle. Add to cart stages what you configured; nothing reaches the order until you add the cart on the pricing sheet.",
         href: "/quote-to-cash/catalog/altis-desk?build=studio",
         cta: "Open the desk",
         seconds: 45,
       },
       {
         id: "order",
-        title: "Back to the order for pricing",
-        body: `Add the configured line and return to the order, which is now in pricing. Quantity breaks and promotions show in the trace. On a draft order choose Edit pricing to add a negotiated discount (above ${APPROVAL_LIMIT_TEXT} is flagged for approval), change a renewal uplift or reshape a ramp, with a live preview before you save.`,
+        title: "Pricing sheet, then the order",
+        body: `Choose Go to pricing sheet: the cart is priced as a preview, and one click adds every item to the order in one batch call. The order is now in pricing. Quantity breaks and promotions show in the trace. On a draft order choose Edit pricing to add a negotiated discount (above ${APPROVAL_LIMIT_TEXT} is flagged for approval), change a renewal uplift or reshape a ramp, with a live preview before you save.`,
         href: "/quote-to-cash/orders",
         cta: "Open Orders",
         seconds: 30,
