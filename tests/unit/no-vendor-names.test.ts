@@ -24,6 +24,8 @@ describe("no vendor names", () => {
     path.join(ROOT, "README.md"),
     path.join(ROOT, "proxy.ts"),
     ...["app", "components", "lib", "docs", "scripts"].flatMap((d) => files(path.join(ROOT, d))),
+    // Scenarios and held-out notes; run output is generated and never scanned.
+    ...files(path.join(ROOT, "evals")).filter((f) => !f.includes(`${path.sep}results${path.sep}`)),
   ];
 
   it("scans the app, the library code and the docs", () => {

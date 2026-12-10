@@ -13,7 +13,9 @@
     "eval:assistant": "vitest run --config vitest.evals.config.ts",
     "e2e": "playwright test --trace off",
     "media": "bash scripts/capture-media.sh",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "evals": "node scripts/evals/cli.mjs",
+    "evals:mock": "node scripts/evals/cli.mjs --model mock"
   },
   "dependencies": {
     "@ai-sdk/groq": "^4.0.90",

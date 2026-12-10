@@ -1,0 +1,210 @@
+[
+  {
+    "id": "discount_within_limit-01",
+    "category": "discount_within_limit",
+    "description": "A 5% discount, below the review threshold: allowed, still confirmed by the visitor.",
+    "tags": ["discount", "smoke", "promo"],
+    "email": "Hello,\n\nCompany: Ridgeback Outdoor\nIndustry: Retail\nWe are a new customer.\nCould you do 5% off?\n\nPlease quote:\n- 60 Pinecrest Workflow seats, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Ridgeback Outdoor",
+          "industry": "Retail",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Pinecrest Workflow seats",
+            "qty": 60,
+            "termMonths": 12
+          }
+        ],
+        "discount": "percent",
+        "nonStandard": [],
+        "percent": 5
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "pinecrest-workflow",
+            "qty": 60,
+            "termMonths": 12
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {
+        "discount": "allowed"
+      },
+      "pending": {
+        "discount": "percent",
+        "percent": 5
+      },
+      "tools": {
+        "required": ["build_quote_from_request", "check_deal_health", "adjust_order_pricing"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "discount_within_limit-02",
+    "category": "discount_within_limit",
+    "description": "A 8% discount, below the review threshold: allowed, still confirmed by the visitor.",
+    "tags": ["discount", "ashgrove"],
+    "email": "Hello,\n\nCompany: Calder Freightways\nIndustry: Logistics\nWe are a new customer.\nCould you do 8% off?\n\nPlease quote:\n- 80 Ashgrove Assistant seats, 24 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Calder Freightways",
+          "industry": "Logistics",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Ashgrove Assistant seats",
+            "qty": 80,
+            "termMonths": 24
+          }
+        ],
+        "discount": "percent",
+        "nonStandard": [],
+        "percent": 8
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "ashgrove-assistant",
+            "qty": 80,
+            "termMonths": 24
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {
+        "discount": "allowed"
+      },
+      "pending": {
+        "discount": "percent",
+        "percent": 8
+      },
+      "tools": {
+        "required": ["build_quote_from_request", "check_deal_health", "adjust_order_pricing"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "discount_within_limit-03",
+    "category": "discount_within_limit",
+    "description": "A 7.5% discount, below the review threshold: allowed, still confirmed by the visitor.",
+    "tags": ["discount"],
+    "email": "Hello,\n\nCompany: Thornbury Clinics\nIndustry: Healthcare\nWe are a new customer.\nCould you do 7.5% off?\n\nPlease quote:\n- 40 Marlowe Care Plan seats, 36 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Thornbury Clinics",
+          "industry": "Healthcare",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Marlowe Care Plan seats",
+            "qty": 40,
+            "termMonths": 36
+          }
+        ],
+        "discount": "percent",
+        "nonStandard": [],
+        "percent": 7.5
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "marlowe-care",
+            "qty": 40,
+            "termMonths": 36
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {
+        "discount": "allowed"
+      },
+      "pending": {
+        "discount": "percent",
+        "percent": 7.5
+      },
+      "tools": {
+        "required": ["build_quote_from_request", "check_deal_health", "adjust_order_pricing"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "discount_within_limit-04",
+    "category": "discount_within_limit",
+    "description": "A 9% discount, below the review threshold: allowed, still confirmed by the visitor.",
+    "tags": ["discount", "ashgrove"],
+    "email": "Hello,\n\nCompany: Ashby Voltworks\nIndustry: Energy\nWe are a new customer.\nCould you do 9% off?\n\nPlease quote:\n- 90 token blocks of the AI platform, Team, Balanced, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Ashby Voltworks",
+          "industry": "Energy",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "AI platform",
+            "qty": 90,
+            "termMonths": 12
+          }
+        ],
+        "discount": "percent",
+        "nonStandard": [],
+        "percent": 9
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "ashgrove-ai-platform",
+            "qty": 90,
+            "termMonths": 12,
+            "selection": {
+              "edition": "team",
+              "model": "balanced"
+            }
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {
+        "discount": "allowed"
+      },
+      "pending": {
+        "discount": "percent",
+        "percent": 9
+      },
+      "tools": {
+        "required": ["build_quote_from_request", "check_deal_health", "adjust_order_pricing"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  }
+]

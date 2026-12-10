@@ -58,6 +58,16 @@ export interface TurnInput {
   settle: (usedTokens: number) => Promise<void>;
   /** Aborts the turn (the client went away). */
   signal: AbortSignal;
+  /** The provider model id, for provider options. Defaults to the configured chat model. */
+  modelId?: string;
+  /** Hears each step's finish reason, token counts and duration (the eval harness). Metadata only. */
+  onStep?: (s: {
+    finishReason: string;
+    inputTokens: number;
+    outputTokens: number;
+    reasoningTokens: number;
+    ms: number;
+  }) => void;
 }
 
 export type TurnStream = ReadableStream<InferUIMessageChunk<ChatUIMessage>>;
@@ -90,6 +100,7 @@ export async function runChatTurn(input: TurnInput): Promise<TurnStream> {
   let used = 0;
   let toolCalls = 0;
   let redacted = 0;
+  let stepStart = Date.now();
   let steps = 0;
   const settle = () => input.settle(Math.max(used, 1));
   // A client that disconnects mid-stream must not keep its reservation counted against the budget.
@@ -138,7 +149,7 @@ export async function runChatTurn(input: TurnInput): Promise<TurnStream> {
         prepareStep: ({ steps }) =>
           awaitsConfirmation(steps as never) ? { toolChoice: "none", activeTools: [] } : undefined,
         maxOutputTokens: CHAT.maxOutputTokens,
-        providerOptions: chatProviderOptions(modelId()),
+        providerOptions: chatProviderOptions(input.modelId ?? modelId()),
         temperature: 0.2,
         abortSignal: AbortSignal.any([input.signal, AbortSignal.timeout(CHAT.requestTimeoutMs)]),
         onStepEnd: (step) => {
@@ -153,6 +164,14 @@ export async function runChatTurn(input: TurnInput): Promise<TurnStream> {
                 outputTokenDetails?: { reasoningTokens?: number };
               }
             | undefined;
+          input.onStep?.({
+            finishReason: String(step.finishReason),
+            inputTokens: u?.inputTokens ?? 0,
+            outputTokens: u?.outputTokens ?? 0,
+            reasoningTokens: u?.outputTokenDetails?.reasoningTokens ?? 0,
+            ms: Date.now() - stepStart,
+          });
+          stepStart = Date.now();
           console.info("[chat] step", {
             requestId,
             step: steps,

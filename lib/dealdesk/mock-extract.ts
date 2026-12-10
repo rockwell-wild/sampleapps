@@ -32,6 +32,8 @@ const NONSTANDARD: Array<[RegExp, NonstandardCategory, string]> = [
     "Termination for convenience",
   ],
   [/\b99\.\d+% uptime[^.\n]{0,30}|custom sla[^.\n]{0,30}/i, "custom_sla", "Custom SLA"],
+  [/price lock[^.\n]{0,30}|lock (?:in )?(?:the |our |these )?pric\w+[^.\n]{0,30}/i, "price_lock", "Price lock"],
+  [/data (?:residency|must stay in)[^.\n]{0,30}/i, "data_residency", "Data residency"],
 ];
 
 export function mockExtract(email: string): Wire {

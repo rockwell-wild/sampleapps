@@ -1,0 +1,201 @@
+[
+  {
+    "id": "ambiguous_product-01",
+    "category": "ambiguous_product",
+    "description": "LLM could be the platform, the assistant or the sprint: ask, and add nothing for it.",
+    "tags": ["smoke", "ashgrove"],
+    "email": "Hello,\n\nCompany: Wickham Retail\nIndustry: Retail\nWe are a new customer.\n\nPlease quote:\n- 200 LLM, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Wickham Retail",
+          "industry": "Retail",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "LLM",
+            "qty": 200,
+            "termMonths": 12
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": null,
+      "clarify": ["LLM"],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "ambiguous_product-02",
+    "category": "ambiguous_product",
+    "description": "Tokens matches the platform and committed capacity; the clear line is still built.",
+    "tags": ["ashgrove"],
+    "email": "Hello,\n\nCompany: Corbel Engineering\nIndustry: Manufacturing\nWe are a new customer.\n\nPlease quote:\n- 300 tokens, 36 months\n- 1 Onboarding Workshop\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Corbel Engineering",
+          "industry": "Manufacturing",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "tokens",
+            "qty": 300,
+            "termMonths": 36
+          },
+          {
+            "product": "Onboarding Workshop",
+            "qty": 1
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "onboarding-workshop",
+            "qty": 1
+          }
+        ]
+      },
+      "clarify": ["tokens"],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "ambiguous_product-03",
+    "category": "ambiguous_product",
+    "description": "Pinecrest seats could be analytics or workflow.",
+    "tags": ["seats"],
+    "email": "Hello,\n\nCompany: Lattice Learning\nIndustry: Education\nWe are already a customer.\n\nPlease quote:\n- 50 Pinecrest seats, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Lattice Learning",
+          "industry": "Education",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "product": "Pinecrest seats",
+            "qty": 50,
+            "termMonths": 12
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": null,
+      "clarify": ["Pinecrest seats"],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "ambiguous_product-04",
+    "category": "ambiguous_product",
+    "description": "Altis alone names three products; the assistant seats are clear.",
+    "tags": ["ashgrove", "desk"],
+    "email": "Hello,\n\nCompany: Penrose Architects\nIndustry: Construction\nWe are a new customer.\n\nPlease quote:\n- 25 Altis\n- 25 Ashgrove Assistant seats, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Penrose Architects",
+          "industry": "Construction",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Altis",
+            "qty": 25
+          },
+          {
+            "product": "Ashgrove Assistant seats",
+            "qty": 25,
+            "termMonths": 12
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "ashgrove-assistant",
+            "qty": 25,
+            "termMonths": 12
+          }
+        ]
+      },
+      "clarify": ["Altis"],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "ambiguous_product-05",
+    "category": "ambiguous_product",
+    "description": "Platform could be Fernvale or the AI platform.",
+    "tags": ["ashgrove"],
+    "email": "Hello,\n\nCompany: Sorrel Media House\nIndustry: Media\nWe are a new customer.\n\nPlease quote:\n- 100 platform, 24 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Sorrel Media House",
+          "industry": "Media",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "platform",
+            "qty": 100,
+            "termMonths": 24
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": null,
+      "clarify": ["platform"],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  }
+]

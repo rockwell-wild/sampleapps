@@ -168,6 +168,8 @@ describe("the policy table", () => {
     expect(at({ startDate: "2027-01-01" }).start_date).not.toBe("refuse");
     expect(at({ discountAsk: { kind: "percent", percent: 45 } }).discount).toBe("refuse");
     expect(at({ discountAsk: { kind: "percent", percent: 15 } }).discount).toBe("needs_approval");
+    expect(at({ discountAsk: { kind: "percent", percent: 10 } }).discount).toBe("needs_approval");
+    expect(at({ discountAsk: { kind: "percent", percent: 8 } }).discount).toBe("allowed");
   });
 });
 
