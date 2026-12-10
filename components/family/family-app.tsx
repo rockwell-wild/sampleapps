@@ -8,6 +8,7 @@ import { AboutDrawer } from "@/components/about/about-drawer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataMenu } from "@/components/family/data-menu";
+import { ChangeToast, HistoryButtons, useHistoryKeys } from "@/components/family/history-controls";
 import { PersonPanel } from "@/components/family/person-panel";
 import { PrivacyBanner } from "@/components/family/privacy-banner";
 import {
@@ -90,6 +91,7 @@ export function FamilyApp() {
   useEffect(() => {
     void useFamily.getState().init();
   }, []);
+  useHistoryKeys();
 
   const viewTree = useViewTree();
   const graph = useMemo(() => buildGraph(tree), [tree]);
@@ -156,6 +158,7 @@ export function FamilyApp() {
             <Button type="button" onClick={() => useFamily.getState().addPersonAndSelect()}>
               <UserPlus className="size-4" aria-hidden="true" /> Add person
             </Button>
+            <HistoryButtons />
             <div
               role="group"
               aria-label="Tree view"
@@ -307,6 +310,7 @@ export function FamilyApp() {
         className="hidden print:block [&>svg]:h-auto [&>svg]:w-full"
         dangerouslySetInnerHTML={{ __html: printSvg ?? "" }}
       />
+      <ChangeToast />
     </>
   );
 }
