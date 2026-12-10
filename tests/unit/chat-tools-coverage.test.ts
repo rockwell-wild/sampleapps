@@ -304,6 +304,43 @@ describe("arrange_order_lines", () => {
     expect(refused).toMatchObject({ ok: false, status: 403 });
   });
 
+  it("refuses, rather than undoes, a change made between its read and its write", async () => {
+    const { orderId, lines } = await threeLines();
+    const store = getStore();
+    const hget = store.hget.bind(store);
+    let raced = false;
+    // Right after the tool reads the order, another device groups two lines.
+    const spy = vi.spyOn(store, "hget").mockImplementation(async (k: string, f: string) => {
+      const v = await hget(k, f);
+      if (!raced && f === orderId) {
+        raced = true;
+        spy.mockRestore();
+        const other = await call(
+          ep.arrangeOrderLines,
+          "PATCH",
+          `/api/v1/orders/${orderId}/arrange`,
+          { order: lines.map((l) => l.id), groups: { [lines[0]!.id]: "Other device" } },
+          { id: orderId },
+        );
+        expect(other.status).toBe(200);
+      }
+      return v;
+    });
+    const out = await tool("arrange_order_lines", {
+      orderId,
+      action: "move",
+      lines: [lines[2]!.id],
+      to: "top",
+    });
+    expect(raced).toBe(true);
+    expect(out).toMatchObject({ ok: false, status: 409 });
+    const after = (
+      await call(ep.getOrder, "GET", `/api/v1/orders/${orderId}`, undefined, { id: orderId })
+    ).body;
+    expect(after.lines[0].group).toBe("Other device");
+    expect(after.lines.map((l: { id: string }) => l.id)).toEqual(lines.map((l) => l.id));
+  });
+
   it("is refused once the order has a contract", async () => {
     const { orderId, lines } = await threeLines();
     await call(ep.createContract, "POST", "/api/v1/contracts", { orderId });

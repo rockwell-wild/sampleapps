@@ -36,7 +36,7 @@ import { PRODUCTS, getProduct } from "@/lib/catalog";
 import { toCsv } from "@/lib/csv";
 import { formatBps, formatMoney } from "@/lib/money";
 import type { Order, OrderLine } from "@/lib/orders/types";
-import { applyArranged, arrangeRequest } from "@/lib/orders/arrange-client";
+import { ARRANGE_CONFLICT, applyArranged, arrangeLines } from "@/lib/orders/arrange-client";
 import { sampleLines } from "@/lib/orders/sample-lines";
 import {
   groupLines,
@@ -441,18 +441,31 @@ export function PricingSheet({ orderId }: { orderId: string }) {
     });
   }, []);
 
-  /** Applies an order and group change on the server, then mirrors it here (nothing is repriced). */
+  /** One arrangement at a time: each is computed from the order as shown and carries its rev. */
+  const arranging = useRef(false);
+  /**
+   * Applies an order and group change on the server, then mirrors it here (nothing is repriced). If
+   * the order changed elsewhere first, shows the latest order instead of undoing that change.
+   */
   async function arrange(a: Arrangement): Promise<boolean> {
+    if (!order || arranging.current) return false;
+    arranging.current = true;
     setBusy(true);
     setError(null);
     try {
-      const r = await arrangeRequest(orderId, a);
-      setOrder((o) => (o ? applyArranged(o, r) : o));
-      return true;
+      const r = await arrangeLines(orderId, order.rev, a);
+      if (r.ok) {
+        setOrder((o) => (o ? applyArranged(o, r.arranged) : o));
+        return true;
+      }
+      setOrder(r.latest);
+      setError(ARRANGE_CONFLICT);
+      return false;
     } catch (e) {
       setError(explain(e));
       return false;
     } finally {
+      arranging.current = false;
       setBusy(false);
     }
   }
@@ -630,7 +643,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
       if (!canArrange || !here || !order) return;
       const a = shiftLine(order.lines, here.id, k === "ArrowDown" ? 1 : -1);
       if (!a) return;
-      void arrange(a).then(() => move(r + (k === "ArrowDown" ? 1 : -1), c));
+      void arrange(a).then((ok) => ok && move(r + (k === "ArrowDown" ? 1 : -1), c));
     } else if (k === "g" && here && groupOf(here)) {
       setCollapsed((s) => toggleIn(s, groupOf(here)!));
     } else if ((k === "Enter" || k === "F2") && cols[c]?.id === "product" && here) {
