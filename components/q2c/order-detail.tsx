@@ -4,7 +4,19 @@ import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
-import { ChevronRight, Eye, FileText, Plus, SlidersHorizontal, Table2, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  GripVertical,
+  FileText,
+  Plus,
+  SlidersHorizontal,
+  Table2,
+  Trash2,
+} from "lucide-react";
 import { KeyFigures, RecordHeader, RecordLayout } from "@/components/q2c/record-layout";
 import { HistoryPanel } from "@/components/q2c/history-panel";
 import { SyncPanel } from "@/components/q2c/sync-panel";
@@ -31,7 +43,16 @@ import { loadContractRefs, type ContractRef } from "@/components/q2c/order-contr
 import type { Contract } from "@/lib/contracts/types";
 import { FileSignature } from "lucide-react";
 import { canGenerateContract } from "@/lib/orders/approval";
-import { groupOf, optionRows } from "@/lib/orders/groups";
+import { applyArranged, arrangeRequest } from "@/lib/orders/arrange-client";
+import {
+  groupLines,
+  groupOf,
+  moveLine,
+  optionRows,
+  shiftLine,
+  ungroupLines,
+  type Arrangement,
+} from "@/lib/orders/groups";
 import { cn } from "@/lib/utils";
 import { orderStage, STAGE_LABEL } from "@/lib/orders/stage";
 import { useGuide } from "@/lib/q2c/guide";
@@ -67,6 +88,10 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const { why, whyNotEdit } = useAccess();
   const [pricingLine, setPricingLine] = useState<string | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [folded, setFolded] = useState<Set<string>>(new Set());
+  const [groupInput, setGroupInput] = useState("");
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dropAt, setDropAt] = useState<{ id: string; place: "before" | "after" } | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkMsg, setBulkMsg] = useState<string | null>(null);
   const [bulkDiscount, setBulkDiscount] = useState("");
@@ -160,6 +185,45 @@ export function OrderDetail({ orderId }: { orderId: string }) {
       setBulkBusy(false);
     }
   }
+  /** Reorders or regroups on the server (nothing is repriced) and mirrors the result here. */
+  async function arrange(a: Arrangement) {
+    setError(null);
+    try {
+      const r = await arrangeRequest(orderId, a);
+      setOrder((o) => (o ? applyArranged(o, r) : o));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not rearrange the lines");
+    }
+  }
+  async function dropOn(targetId: string, place: "before" | "after") {
+    const id = dragId;
+    setDragId(null);
+    setDropAt(null);
+    if (!id || id === targetId || !order) return;
+    await arrange(moveLine(order.lines, id, targetId, place));
+  }
+  async function shift(id: string, dir: -1 | 1) {
+    const a = order ? shiftLine(order.lines, id, dir) : null;
+    if (a) await arrange(a);
+  }
+  const bulkGroup = () =>
+    bulkRun(async (ids) => {
+      const name = groupInput.trim();
+      if (!name) throw new Error("Type a group name.");
+      await arrangeRequest(orderId, groupLines(order!.lines, new Set(ids), name));
+      setFolded((f) => {
+        const n = new Set(f);
+        n.delete(name);
+        return n;
+      });
+      setGroupInput("");
+      return `${ids.length} line${ids.length === 1 ? "" : "s"} grouped as ${name}.`;
+    });
+  const bulkUngroup = () =>
+    bulkRun(async (ids) => {
+      await arrangeRequest(orderId, ungroupLines(order!.lines, new Set(ids)));
+      return `${ids.length} line${ids.length === 1 ? "" : "s"} taken out of their groups.`;
+    });
   const bulkRemove = () =>
     bulkRun(async (ids) => {
       await apiFetch(`/api/v1/orders/${orderId}/lines/remove`, {
@@ -393,6 +457,36 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                         >
                           Apply discount
                         </Button>
+                        <label className="flex items-center gap-1">
+                          <span className="sr-only">Group name for selected lines</span>
+                          <input
+                            value={groupInput}
+                            maxLength={40}
+                            onChange={(e) => setGroupInput(e.target.value)}
+                            placeholder="Group name"
+                            data-testid="bulk-group-name"
+                            className="h-8 w-32 rounded-lg border border-border bg-card px-2"
+                          />
+                        </label>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={bulkBusy || groupInput.trim() === ""}
+                          onClick={bulkGroup}
+                          data-testid="bulk-group"
+                        >
+                          Group
+                        </Button>
+                        {order.lines.some((l) => picked.has(l.id) && groupOf(l)) ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={bulkBusy}
+                            onClick={bulkUngroup}
+                          >
+                            Ungroup
+                          </Button>
+                        ) : null}
                         <Button
                           size="sm"
                           variant="outline"
@@ -419,117 +513,213 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                       {groupOf(l) &&
                       groupOf(l) !== (i === 0 ? null : groupOf(order.lines[i - 1]!)) ? (
                         <li
-                          aria-hidden="true"
                           data-testid="line-group-label"
                           className="-mb-2 mt-2 text-sm font-semibold text-muted-foreground"
+                          onDragOver={(e) => {
+                            if (!dragId) return;
+                            e.preventDefault();
+                            setDropAt({ id: l.id, place: "before" });
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            void dropOn(l.id, "before");
+                          }}
                         >
-                          {groupOf(l)}
+                          <button
+                            type="button"
+                            aria-expanded={!folded.has(groupOf(l)!)}
+                            onClick={() =>
+                              setFolded((f) => {
+                                const n = new Set(f);
+                                const g = groupOf(l)!;
+                                if (n.has(g)) n.delete(g);
+                                else n.add(g);
+                                return n;
+                              })
+                            }
+                            className="inline-flex items-center gap-1"
+                          >
+                            {folded.has(groupOf(l)!) ? (
+                              <ChevronRight aria-hidden className="size-4" />
+                            ) : (
+                              <ChevronDown aria-hidden className="size-4" />
+                            )}
+                            {groupOf(l)}
+                            <span className="font-normal">
+                              {" "}
+                              ({order.lines.filter((x) => groupOf(x) === groupOf(l)).length} lines)
+                            </span>
+                          </button>
                         </li>
                       ) : null}
-                      <li
-                        className={cn(
-                          "group/row rounded-xl border border-border bg-card p-4",
-                          groupOf(l) && "ml-3 border-l-4",
-                        )}
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          {open && order.lines.length > 2 ? (
-                            <SelectBox
-                              always={picked.size > 0}
-                              className="mt-1"
-                              checked={picked.has(l.id)}
-                              onChange={() => togglePick(l.id)}
-                              aria-label={`Select ${l.productName}`}
-                            />
-                          ) : null}
-                          <div className="min-w-0 flex-1">
-                            <h3 className="font-semibold">
-                              <Link
-                                href={`/quote-to-cash/catalog/${l.productId}`}
-                                className="underline-offset-4 hover:underline"
+                      {groupOf(l) && folded.has(groupOf(l)!) ? null : (
+                        <li
+                          data-testid="order-line"
+                          onDragOver={(e) => {
+                            if (!dragId) return;
+                            e.preventDefault();
+                            const box = e.currentTarget.getBoundingClientRect();
+                            const place = e.clientY < box.top + box.height / 2 ? "before" : "after";
+                            setDropAt((s) =>
+                              s?.id === l.id && s.place === place ? s : { id: l.id, place },
+                            );
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            void dropOn(l.id, dropAt?.id === l.id ? dropAt.place : "after");
+                          }}
+                          className={cn(
+                            "group/row rounded-xl border border-border bg-card p-4",
+                            groupOf(l) && "ml-3 border-l-4",
+                            dragId === l.id && "opacity-50",
+                            dropAt?.id === l.id &&
+                              dragId !== l.id &&
+                              (dropAt.place === "before"
+                                ? "shadow-[0_-3px_0_var(--ring)]"
+                                : "shadow-[0_3px_0_var(--ring)]"),
+                          )}
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            {open && order.lines.length > 1 ? (
+                              <span
+                                draggable
+                                data-testid="order-line-grip"
+                                aria-hidden="true"
+                                title="Drag to reorder"
+                                onDragStart={(e) => {
+                                  e.dataTransfer.effectAllowed = "move";
+                                  e.dataTransfer.setData("text/plain", l.id);
+                                  setDragId(l.id);
+                                }}
+                                onDragEnd={() => {
+                                  setDragId(null);
+                                  setDropAt(null);
+                                }}
+                                className="mt-1 cursor-grab text-muted-foreground"
                               >
-                                {l.productName}
-                              </Link>
-                              {l.adjust ? (
-                                <Badge className="ml-2 align-middle font-normal">
-                                  Deal terms edited
-                                </Badge>
-                              ) : null}
-                            </h3>
-                            <p className="text-sm text-muted-foreground">
-                              {l.qty} × {l.termMonths ? `${l.termMonths} months` : "one-time"}
-                              {optionRows(l).length
-                                ? ` · ${optionRows(l)
-                                    .map((o) => `${o.attribute}: ${o.values.join(" + ")}`)
-                                    .join(", ")}`
-                                : ""}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <p className="text-lg font-bold tabular-nums">
-                              {formatMoney(l.pricing.netTotalMinor, order.currency)}
-                            </p>
-                            {l.pricing.rebateMinor > 0 ? (
-                              <p className="text-xs text-muted-foreground">
-                                Effective after rebate{" "}
-                                {formatMoney(l.pricing.effectiveNetTotalMinor, order.currency)}
-                              </p>
+                                <GripVertical className="size-4" />
+                              </span>
                             ) : null}
-                            {showMargin ? (
-                              <p className="text-xs text-muted-foreground">
-                                Margin {formatBps(l.pricing.marginBps)}
-                              </p>
-                            ) : null}
-                          </div>
-                        </div>
-                        <details className="group mt-3">
-                          <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
-                            <ChevronRight
-                              aria-hidden
-                              className="size-4 transition-transform group-open:rotate-90"
-                            />
-                            Price trace
-                          </summary>
-                          <div className="mt-3 grid gap-4">
-                            <WaterfallChart steps={l.pricing.steps} currency={order.currency} />
-                            <TraceTable
-                              steps={l.pricing.steps}
-                              currency={order.currency}
-                              showMargin={showMargin}
-                            />
-                            {l.pricing.schedule.length ? (
-                              <ScheduleTable
-                                schedule={l.pricing.schedule}
-                                currency={order.currency}
-                                caption="Schedule by contract year"
+                            {open && order.lines.length > 2 ? (
+                              <SelectBox
+                                always={picked.size > 0}
+                                className="mt-1"
+                                checked={picked.has(l.id)}
+                                onChange={() => togglePick(l.id)}
+                                aria-label={`Select ${l.productName}`}
                               />
                             ) : null}
+                            <div className="min-w-0 flex-1">
+                              <h3 className="font-semibold">
+                                <Link
+                                  href={`/quote-to-cash/catalog/${l.productId}`}
+                                  className="underline-offset-4 hover:underline"
+                                >
+                                  {l.productName}
+                                </Link>
+                                {l.adjust ? (
+                                  <Badge className="ml-2 align-middle font-normal">
+                                    Deal terms edited
+                                  </Badge>
+                                ) : null}
+                              </h3>
+                              <p className="text-sm text-muted-foreground">
+                                {l.qty} × {l.termMonths ? `${l.termMonths} months` : "one-time"}
+                                {optionRows(l).length
+                                  ? ` · ${optionRows(l)
+                                      .map((o) => `${o.attribute}: ${o.values.join(" + ")}`)
+                                      .join(", ")}`
+                                  : ""}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className="text-lg font-bold tabular-nums">
+                                {formatMoney(l.pricing.netTotalMinor, order.currency)}
+                              </p>
+                              {l.pricing.rebateMinor > 0 ? (
+                                <p className="text-xs text-muted-foreground">
+                                  Effective after rebate{" "}
+                                  {formatMoney(l.pricing.effectiveNetTotalMinor, order.currency)}
+                                </p>
+                              ) : null}
+                              {showMargin ? (
+                                <p className="text-xs text-muted-foreground">
+                                  Margin {formatBps(l.pricing.marginBps)}
+                                </p>
+                              ) : null}
+                            </div>
                           </div>
-                        </details>
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          {open ? (
-                            <>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setPricingLine(l.id)}
-                                aria-label={`Edit pricing for ${l.productName}`}
-                              >
-                                <SlidersHorizontal aria-hidden className="size-4" /> Edit pricing
-                              </Button>
-                              <Button
-                                className="ml-auto"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => removeLine(l.id)}
-                                aria-label={`Remove ${l.productName}`}
-                              >
-                                <Trash2 aria-hidden className="size-4" /> Remove
-                              </Button>
-                            </>
-                          ) : null}
-                        </div>
-                      </li>
+                          <details className="group mt-3">
+                            <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
+                              <ChevronRight
+                                aria-hidden
+                                className="size-4 transition-transform group-open:rotate-90"
+                              />
+                              Price trace
+                            </summary>
+                            <div className="mt-3 grid gap-4">
+                              <WaterfallChart steps={l.pricing.steps} currency={order.currency} />
+                              <TraceTable
+                                steps={l.pricing.steps}
+                                currency={order.currency}
+                                showMargin={showMargin}
+                              />
+                              {l.pricing.schedule.length ? (
+                                <ScheduleTable
+                                  schedule={l.pricing.schedule}
+                                  currency={order.currency}
+                                  caption="Schedule by contract year"
+                                />
+                              ) : null}
+                            </div>
+                          </details>
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {open ? (
+                              <>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => setPricingLine(l.id)}
+                                  aria-label={`Edit pricing for ${l.productName}`}
+                                >
+                                  <SlidersHorizontal aria-hidden className="size-4" /> Edit pricing
+                                </Button>
+                                {order.lines.length > 1 ? (
+                                  <>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      disabled={i === 0}
+                                      onClick={() => void shift(l.id, -1)}
+                                      aria-label={`Move ${l.productName} up`}
+                                    >
+                                      <ArrowUp aria-hidden className="size-4" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      disabled={i === order.lines.length - 1}
+                                      onClick={() => void shift(l.id, 1)}
+                                      aria-label={`Move ${l.productName} down`}
+                                    >
+                                      <ArrowDown aria-hidden className="size-4" />
+                                    </Button>
+                                  </>
+                                ) : null}
+                                <Button
+                                  className="ml-auto"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => removeLine(l.id)}
+                                  aria-label={`Remove ${l.productName}`}
+                                >
+                                  <Trash2 aria-hidden className="size-4" /> Remove
+                                </Button>
+                              </>
+                            ) : null}
+                          </div>
+                        </li>
+                      )}
                     </Fragment>
                   ))}
                 </ul>
