@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
@@ -253,7 +253,7 @@ test.describe("Family Tree Builder", () => {
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
       const r = await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
         .analyze();
       expect(
         r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`),
@@ -284,7 +284,9 @@ test.describe("Family Tree Builder", () => {
     await expect(preview).not.toContainText("loop");
     await page.getByRole("button", { name: "Add relationship" }).click();
     await expect(preview).toContainText("is now recorded");
-    const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    const r = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+      .analyze();
     expect(r.violations.map((v) => v.id)).toEqual([]);
   });
 
@@ -441,7 +443,7 @@ test.describe("Family Tree Builder", () => {
       for (const tab of ["Person", "Sources", "Checks"]) {
         await page.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
         const r = await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
           .analyze();
         expect(
           r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`),

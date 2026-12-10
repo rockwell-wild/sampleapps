@@ -1,10 +1,12 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test } from "@playwright/test";
 
 test("settings: theme, density default, panels, export and shortcuts", async ({ page }) => {
   await page.goto("/quote-to-cash/settings");
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
-  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const r = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(r.violations.map((v) => v.id)).toEqual([]);
 
   // theme applies immediately and survives a reload without a flash
@@ -14,7 +16,9 @@ test("settings: theme, density default, panels, export and shortcuts", async ({ 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(bg).toBe("rgb(0, 0, 0)");
-  const dark = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const dark = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(dark.violations.map((v) => v.id)).toEqual([]);
   await page.getByLabel("System").check();
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
