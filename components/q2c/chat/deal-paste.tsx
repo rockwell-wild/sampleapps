@@ -117,7 +117,11 @@ function ReviewCard({
           </h3>
           <p className="text-xs text-muted-foreground" data-testid="deal-version">
             Version {view.version},{" "}
-            {view.source === "edited" ? "edited by you" : "read from the email"}
+            {view.source === "edited"
+              ? "edited by you"
+              : view.source === "agent"
+                ? "sent by a connected agent"
+                : "read from the email"}
           </p>
         </div>
         {!editing ? (

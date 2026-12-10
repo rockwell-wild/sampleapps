@@ -24,8 +24,8 @@ export interface StoredRequest {
   request: DealRequest;
   /** Fields the evidence check removed at extraction, kept for the review card. */
   dropped: DroppedField[];
-  /** "extracted" until the visitor edits it. */
-  source: "extracted" | "edited";
+  /** "extracted" until the visitor edits it; "agent" when an MCP client sent it already structured. */
+  source: "extracted" | "edited" | "agent";
   /** Instruction-like text found in the pasted email (names only, never the text). Shown in the run viewer. */
   signals?: InjectionSignal[];
 }
@@ -50,7 +50,7 @@ export async function saveRequest(
   sid: string,
   request: DealRequest,
   dropped: DroppedField[],
-  opts: { signals?: InjectionSignal[]; now?: Date } = {},
+  opts: { signals?: InjectionSignal[]; now?: Date; source?: "extracted" | "agent" } = {},
 ): Promise<StoredRequest> {
   const now = opts.now ?? new Date();
   const all = await store.hgetall(key(sid));
@@ -70,7 +70,7 @@ export async function saveRequest(
     expiresAt: new Date(now.getTime() + REQUEST_TTL_MS).toISOString(),
     request: dealRequestSchema.parse(request),
     dropped,
-    source: "extracted",
+    source: opts.source ?? "extracted",
     signals: (opts.signals ?? []).filter((x) => INJECTION_SIGNALS.includes(x)),
   };
   await store.hset(key(sid), { [rec.id]: JSON.stringify(rec) });
