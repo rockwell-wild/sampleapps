@@ -16,7 +16,7 @@ export function searchProducts(query: string, category?: Category): Product[] {
     if (category && p.category !== category) return false;
     if (terms.length === 0) return true;
     const hay =
-      `${p.name} ${p.sku} ${p.description} ${p.category} ${p.kind} ${p.tags.join(" ")}`.toLowerCase();
+      `${p.name} ${p.sku} ${p.description} ${p.category} ${p.kind} ${p.tags.join(" ")} ${(p.aliases ?? []).join(" ")}`.toLowerCase();
     return terms.every((t) => hay.includes(t));
   });
   // The flagship leads; everything else keeps catalog order.

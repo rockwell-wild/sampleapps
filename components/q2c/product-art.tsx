@@ -190,6 +190,47 @@ const MOTIFS: Record<string, React.ReactNode> = {
       <path d="M162 102h32M162 134h32" {...S} />
     </>
   ),
+  // AI platform: a chip with pins and a spark in the middle.
+  "ashgrove-ai-platform": (
+    <>
+      <rect x="116" y="56" width="88" height="88" rx="14" {...F} />
+      <path
+        d="M132 56v-12M160 56v-12M188 56v-12M132 156v-12M160 156v-12M188 156v-12M116 72h-12M116 100h-12M116 128h-12M216 72h-12M216 100h-12M216 128h-12"
+        {...S}
+      />
+      <path d="M160 76l7 17 17 7-17 7-7 17-7-17-17-7 17-7z" {...D} />
+    </>
+  ),
+  // Committed capacity: a gauge with its needle near full.
+  "ashgrove-capacity": (
+    <>
+      <path d="M96 140a64 64 0 0 1 128 0z" {...F} />
+      <path d="M112 140a48 48 0 0 1 96 0" {...S} />
+      <path d="M160 140l30-34" {...S} />
+      <circle cx="160" cy="140" r="6" {...D} />
+      <path d="M84 156h152" {...S} />
+    </>
+  ),
+  // Assistant seat: a chat bubble with a small spark.
+  "ashgrove-assistant": (
+    <>
+      <path
+        d="M100 56h120a12 12 0 0 1 12 12v56a12 12 0 0 1-12 12h-72l-24 20v-20h-24a12 12 0 0 1-12-12V68a12 12 0 0 1 12-12z"
+        {...F}
+      />
+      <path d="M128 86h48M128 106h32" {...S} />
+      <path d="M200 82l5 11 11 5-11 5-5 11-5-11-11-5 11-5z" {...D} />
+    </>
+  ),
+  // Evaluation sprint: a target with an arrow in it.
+  "ashgrove-eval-sprint": (
+    <>
+      <circle cx="150" cy="104" r="50" {...F} />
+      <circle cx="150" cy="104" r="32" {...S} />
+      <circle cx="150" cy="104" r="12" {...D} />
+      <path d="M150 104l64-46M200 50l14 8-4 14" {...S} />
+    </>
+  ),
 };
 
 const FALLBACK: Record<Category, string> = {

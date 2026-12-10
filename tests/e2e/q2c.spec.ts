@@ -60,12 +60,13 @@ test.describe("catalog", () => {
   test("lists products, searches and filters, passes axe", async ({ page }) => {
     await page.goto("/quote-to-cash/catalog");
     await expect(page.getByRole("list", { name: "Products" }).getByRole("listitem")).toHaveCount(
-      17,
+      21,
     );
     await axe(page);
     await page.getByLabel("Search products").fill("rebate");
-    await expect(page.getByRole("list", { name: "Products" }).getByRole("listitem")).toHaveCount(1);
+    await expect(page.getByRole("list", { name: "Products" }).getByRole("listitem")).toHaveCount(2);
     await expect(page.getByRole("link", { name: "Marlowe Care Plan" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Ashgrove Committed Capacity" })).toBeVisible();
     await page.getByLabel("Search products").fill("");
     await page.getByRole("button", { name: "Hardware" }).click();
     await expect(page.getByRole("list", { name: "Products" }).getByRole("listitem")).toHaveCount(5);

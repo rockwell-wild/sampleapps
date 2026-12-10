@@ -3,6 +3,13 @@ import { createRng } from "@/lib/rng";
 import type { LineInput } from "@/lib/api/endpoints/schemas";
 
 /**
+ * The products seed data picks from. The Ashgrove AI line was added after the seed data, and picking
+ * from a longer list would change every generated order (and the tests that read them), so it is left
+ * out here. It is in the catalog, search and the assistant like any other product.
+ */
+const SEEDED_PRODUCTS = PRODUCTS.filter((p) => !p.id.startsWith("ashgrove-"));
+
+/**
  * Deterministic, valid line inputs spread across the catalog (quantities, terms, ramp and uplift
  * products included). Pure, so the pricing sheet and the server seed produce the same rows.
  */
@@ -10,7 +17,7 @@ export function sampleLines(count: number, seed: string): LineInput[] {
   const rng = createRng(seed);
   const out: LineInput[] = [];
   for (let i = 0; i < count; i++) {
-    const p = rng.pick(PRODUCTS);
+    const p = rng.pick(SEEDED_PRODUCTS);
     const span = Math.max(1, p.maxQty - p.minQty);
     // Skew toward small and mid quantities so volume tiers matter but totals stay sensible.
     // A configurable product's default options only allow certain quantities, so keep its default.

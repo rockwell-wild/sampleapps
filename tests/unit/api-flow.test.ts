@@ -127,15 +127,18 @@ describe("accounts", () => {
 });
 
 describe("catalog", () => {
-  it("lists 17 products, filters by category and query", async () => {
+  it("lists 21 products, filters by category, query and alias", async () => {
     const all = (await call(ep.listProducts, "GET", "/api/v1/catalog/products")).body.data;
-    expect(all).toHaveLength(17);
+    expect(all).toHaveLength(21);
     const hw = (await call(ep.listProducts, "GET", "/api/v1/catalog/products?category=Hardware"))
       .body.data;
     expect(hw.map((p: any) => p.category)).toEqual(Array(5).fill("Hardware"));
     const q = (await call(ep.listProducts, "GET", "/api/v1/catalog/products?query=rebate")).body
       .data;
-    expect(q.map((p: any) => p.id)).toEqual(["marlowe-care"]);
+    expect(q.map((p: any) => p.id)).toEqual(["marlowe-care", "ashgrove-capacity"]);
+    const alias = (await call(ep.listProducts, "GET", "/api/v1/catalog/products?query=copilot"))
+      .body.data;
+    expect(alias.map((p: any) => p.id)).toEqual(["ashgrove-assistant"]);
     expect(
       (await call(ep.listProducts, "GET", "/api/v1/catalog/products?category=Nope")).status,
     ).toBe(422);
