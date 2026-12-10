@@ -125,3 +125,37 @@ export function needsRefresh(c: SessionCookie, now = Date.now()): boolean {
     c.issuedAt === null || Math.floor(now / 1000) - c.issuedAt >= SESSION_REFRESH_AFTER_SECONDS
   );
 }
+
+/* --------------------------- MCP session ids ---------------------------- */
+
+/**
+ * An MCP session id (`Mcp-Session-Id`) has the cookie's shape, `<id>.<issuedAt>.<sig>`, but its signature
+ * covers a different message (`mcp:` first), so a session cookie is never accepted as an MCP session id
+ * and an MCP session id is never accepted as a cookie. The id names the session's own workspace.
+ */
+const MCP_DOMAIN = "mcp:";
+
+export async function signMcpSessionId(
+  id: string,
+  secret: string,
+  now = Date.now(),
+): Promise<string> {
+  const iat = Math.floor(now / 1000);
+  return `${id}.${iat}.${await hmac(secret, `${MCP_DOMAIN}${id}.${iat}`)}`;
+}
+
+/** The workspace id of a well-formed, correctly signed MCP session id younger than a session lifetime. */
+export async function readMcpSessionId(
+  value: string | undefined | null,
+  secret: string,
+  now = Date.now(),
+): Promise<string | null> {
+  if (!value || value.length > 120) return null;
+  const parts = value.split(".");
+  if (parts.length !== 3) return null;
+  const [id, iatText, sig] = parts as [string, string, string];
+  if (!ID_RE.test(id) || !IAT_RE.test(iatText) || sig.length > 64) return null;
+  const age = Math.floor(now / 1000) - Number(iatText);
+  if (age > SESSION_TTL_SECONDS || age < -CLOCK_SKEW_SECONDS) return null;
+  return timingSafeEqual(sig, await hmac(secret, `${MCP_DOMAIN}${id}.${iatText}`)) ? id : null;
+}

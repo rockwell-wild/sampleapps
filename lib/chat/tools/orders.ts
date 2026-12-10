@@ -6,24 +6,18 @@ import {
   addOrderLine,
   arrangeOrderLines,
   addOrderLinesBatch,
-  getOrder,
-  listOrders,
 } from "@/lib/api/endpoints/orders";
 import { buildDesk } from "@/lib/desk/model";
-import { currentOutcome, whatIf, type Outcome } from "@/lib/orders/deal-health";
-import { formatBps } from "@/lib/money";
 import { describePlan, planDiscount } from "@/lib/orders/discount-plan";
 import { assertDraft } from "@/lib/orders/lines";
 import { groupLines, moveLine, ungroupLines, type Arrangement } from "@/lib/orders/groups";
 import { lineInputSchema } from "@/lib/api/endpoints/schemas";
 import { getProduct } from "@/lib/catalog";
-import { formatMoney } from "@/lib/money";
 import type { Order } from "@/lib/orders/types";
-import { CHAT } from "../config";
 import { readAs } from "../read";
-import { isError, runEndpointAll } from "../run";
-import type { OrderSummary } from "@/lib/orders/summary";
-import { orderCard, orderDetailView, orderView } from "../summarize";
+import { orderCard, orderView } from "../summarize";
+import { SHARED_TOOLS } from "@/lib/dealdesk/tool-core";
+import { chatTool } from "./core";
 import { type Kit, asId, type Body } from "./kit";
 
 /** Orders: create, add lines, the desk bundle, deal health, discounts (confirmed by the visitor), line order, read. */
@@ -120,39 +114,7 @@ export function ordersTools(k: Kit) {
       ),
     }),
 
-    check_deal_health: tool({
-      description:
-        "Read only. Preview what one flat discount on every line of a DRAFT order would do: net total, margin, and which approvals it triggers (contract approval, or discount approval first), without changing anything. To actually apply a discount, use adjust_order_pricing.",
-      inputSchema: z.strictObject({
-        orderId: asId.order,
-        discountPercent: z.number().min(0).max(40),
-      }),
-      execute: guarded(async (i: { orderId: string; discountPercent: number }) => {
-        const o = await readAs<Order>(rc, "order", i.orderId);
-        if (!o) return err(404, "not_found", "Order not found");
-        if (!o.lines.length) return err(409, "no_lines", "The order has no lines yet.");
-        const now = currentOutcome(o);
-        const next = whatIf(o, Math.round(i.discountPercent * 100));
-        if (!next) return err(422, "not_previewable", "A line on this order cannot be previewed.");
-        const show = (x: Outcome) => ({
-          net: formatMoney(x.netMinor, o.currency),
-          margin: x.marginBps === null ? "n/a" : formatBps(x.marginBps),
-          approval:
-            x.path === "none"
-              ? "No approval needed"
-              : x.path === "review"
-                ? "Contract needs approval before signing"
-                : "Discount needs approval first",
-        });
-        return ok({
-          order: o.number,
-          current: show(now),
-          withDiscount: { percent: i.discountPercent, ...show(next) },
-          reasons: next.reasons.slice(0, 4),
-          note: "Nothing was changed. To apply it, use adjust_order_pricing, which asks the user to confirm.",
-        });
-      }),
-    }),
+    check_deal_health: chatTool(k, SHARED_TOOLS.check_deal_health),
 
     adjust_order_pricing: tool({
       description:
@@ -302,45 +264,6 @@ export function ordersTools(k: Kit) {
       ),
     }),
 
-    get_order: tool({
-      description:
-        "Read one order by id (ord_xxxxxxxx) or number (ORD-0004): every line with its stored quantity, term and net price, and the stored price trace (each pricing step, whether it applied and why). Use this to explain an existing line or price. Pass lineId or product to focus on one line of a large order. Read-only.",
-      inputSchema: z.strictObject({
-        order: z
-          .string()
-          .regex(/^(ord_[a-z0-9]{8}|ORD-\d{4,6})$/i, "Expected ord_xxxxxxxx or ORD-0001"),
-        lineId: z
-          .string()
-          .regex(/^[a-z]{3}_[a-z0-9]{8}$/)
-          .optional(),
-        product: z.string().trim().min(1).max(60).optional(),
-      }),
-      execute: guarded(async (i: { order: string; lineId?: string; product?: string }) => {
-        let orderId = i.order.toLowerCase();
-        if (!orderId.startsWith("ord_")) {
-          // A visible order number: find its id through the same list handler the UI uses.
-          const r = await runEndpointAll(rc, listOrders);
-          if (isError(r)) return err(r.status, "lookup_failed", "Could not look up that order.");
-          const found = (r.body as { data: OrderSummary[] }).data.find(
-            (o) => o.number.toLowerCase() === i.order.toLowerCase(),
-          );
-          if (!found) return err(404, "not_found", "No order with that number");
-          orderId = found.id;
-        }
-        return call<Order>(getOrder, undefined, { id: orderId }, (o) => {
-          const card = orderCard(o);
-          // Everything the model receives (data, card and wrapper) stays under the tool-result cap.
-          const overhead = JSON.stringify({ ok: true, status: 200, card, data: null }).length;
-          return {
-            data: orderDetailView(o, {
-              lineId: i.lineId,
-              product: i.product,
-              budget: CHAT.maxToolOutputChars - overhead,
-            }),
-            card,
-          };
-        });
-      }),
-    }),
+    get_order: chatTool(k, SHARED_TOOLS.get_order),
   };
 }

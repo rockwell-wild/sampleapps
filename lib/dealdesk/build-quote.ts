@@ -16,7 +16,7 @@ import { isError, runEndpoint, runEndpointAll, type RunCtx } from "@/lib/chat/ru
 import { policyFor, type PolicyResult } from "./policy";
 import type { DealRequest } from "./request";
 import { normalizeAccountName, resolveLine, type LineResolution } from "./resolve";
-import { getRequest } from "./store";
+import { getRequest, type StoredRequest } from "./store";
 import { summarizeRequest } from "./summary";
 
 /**
@@ -65,9 +65,19 @@ export interface BuildReport {
   next: Array<{ tool: string; args: Record<string, unknown>; why: string } | { say: string }>;
 }
 
-/** Finds the account by name, or creates it once: a retry inside the lock finds the one just made. */
-async function resolveAccount(rc: RunCtx, r: DealRequest): Promise<AccountResult | BuildFailure> {
-  const name = r.account.name!;
+/** What names an account: the customer's name and the optional hints a request carries. */
+export type AccountAsk = DealRequest["account"] & { name: string };
+
+/**
+ * Finds the account by name (case, punctuation and legal suffixes ignored), or creates it once: a retry
+ * inside the lock finds the one just made. Shared by build_quote_from_request and find_or_create_account.
+ */
+export async function findOrCreateAccount(
+  rc: RunCtx,
+  ask: AccountAsk,
+): Promise<AccountResult | BuildFailure> {
+  const r = { account: ask };
+  const name = ask.name;
   const key = normalizeAccountName(name);
   const find = async () => {
     // Every page: a match past the first 100 accounts must still be found, not created again.
@@ -94,7 +104,7 @@ async function resolveAccount(rc: RunCtx, r: DealRequest): Promise<AccountResult
     const a = existing.hit;
     if (r.account.currencyHint && r.account.currencyHint !== a.currency)
       notes.push(
-        `The email mentions ${r.account.currencyHint}, but ${a.name} is billed in ${a.currency}; the order is in ${a.currency}.`,
+        `The request names ${r.account.currencyHint}, but ${a.name} is billed in ${a.currency}; the order is in ${a.currency}.`,
       );
     return { id: a.id, name: a.name, currency: a.currency, how: "matched", notes };
   }
@@ -160,7 +170,14 @@ export async function buildQuoteFromRequest(
       code: found.code === "stale" ? "stale_request" : found.code,
       message: found.message,
     };
-  const rec = found.rec;
+  return buildQuote(rc, found.rec);
+}
+
+/** The build itself, from a stored request (pasted and reviewed in the chat, or sent by an MCP client). */
+export async function buildQuote(
+  rc: RunCtx,
+  rec: StoredRequest,
+): Promise<BuildReport | BuildFailure> {
   const r = rec.request;
   const report: BuildReport = {
     ok: true,
@@ -191,7 +208,7 @@ export async function buildQuoteFromRequest(
     });
     return report;
   }
-  const account = await resolveAccount(rc, r);
+  const account = await findOrCreateAccount(rc, { ...r.account, name: r.account.name });
   if ("code" in account) return account;
   report.account = account;
 
