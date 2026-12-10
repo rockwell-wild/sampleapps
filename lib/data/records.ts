@@ -129,6 +129,24 @@ export async function assertRoomFor(ctx: HandlerCtx, n: number, what: string): P
     );
 }
 
+/**
+ * The cap is checked before a create and again after it, because two creates that both read 199 can
+ * both pass the first check. If the session is over the cap once the write has landed, the records
+ * this call added are taken back out and the call is refused, so the cap holds under concurrency.
+ * Ids that already held a record before the write (a derived id written again) are left in place.
+ */
+async function undoIfOverCap(ctx: HandlerCtx, k: string, added: string[]): Promise<void> {
+  if (added.length === 0 || (await totalRecords(ctx)) <= MAX_RECORDS_PER_SESSION) return;
+  await ctx.store.hdel(k, ...added);
+  throw limitReached();
+}
+
+/** Ids among `ids` that have no stored record under `k` yet. */
+async function absent(ctx: HandlerCtx, k: string, ids: string[]): Promise<string[]> {
+  const found = await Promise.all(ids.map((id) => ctx.store.hget(k, id)));
+  return ids.filter((_, i) => found[i] === null);
+}
+
 /** New records get an owner: the person running the session, or a spread of owners while seeding. */
 function stampOwner<T extends { id: string }>(ctx: HandlerCtx, kind: Kind, rec: T): void {
   if (!isOwnedKind(kind)) return;
@@ -161,7 +179,13 @@ export async function insertRecords<T extends { id: string }>(
     (rec as { rev?: number }).rev ??= 1;
   }
   const k = key(ctx.sid, kind);
+  const added = await absent(
+    ctx,
+    k,
+    recs.map((r) => r.id),
+  );
   await ctx.store.hset(k, Object.fromEntries(recs.map((r) => [r.id, JSON.stringify(r)])));
+  await undoIfOverCap(ctx, k, added);
   await ctx.store.expire(k, SESSION_TTL_SECONDS);
   await ctx.store.expire(`s:${ctx.sid}:meta`, SESSION_TTL_SECONDS);
 }
@@ -245,7 +269,11 @@ export async function putRecord<T extends { id: string }>(
     r.rev = 1;
   }
   const value = JSON.stringify(rec);
-  if (raw === null) {
+  if (isNew) {
+    const added = await absent(ctx, k, [rec.id]);
+    await ctx.store.hset(k, { [rec.id]: value });
+    await undoIfOverCap(ctx, k, added);
+  } else if (raw === null) {
     await ctx.store.hset(k, { [rec.id]: value });
   } else if (!(await ctx.store.hsetIfEquals(k, rec.id, raw, value))) {
     // Refused by the store. Compare as this client reads values back: a record that is unchanged

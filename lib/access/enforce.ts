@@ -67,9 +67,11 @@ export async function can(ctx: HandlerCtx, permission: string): Promise<boolean>
 /** The check every endpoint goes through, from the route adapter and from the assistant's in-process calls. */
 export async function authorize(ctx: HandlerCtx, endpointName: string): Promise<void> {
   const rule = RULES[endpointName];
-  if (rule === null || rule === "dynamic") return;
   const l = await loadAccess(ctx);
+  // Every handler knows who is acting, open and dynamic ones included (notes, the Run as switch), so
+  // whatever they create is owned and attributed.
   ctx.userId = l.state.user;
+  if (rule === null || rule === "dynamic") return;
   // An endpoint nobody mapped is treated as setup, so it can never be opened up by accident.
   const permission = rule ?? "setup:manage";
   if (!l.permissions.has(permission)) throw refusal(l, permission);
