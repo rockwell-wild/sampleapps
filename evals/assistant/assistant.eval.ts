@@ -60,8 +60,12 @@ function watchTurns() {
     }
   });
   const error = vi.spyOn(console, "error").mockImplementation((msg: unknown, data?: unknown) => {
-    if (msg === "[chat] provider error")
-      steps.push(`error ${String((data as { status?: unknown } | undefined)?.status ?? "none")}`);
+    if (msg === "[chat] provider error") {
+      const d = (data ?? {}) as { status?: unknown; error?: unknown; retries?: unknown };
+      steps.push(
+        `error ${String(d.status ?? "none")} ${String(d.error ?? "")}${d.retries ? ` after ${String(d.retries)} tries` : ""}`.trim(),
+      );
+    }
   });
   return {
     note: (s: string) => steps.push(s),
