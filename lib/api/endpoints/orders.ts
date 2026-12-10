@@ -18,6 +18,10 @@ import { assertOwner, need } from "@/lib/access/enforce";
 import { userName } from "@/lib/access/model";
 import { adjustSchema, groupName, lineInputSchema } from "./schemas";
 import { orderNet } from "@/lib/orders/totals";
+import { idPattern } from "@/lib/ids";
+import { SEQ, nextNumber } from "@/lib/data/sequence";
+import { paginate, pageParams } from "@/lib/data/page";
+import { orderSummary } from "@/lib/orders/summary";
 
 const now = () => new Date().toISOString();
 
@@ -25,8 +29,12 @@ export const listOrders = defineEndpoint({
   name: "orders.list",
   method: "GET",
   path: "/api/v1/orders",
-  async run(ctx) {
-    return json({ data: await listRecords<Order>(ctx, "order") });
+  input: z.strictObject(pageParams),
+  async run(ctx, input) {
+    // Summaries: an order's lines can be hundreds of KB, so the list carries their count and net total
+    // and `GET /api/v1/orders/:id` the lines themselves.
+    const page = paginate(await listRecords<Order>(ctx, "order"), input);
+    return json({ ...page, data: page.data.map(orderSummary) });
   },
 });
 
@@ -45,15 +53,14 @@ export const createOrder = defineEndpoint({
   name: "orders.create",
   method: "POST",
   path: "/api/v1/orders",
-  input: z.strictObject({ accountId: z.string().regex(/^acc_[a-z0-9]{8}$/) }),
+  input: z.strictObject({ accountId: z.string().regex(idPattern("acc")) }),
   async run(ctx, input) {
     const account = await getRecord<Account>(ctx, "account", input.accountId);
     if (!account) throw notFound("Account");
-    const existing = await listRecords<Order>(ctx, "order");
     const t = now();
     const order: Order = {
       id: newId("ord"),
-      number: `ORD-${String(existing.length + 1).padStart(4, "0")}`,
+      number: await nextNumber(ctx, SEQ.order),
       accountId: account.id,
       currency: account.currency,
       status: "draft",

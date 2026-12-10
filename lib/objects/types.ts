@@ -1,5 +1,7 @@
 /** Custom objects: a definition (the fields) and records that follow it. Pure data and pure validation. */
 
+import { isId } from "@/lib/ids";
+
 export const FIELD_TYPES = [
   "text",
   "longtext",
@@ -201,7 +203,7 @@ export function validateValues(
       }
       case "lookup": {
         const s = String(raw);
-        if (!/^acc_[a-z0-9]{8}$/.test(s)) errors[f.id] = "Choose an account";
+        if (!isId("acc", s)) errors[f.id] = "Choose an account";
         else values[f.id] = s;
         break;
       }

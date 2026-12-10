@@ -28,7 +28,11 @@ export function SourcesPanel() {
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => apply((t) => ops.addSource(t, { title: "New source" }).tree)}
+          onClick={() =>
+            apply((t) => ops.addSource(t, { title: "New source" }).tree, {
+              label: "Added a source",
+            })
+          }
         >
           <Plus className="size-4" aria-hidden="true" /> Add a source
         </Button>
@@ -61,7 +65,9 @@ function SourceCard({ source, used }: { source: Source; used: number }) {
         onSubmit={(e) => {
           e.preventDefault();
           const { title, kind, note } = draft;
-          apply((t) => ops.updateSource(t, source.id, { title, kind, note }));
+          apply((t) => ops.updateSource(t, source.id, { title, kind, note }), {
+            label: `Updated the source ${title || "Untitled"}`,
+          });
         }}
       >
         <Field id={`${uid}-t`} label="Title">
@@ -106,7 +112,11 @@ function SourceCard({ source, used }: { source: Source; used: number }) {
             variant="ghost"
             size="sm"
             aria-label={`Delete source ${source.title || "untitled"}`}
-            onClick={() => apply((t) => ops.deleteSource(t, source.id))}
+            onClick={() =>
+              apply((t) => ops.deleteSource(t, source.id), {
+                label: `Deleted the source ${source.title || "Untitled"}`,
+              })
+            }
           >
             <Trash2 className="size-4" aria-hidden="true" /> Delete
           </Button>

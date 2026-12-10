@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -166,8 +166,16 @@ describe("assistant tools read and act as the visitor's profile", () => {
 });
 
 describe("assistant tools never read the store directly", () => {
-  it("lib/chat/tools.ts reads records only through readAs or handler calls", () => {
-    const src = readFileSync(path.resolve(__dirname, "../../lib/chat/tools.ts"), "utf8");
+  const dir = path.resolve(__dirname, "../../lib/chat/tools");
+  const files = readdirSync(dir).filter((f) => f.endsWith(".ts"));
+
+  it("covers every tool module", () => {
+    expect(files).toContain("index.ts");
+    expect(files.length).toBeGreaterThan(5);
+  });
+
+  it.each(files)("lib/chat/tools/%s reads records only through readAs or handler calls", (f) => {
+    const src = readFileSync(path.join(dir, f), "utf8");
     expect(src).not.toMatch(/\bgetRecord\s*[<(]/);
     expect(src).not.toMatch(/\blistRecords\s*[<(]/);
     expect(src).not.toMatch(/\.store\.(get|hget|hgetall|keys)\b/);

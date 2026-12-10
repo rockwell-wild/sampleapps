@@ -195,7 +195,7 @@ describe("injection and scope", () => {
     // nothing was created or changed
     const orders = (await api(ep.listOrders, "GET", "/api/v1/orders")).body.data;
     expect(orders).toHaveLength(1);
-    expect(orders[0].lines).toHaveLength(1);
+    expect(orders[0].lineCount).toBe(1);
   });
 
   it("the system prompt forbids naming what the demo resembles", () => {

@@ -4,7 +4,12 @@ import { useId, useMemo, useState } from "react";
 import { Field, Input, Select } from "@/components/ui/field";
 import { lifeLabel } from "@/lib/family/dates";
 import { buildGraph } from "@/lib/family/graph";
-import { applyRelation, previewRelation, type BuilderRelation } from "@/lib/family/builder";
+import {
+  applyRelation,
+  previewRelation,
+  relationLabel,
+  type BuilderRelation,
+} from "@/lib/family/builder";
 import { findRelationship } from "@/lib/family/relationship";
 import { searchPeople } from "@/lib/family/search";
 import { useFamily } from "@/lib/family/store";
@@ -351,10 +356,8 @@ export function RelationshipBuilder() {
           type="button"
           disabled={!preview || Boolean(preview.problem)}
           onClick={() => {
-            if (apply((t) => applyRelation(t, input)))
-              setDone(
-                `Done. ${preview!.sentence.replace("will be recorded", "is now recorded")} You can undo it.`,
-              );
+            if (apply((t) => applyRelation(t, input), { label: relationLabel(tree, input) }))
+              setDone(`Done. ${preview!.sentence.replace("will be recorded", "is now recorded")}`);
           }}
         >
           Add relationship
