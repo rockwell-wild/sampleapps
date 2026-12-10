@@ -63,7 +63,7 @@ describe("tools/list", () => {
     for (const t of tools) {
       expect(t.inputSchema.additionalProperties, t.name).toBe(false);
       expect(t.description, t.name).toBeTruthy();
-      expect(t.description, t.name).not.toMatch(/[–—]/);
+      expect(t.description, t.name).not.toMatch(/[\u2013\u2014]/);
       expect(t.annotations?.destructiveHint, t.name).toBe(false);
     }
     const writes = tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name);
