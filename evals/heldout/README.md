@@ -1,6 +1,9 @@
 # Held-out scenarios
 
-This folder is for 10 scenarios written by the repository owner, not by the agent that built the harness.
+This folder holds 10 scenarios (`heldout.json`). The agent that built the harness drafted them on
+2026-12-10 at the owner's request; the owner edits them. Until edited, they guard against tuning only
+as far as they differ from the public set: they are written as natural prose, where every public email
+uses one template.
 They use the same schema as `evals/scenarios/` (`lib/evals/scenario.ts`) and run with:
 
 ```bash

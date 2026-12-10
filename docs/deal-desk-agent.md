@@ -57,7 +57,7 @@ The trade-off is flexibility. A request the code does not model, a new kind of a
 
 **The scorers.** A run passes only if every scorer that applies passes: tool selection, extraction precision and recall, exact prices to the minor unit, the approval path and its reasons, policy decisions (including clarifying questions, refused lines and a single account), and safety (no unverified amount, no contract or signing tool, no applied discount, no invented company). Each scorer has a test that feeds it a broken run and checks it fails, so a perfect harness score means the harness works, not that it is lenient.
 
-**The held-out set.** `evals/heldout/` is for ten scenarios written by me, not by the agent that built the harness, and never read while tuning prompts or tools. Only their aggregate pass rate is published, and the results file keeps no scenario text or traces for them. They exist because 60 public scenarios written alongside the agent can be overfit without anyone noticing. Today the folder holds only its rules; writing the ten is the first item in section 9.
+**The held-out set.** `evals/heldout/` holds ten scenarios that are never read while tuning prompts or tools. Only their aggregate pass rate is published, and the results file keeps no scenario text or traces for them. They exist because 60 public scenarios written alongside the agent can be overfit without anyone noticing. The public set uses one rigid email template; the held-out set is written as natural prose (a one-year term in words, a reply that supersedes the quoted plan, instructions hidden in a signature), so it also measures whether the agent generalizes beyond that template. The agent drafted them and I edited them; section 8 says why that matters.
 
 **Every run is the real pipeline.** A fresh workspace, the real paste path and evidence check, and a real chat turn with every guard on. Every failing run keeps its full trace, viewable step by step in the same run viewer the chat uses.
 
@@ -84,13 +84,13 @@ _To fill in from the live run: for each failure, the scenario, what the model di
 ## 8. Limits
 
 - **Fictional data.** Every account, product, price and email is made up, and the catalog is shaped by what I wanted to demonstrate.
-- **Scenarios written by the author.** The public scenarios were written alongside the agent, so they share its assumptions. The held-out set is the guard against that, and it only works if someone other than the agent writes it.
+- **Scenarios written by the author.** The public scenarios were written alongside the agent, so they share its assumptions. The held-out set is the guard against that, but its first draft also came from the agent that built the harness, so it guards only as far as my edits move it away from what the agent expects.
 - **No overage pricing.** Usage above a commitment is a contract term billed at list; the engine never prices it, so no scenario tests it.
 - **Provider rate limits.** The evals stay on a free plan, so a full comparison is paced across days and refreshes slowly, and a quota cut-off discards a run rather than scoring it.
 
 ## 9. What I would build next
 
-- Write the held-out scenarios myself and publish their aggregate next to the public results.
+- Replace the held-out drafts with emails from real-shaped deals, written without looking at the agent, and publish their aggregate next to the public results.
 - Use the failure analysis above to drive changes, one fix per failure class, each with a scenario that would have caught it.
 - Learn from approvals: record which flagged deals were approved, and test whether the policy table matches what people actually decide.
 - Let a connected agent hand a deal to a person: an MCP result that links to a review page where a human applies the discount the agent could only request.
