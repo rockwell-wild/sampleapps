@@ -3,6 +3,14 @@ import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
+import { ok } from "@/lib/api/responses/kit";
+import {
+  objectDef,
+  objectDeleted,
+  objectList,
+  objectRecord,
+  objectRecordPage,
+} from "@/lib/api/responses/records";
 import { fireRecordEvent } from "@/lib/obligations/engine";
 import type { Flow } from "@/lib/obligations/flows";
 import {
@@ -72,6 +80,7 @@ export const listObjects = defineEndpoint({
   name: "objects.list",
   method: "GET",
   path: "/api/v1/objects",
+  output: objectList,
   async run(ctx) {
     const [defs, recs] = await Promise.all([
       listRecords<ObjectDef>(ctx, "objdef"),
@@ -90,6 +99,7 @@ export const createObject = defineEndpoint({
   name: "objects.create",
   method: "POST",
   path: "/api/v1/objects",
+  output: objectDef,
   input: z.strictObject({
     api: z.string().regex(API_NAME),
     ...common,
@@ -127,6 +137,7 @@ export const getObject = defineEndpoint({
   name: "objects.get",
   method: "GET",
   path: "/api/v1/objects/:id",
+  output: objectDef,
   async run(ctx) {
     // Reachable by id or by API name, so pages can use the readable URL.
     const id = ctx.params.id!;
@@ -150,6 +161,7 @@ export const patchObject = defineEndpoint({
   name: "objects.patch",
   method: "PATCH",
   path: "/api/v1/objects/:id",
+  output: objectDef,
   input: z.strictObject({
     label: common.label.optional(),
     plural: common.plural.optional(),
@@ -202,6 +214,7 @@ export const deleteObject = defineEndpoint({
   name: "objects.delete",
   method: "DELETE",
   path: "/api/v1/objects/:id",
+  output: objectDeleted,
   async run(ctx) {
     const def = await loadObject(ctx, ctx.params.id!);
     const recs = (await listRecords<ObjectRecord>(ctx, "objrec")).filter(
@@ -246,6 +259,7 @@ export const listObjectRecords = defineEndpoint({
   name: "objects.records.list",
   method: "GET",
   path: "/api/v1/objects/:id/records",
+  output: objectRecordPage,
   input: z.strictObject(pageParams),
   async run(ctx, input) {
     const defs = await listRecords<ObjectDef>(ctx, "objdef");
@@ -262,6 +276,7 @@ export const createObjectRecord = defineEndpoint({
   name: "objects.records.create",
   method: "POST",
   path: "/api/v1/objects/:id/records",
+  output: objectRecord,
   input: recordBody,
   async run(ctx, input) {
     const def = await loadObject(ctx, ctx.params.id!);
@@ -297,6 +312,7 @@ export const getObjectRecord = defineEndpoint({
   name: "objects.records.get",
   method: "GET",
   path: "/api/v1/records/:id",
+  output: objectRecord,
   async run(ctx) {
     const rec = await getRecord<ObjectRecord>(ctx, "objrec", ctx.params.id!);
     if (!rec) throw notFound("Record");
@@ -308,6 +324,7 @@ export const patchObjectRecord = defineEndpoint({
   name: "objects.records.patch",
   method: "PATCH",
   path: "/api/v1/records/:id",
+  output: objectRecord,
   input: z.strictObject({
     name: z.string().trim().min(1).max(120).optional(),
     values: z.record(z.string(), z.unknown()).optional(),
@@ -342,6 +359,7 @@ export const deleteObjectRecord = defineEndpoint({
   name: "objects.records.delete",
   method: "DELETE",
   path: "/api/v1/records/:id",
+  output: ok,
   async run(ctx) {
     if (!(await getRecord<ObjectRecord>(ctx, "objrec", ctx.params.id!))) throw notFound("Record");
     await deleteRecord(ctx, "objrec", ctx.params.id!);

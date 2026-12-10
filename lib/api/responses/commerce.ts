@@ -201,7 +201,7 @@ export const configureResult = z.strictObject({
 
 /* -------------------------------- pricing ------------------------------- */
 
-const priceAdjust = named(
+export const priceAdjust = named(
   "PriceAdjust",
   z.strictObject({
     discountBps: z.number().int().optional(),
