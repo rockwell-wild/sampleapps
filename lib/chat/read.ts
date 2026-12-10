@@ -8,7 +8,7 @@ import { hctx, type RunCtx } from "./run";
  * The assistant's only way to read a record or check a permission outside a handler call. Each read goes
  * through the same rule as the matching GET endpoint, so a profile that cannot open an order in the app
  * cannot read it through the assistant either. `tests/unit/chat-tools-authz.test.ts` fails if
- * `lib/chat/tools.ts` reads the store directly.
+ * a file in `lib/chat/tools/` reads the store directly.
  */
 const READ_ENDPOINT = {
   account: "accounts.get",
