@@ -6,6 +6,7 @@ import { notFound, ApiError } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
 import { getRecord, listRecords, newId, putRecord, expectRev } from "@/lib/data/records";
 import { seedSampleHistory } from "@/lib/seed";
+import { paginate, pageParams } from "@/lib/data/page";
 
 const MAX_ACCOUNTS = 20;
 const now = () => new Date().toISOString();
@@ -14,8 +15,9 @@ export const listAccounts = defineEndpoint({
   name: "accounts.list",
   method: "GET",
   path: "/api/v1/accounts",
-  async run(ctx) {
-    return json({ data: await listRecords<Account>(ctx, "account") });
+  input: z.strictObject(pageParams),
+  async run(ctx, input) {
+    return json(paginate(await listRecords<Account>(ctx, "account"), input));
   },
 });
 

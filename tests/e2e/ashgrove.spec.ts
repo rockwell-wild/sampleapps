@@ -47,4 +47,42 @@ test.describe("Ashgrove AI product line", () => {
     await expect(page.locator("#opt-modules-priority-note")).toContainText("Dedicated capacity");
     await axe(page);
   });
+
+  test("a blocked choice says why where you clicked, and the cart button says why it is off", async ({
+    page,
+  }) => {
+    await page.goto("/quote-to-cash/account");
+    await expect(page.getByLabel("Company name")).not.toHaveValue("");
+    await page.goto(PLATFORM_URL);
+    // Team edition: Dedicated capacity is unavailable. Clicking it explains instead of doing nothing.
+    await page.locator("label[for=opt-deployment-dedicated]").click({ force: true });
+    await expect(page.getByTestId("option-blocked")).toContainText(
+      "Dedicated capacity can't be selected: Dedicated capacity requires the Enterprise edition.",
+    );
+
+    // Team is capped at 100 blocks: the reason sits under the quantity and next to the button.
+    await page.getByLabel(/^Quantity/).fill("101");
+    await expect(page.locator("#qty-error")).toHaveText(
+      "The Team edition is limited to 100 token blocks.",
+    );
+    await expect(page.getByRole("button", { name: "Add to cart" })).toBeDisabled();
+    await expect(page.getByTestId("add-blocked")).toContainText(
+      "Not ready to add: The Team edition is limited to 100 token blocks.",
+    );
+    await page.getByLabel(/^Quantity/).fill("4");
+    await expect(page.locator("#qty-error")).toHaveText("Enter 5 to 10,000 token blocks.");
+    await page.getByLabel(/^Quantity/).fill("50");
+    await expect(page.locator("#qty-error")).toHaveCount(0);
+    await expect(page.getByTestId("add-blocked")).toHaveCount(0);
+    await axe(page);
+  });
+
+  test("the waterfall says what moves each bar", async ({ page }) => {
+    await page.goto(PLATFORM_URL);
+    await page.getByLabel(/^Quantity/).fill("100");
+    const notes = page.getByTestId("waterfall-notes");
+    await expect(notes).toContainText("100 token blocks x $900.00 per token block per year");
+    await expect(notes).toContainText("The tier is set by the total quantity on this line");
+    await expect(notes).toContainText("Tier 100+ token blocks applies to all 100");
+  });
 });

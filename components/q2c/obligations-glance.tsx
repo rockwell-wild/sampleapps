@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { apiFetch } from "@/lib/api/client";
+import { apiFetchAll } from "@/lib/api/client";
 import { isClosed, type ObligationItem } from "@/lib/obligations/types";
 
 /** One line on the Overview: how many obligations are open, late or due soon. Hidden until there are any. */
@@ -10,7 +10,7 @@ export function ObligationsGlance() {
   const [items, setItems] = useState<ObligationItem[] | null>(null);
   useEffect(() => {
     let cancelled = false;
-    apiFetch<{ data: ObligationItem[] }>("/api/v1/obligations")
+    apiFetchAll<ObligationItem>("/api/v1/obligations")
       .then((r) => !cancelled && setItems(r.data))
       .catch(() => !cancelled && setItems([]));
     return () => {

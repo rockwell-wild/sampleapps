@@ -12,7 +12,7 @@ import { currentOutcome } from "@/lib/orders/deal-health";
 import type { Order, OrderLine } from "@/lib/orders/types";
 import { MAX_MANUAL_DISCOUNT_BPS } from "@/lib/pricing/types";
 import type { z } from "zod";
-import { isError, runEndpoint, type RunCtx } from "@/lib/chat/run";
+import { isError, runEndpoint, runEndpointAll, type RunCtx } from "@/lib/chat/run";
 import { policyFor, type PolicyResult } from "./policy";
 import type { DealRequest } from "./request";
 import { normalizeAccountName, resolveLine, type LineResolution } from "./resolve";
@@ -70,7 +70,11 @@ async function resolveAccount(rc: RunCtx, r: DealRequest): Promise<AccountResult
   const name = r.account.name!;
   const key = normalizeAccountName(name);
   const find = async () => {
-    const all = await call<{ data: Account[] }>(rc, listAccounts, undefined);
+    // Every page: a match past the first 100 accounts must still be found, not created again.
+    const r = await runEndpointAll(rc, listAccounts as Ep, {});
+    const all = isError(r)
+      ? ({ ok: false, status: r.status, error: r.body.error } as const)
+      : ({ ok: true, body: r.body as { data: Account[] } } as const);
     if (!all.ok) return all;
     return {
       ok: true as const,

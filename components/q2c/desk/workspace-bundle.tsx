@@ -1,19 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Gift } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Gift } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import type { Account } from "@/lib/accounts/schema";
-import { ApiClientError, apiFetch } from "@/lib/api/client";
-import { isOrderOpen } from "@/lib/orders/lock";
-import { loadContractRefs } from "@/components/q2c/order-contracts";
 import { getProduct, localizeProduct } from "@/lib/catalog";
 import type { Product } from "@/lib/catalog/types";
 import { formatMoney, type Currency } from "@/lib/money";
-import type { Order, OrderLine } from "@/lib/orders/types";
 import { priceLine } from "@/lib/pricing";
+import type { NewCartItem } from "@/lib/q2c/cart";
 import type { Selection } from "@/lib/rules";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -25,8 +21,9 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 /**
  * "Complete the setup": the products that go with this one, priced at the same quantity, with the
- * bundle discount applied as a recorded line discount. One click adds the main product and the picked
- * extras to the order; the discount shows up in each line's price trace like any negotiated discount.
+ * bundle discount applied as a recorded line discount. One click puts the main product and the picked
+ * extras in the cart, grouped; when the cart is added to the order the discount becomes a line discount
+ * that shows up in each line's price trace like any negotiated discount.
  */
 export function WorkspaceBundle({
   product,
@@ -35,9 +32,8 @@ export function WorkspaceBundle({
   currency,
   account,
   mainValid,
-  orderId,
   onPicks,
-  onAdded,
+  onStage,
 }: {
   product: Product;
   selection: Selection;
@@ -46,12 +42,10 @@ export function WorkspaceBundle({
   account: Account | null;
   /** Whether the main product's current configuration can be added. */
   mainValid: boolean;
-  /** The order the user is configuring for, when they came from one. */
-  orderId?: string;
   /** Tells the preview which extras are ticked, and the chair's colour. */
   onPicks?: (p: { chair: string | null; mat: boolean }) => void;
-  /** Called after the lines were added, so the page can refresh its order summary. */
-  onAdded?: () => void;
+  /** Puts items in the page's cart and reports the result there. False when the cart refused them. */
+  onStage: (items: NewCartItem[], text: string) => boolean;
 }) {
   const bps = product.bundleDiscountBps ?? 0;
   const customerType = account?.customerType ?? "existing";
@@ -68,8 +62,7 @@ export function WorkspaceBundle({
     Object.fromEntries(pairs.map((p) => [p.productId, false])),
   );
   const [colors, setColors] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string; href?: string }>();
+  const [staged, setStaged] = useState<string | null>(null);
 
   const frame = one(selection.frame);
   const selectionFor = (p: (typeof pairs)[number]): Selection | undefined => {
@@ -107,75 +100,27 @@ export function WorkspaceBundle({
   }, [onPicks, chairColor, matPicked]);
   const dealTotal = chosen.reduce((n, r) => n + (r.deal.ok ? r.deal.netTotalMinor : 0), 0);
 
-  async function addAll() {
+  function addAll() {
     if (!account) return;
-    setBusy(true);
-    setMessage(undefined);
-    try {
-      let order: Order | undefined;
-      if (orderId) order = await apiFetch<Order>(`/api/v1/orders/${orderId}`);
-      else {
-        const [{ data: orders }, contracts] = await Promise.all([
-          apiFetch<{ data: Order[] }>("/api/v1/orders"),
-          loadContractRefs(),
-        ]);
-        order = [...orders]
-          .reverse()
-          .find((o) => o.accountId === account.id && isOrderOpen(o, contracts));
-      }
-      order ??= await apiFetch<Order>("/api/v1/orders", {
-        method: "POST",
-        body: { accountId: account.id },
-      });
-      const lines = [
-        {
-          productId: product.id,
-          qty,
-          termMonths: 0,
-          selection,
-          ...(chosen.length ? { group: BUNDLE_GROUP } : {}),
-        },
-        ...chosen.map((r) => ({
-          productId: r.productId,
-          qty,
-          termMonths: 0,
-          selection: r.sel,
-          group: BUNDLE_GROUP,
-        })),
-      ];
-      const added = await apiFetch<{ rev: number; added: OrderLine[] }>(
-        `/api/v1/orders/${order.id}/lines/batch`,
-        { method: "POST", body: { lines } },
-      );
-      if (bps > 0 && chosen.length)
-        await apiFetch(`/api/v1/orders/${order.id}/lines`, {
-          method: "PATCH",
-          body: {
-            edits: added.added.slice(1).map((l) => ({
-              lineId: l.id,
-              adjust: { discountBps: bps, discountReason: BUNDLE_REASON },
-            })),
-          },
-        });
-      onAdded?.();
-      setMessage({
-        kind: "ok",
-        text: `Added the desk${chosen.length ? ` and ${chosen.length} more item${chosen.length === 1 ? "" : "s"}` : ""} to ${order.number}.`,
-        href: `/quote-to-cash/orders/${order.id}`,
-      });
-    } catch (e) {
-      setMessage({
-        kind: "error",
-        text:
-          e instanceof ApiClientError && e.status === 429
-            ? "Too many requests. Please wait a moment."
-            : e instanceof Error
-              ? e.message
-              : "Could not add the bundle",
-      });
-    } finally {
-      setBusy(false);
-    }
+    const items: NewCartItem[] = [
+      {
+        productId: product.id,
+        qty,
+        termMonths: 0,
+        selection,
+        ...(chosen.length ? { group: BUNDLE_GROUP } : {}),
+      },
+      ...chosen.map((r) => ({
+        productId: r.productId,
+        qty,
+        termMonths: 0,
+        ...(r.sel ? { selection: r.sel } : {}),
+        group: BUNDLE_GROUP,
+        ...(bps > 0 ? { discountBps: bps, discountReason: BUNDLE_REASON } : {}),
+      })),
+    ];
+    const text = `Added the desk${chosen.length ? ` and ${chosen.length} more item${chosen.length === 1 ? "" : "s"}` : ""} to the cart.`;
+    setStaged(onStage(items, text) ? text : null);
   }
 
   if (!pairs.length) return null;
@@ -264,10 +209,8 @@ export function WorkspaceBundle({
         )}
       </p>
       <div>
-        <Button onClick={() => void addAll()} disabled={!account || !mainValid || busy}>
-          {busy
-            ? "Adding…"
-            : `Add desk${chosen.length ? ` and ${chosen.length} item${chosen.length === 1 ? "" : "s"}` : ""} to order`}
+        <Button onClick={addAll} disabled={!account || !mainValid}>
+          {`Add desk${chosen.length ? ` and ${chosen.length} item${chosen.length === 1 ? "" : "s"}` : ""} to cart`}
         </Button>
         {!account ? (
           <p className="mt-2 text-xs text-muted-foreground">
@@ -280,24 +223,10 @@ export function WorkspaceBundle({
         ) : null}
       </div>
       <div aria-live="polite">
-        {message ? (
-          message.href ? (
-            <div
-              role="status"
-              data-testid="bundle-added"
-              className="rounded-lg border border-border bg-muted p-4"
-            >
-              <p className="font-semibold text-success">{message.text}</p>
-              <Link href={message.href} className={buttonVariants({ className: "mt-3" })}>
-                {orderId ? "Back to the order for pricing" : "Go to order"}{" "}
-                <ArrowRight aria-hidden className="size-4" />
-              </Link>
-            </div>
-          ) : (
-            <p role="alert" className="text-sm text-danger">
-              {message.text}
-            </p>
-          )
+        {staged ? (
+          <p role="status" data-testid="bundle-added" className="text-sm text-success">
+            {staged} Go to the pricing sheet to add it to the order.
+          </p>
         ) : null}
       </div>
     </section>

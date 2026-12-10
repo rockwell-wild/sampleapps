@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { DataList, type BulkAction, type Column } from "@/components/q2c/data-list";
 import { useAccountNames } from "@/components/q2c/use-account-names";
-import { apiFetch } from "@/lib/api/client";
+import { apiFetch, apiFetchAll } from "@/lib/api/client";
 import type { Amendment } from "@/lib/amendments/types";
 import { formatMoney, toUsdMinor } from "@/lib/money";
 import { ListStatus } from "@/components/q2c/list-status";
@@ -16,7 +16,7 @@ export function AmendmentsList() {
   const [error, setError] = useState<string | null>(null);
   const names = useAccountNames();
   const load = () =>
-    apiFetch<{ data: Amendment[] }>("/api/v1/amendments")
+    apiFetchAll<Amendment>("/api/v1/amendments")
       .then((r) => setRows(r.data))
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load amendments"));
   useEffect(() => {

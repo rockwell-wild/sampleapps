@@ -8,11 +8,12 @@ import {
   type Source,
   type TreeData,
 } from "./types";
+import { buildGraph } from "./graph";
 
 /**
- * Pure edit operations on a tree. Each returns a new tree (never mutates). Nothing here blocks
- * "implausible" relationships; plausibility is reported separately by validateTree as warnings.
- * The only hard refusals are structural: unknown people, linking someone to themselves, limits.
+ * Pure edit operations on a tree. Each returns a new tree (never mutates). The refusals here are
+ * structural: unknown people, linking someone to themselves, limits. Which links the editor offers
+ * is decided in eligibility.ts; plausibility of what is stored is reported by validateTree.
  */
 
 export class OpError extends Error {}
@@ -230,6 +231,134 @@ export function removePartnerLink(t: TreeData, familyId: string, partnerId: stri
   if (!f.partners.length && !f.children.length) delete next.families[familyId];
   next.sample = false;
   return next;
+}
+
+/**
+ * Ends one parent-child link and nothing else. In a two-parent family the child moves to a family
+ * of the other parent alone (same pedigree), so the other parent, the partnership and the
+ * siblings' links stay as they were.
+ */
+export function removeParentLink(
+  t: TreeData,
+  familyId: string,
+  childId: string,
+  parentId: string,
+): TreeData {
+  const f = t.families[familyId];
+  if (!f) throw new OpError("That family no longer exists.");
+  const link = f.children.find((c) => c.personId === childId);
+  if (!link || !f.partners.includes(parentId))
+    throw new OpError("That parent link no longer exists.");
+  const others = f.partners.filter((p) => p !== parentId);
+  let next = removeChildLink(t, familyId, childId);
+  const left = next.families[familyId];
+  if (left && left.partners.length < 2 && !left.children.length) {
+    next = clone(next);
+    delete next.families[familyId];
+  }
+  if (others.length) {
+    const fam = familyOfExactly(next, others);
+    if (fam?.children.some((c) => c.personId === childId)) return next;
+    next = fam
+      ? (() => {
+          const n = clone(next);
+          n.families[fam.id]!.children.push({ personId: childId, pedigree: link.pedigree });
+          return n;
+        })()
+      : (() => {
+          const n = clone(next);
+          const id = newId("f", n.families);
+          n.families[id] = {
+            ...blankFamily(id, others),
+            children: [{ personId: childId, pedigree: link.pedigree }],
+          };
+          return n;
+        })();
+  }
+  return next;
+}
+
+/**
+ * Ends a partnership but keeps both people as parents of their children: each child stays in the
+ * family with the partner and is also listed in a family of `personId` alone.
+ */
+export function removePartnership(t: TreeData, familyId: string, personId: string): TreeData {
+  const f = t.families[familyId];
+  if (!f || !f.partners.includes(personId) || f.partners.length < 2)
+    throw new OpError("That partnership no longer exists.");
+  let next = removePartnerLink(t, familyId, personId);
+  if (!f.children.length) return next;
+  next = clone(next);
+  let own = familyOfExactly(next, [personId]);
+  if (!own) {
+    const id = newId("f", next.families);
+    own = next.families[id] = blankFamily(id, [personId]);
+  }
+  for (const c of f.children)
+    if (!own.children.some((k) => k.personId === c.personId)) own.children.push({ ...c });
+  if (own.children.length > LIMITS.childrenPerFamily)
+    throw new OpError("This family already has the maximum number of children.");
+  return next;
+}
+
+/**
+ * Ends a sibling link that was recorded without parents. Siblings who share a recorded parent stay
+ * siblings until a parent link changes, so that case is refused with the reason.
+ */
+export function removeSibling(t: TreeData, personId: string, siblingId: string): TreeData {
+  must(t, personId);
+  must(t, siblingId);
+  const shared = Object.values(t.families).filter(
+    (f) =>
+      f.children.some((c) => c.personId === personId) &&
+      f.children.some((c) => c.personId === siblingId),
+  );
+  if (!shared.length) throw new OpError("These two people are not siblings.");
+  if (shared.some((f) => f.partners.length))
+    throw new OpError("They share a recorded parent. Remove that parent link to separate them.");
+  let next = t;
+  for (const f of shared) {
+    next = removeChildLink(next, f.id, siblingId);
+    const left = next.families[f.id];
+    if (left && !left.partners.length && left.children.length < 2) {
+      next = clone(next);
+      delete next.families[f.id];
+    }
+  }
+  return next;
+}
+
+/**
+ * Siblings of a person: everyone who shares a parent or a sibling group with them. `half` is true
+ * when both have recorded parents and they share only some of them.
+ */
+export function siblingsOf(t: TreeData, personId: string): Array<{ id: string; half: boolean }> {
+  const g = buildGraph(t);
+  const parents = (id: string) => new Set((g.parents.get(id) ?? []).map((p) => p.id));
+  const mine = parents(personId);
+  const ids = new Set<string>();
+  for (const p of mine) for (const c of g.children.get(p) ?? []) ids.add(c.id);
+  for (const fid of g.childOf.get(personId) ?? [])
+    for (const c of t.families[fid]?.children ?? []) if (t.people[c.personId]) ids.add(c.personId);
+  ids.delete(personId);
+  return [...ids].map((id) => {
+    const theirs = parents(id);
+    const shared = [...mine].filter((p) => theirs.has(p)).length;
+    return { id, half: shared > 0 && (shared < mine.size || shared < theirs.size) };
+  });
+}
+
+/** True when the sibling link can be removed on its own: they share no recorded parent. */
+export function siblingRemovable(t: TreeData, personId: string, siblingId: string): boolean {
+  const g = buildGraph(t);
+  const theirs = new Set((g.parents.get(siblingId) ?? []).map((p) => p.id));
+  if ((g.parents.get(personId) ?? []).some((p) => theirs.has(p.id))) return false;
+  return Object.values(t.families).some(
+    (f) =>
+      !f.partners.length &&
+      f.children.some((c) => c.personId === personId) &&
+      f.children.some((c) => c.personId === siblingId),
+  );
 }
 
 export function updateFamily(

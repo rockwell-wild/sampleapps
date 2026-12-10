@@ -6,12 +6,7 @@ import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
 import { assertOwner, need } from "@/lib/access/enforce";
 import { appendAudit, appendStatus } from "@/lib/contracts/trail";
-import {
-  auditEvent,
-  contractCount,
-  createContractRecord,
-  signContract,
-} from "@/lib/contracts/service";
+import { auditEvent, createContractRecord, signContract } from "@/lib/contracts/service";
 import { fireContractSigned } from "@/lib/obligations/engine";
 import { signatureMarkSchema } from "@/lib/contracts/signature-mark";
 import { MAX_LINES_PER_ORDER } from "@/lib/orders/types";
@@ -47,6 +42,9 @@ import {
   type ChangeMetaMap,
 } from "@/lib/editor/changes";
 import type { Order } from "@/lib/orders/types";
+import { idPattern } from "@/lib/ids";
+import { SEQ, nextNumber } from "@/lib/data/sequence";
+import { paginate, pageParams } from "@/lib/data/page";
 
 const now = () => new Date().toISOString();
 const idRe = /^[a-z0-9_]{1,60}$/;
@@ -143,12 +141,14 @@ export const listContracts = defineEndpoint({
   name: "contracts.list",
   method: "GET",
   path: "/api/v1/contracts",
-  async run(ctx) {
-    const data = (await listRecords<Contract>(ctx, "contract")).map(({ doc: _doc, ...rest }) => {
+  input: z.strictObject(pageParams),
+  async run(ctx, input) {
+    const page = paginate(await listRecords<Contract>(ctx, "contract"), input);
+    const data = page.data.map(({ doc: _doc, ...rest }) => {
       void _doc;
       return rest;
     });
-    return json({ data });
+    return json({ ...page, data });
   },
 });
 
@@ -167,7 +167,7 @@ export const createContract = defineEndpoint({
   method: "POST",
   path: "/api/v1/contracts",
   input: z.strictObject({
-    orderId: z.string().regex(/^ord_[a-z0-9]{8}$/),
+    orderId: z.string().regex(idPattern("ord")),
     /** Optional clauses to include (ids from the optional terms library). */
     terms: z.array(z.enum(TERM_IDS)).max(TERM_IDS.length).optional(),
   }),
@@ -200,12 +200,12 @@ export const createContract = defineEndpoint({
       const account = await getRecord<Account>(ctx, "account", order.accountId);
       if (!account) throw notFound("Account");
 
-      const n = (await contractCount(ctx)) + 1;
+      const number = await nextNumber(ctx, SEQ.contract);
       // A renewal takes effect when the term it renews ends; anything else from today.
       const effectiveDate = order.startsOn ?? todayIso();
       const contract = await createContractRecord(ctx, {
         kind: "master",
-        number: `CTR-${String(n).padStart(4, "0")}`,
+        number,
         // The deal's owner keeps it, whoever generated the contract.
         ...(order.ownerId ? { ownerId: order.ownerId } : {}),
         orderId: order.id,
@@ -282,10 +282,7 @@ export const transitionContract = defineEndpoint({
   input: z.strictObject({
     to: z.enum(["draft", "in_review", "approved"]),
     /** Act as an invited reviewer (from a shared review link). */
-    reviewerId: z
-      .string()
-      .regex(/^rev_[a-z0-9]{8}$/)
-      .optional(),
+    reviewerId: z.string().regex(idPattern("rev")).optional(),
   }),
   async run(ctx, input) {
     const c = await loadContract(ctx);
@@ -420,7 +417,7 @@ export const startRenewal = defineEndpoint({
       const startsOn = [todayIso(), ...ends].sort().at(-1)!;
       let order: Order = {
         id: newId("ord"),
-        number: `ORD-${String(orders.length + 1).padStart(4, "0")}`,
+        number: await nextNumber(ctx, SEQ.order),
         accountId: account.id,
         currency: contractAssets[0]!.currency,
         status: "draft",

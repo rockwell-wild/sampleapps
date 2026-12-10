@@ -11,7 +11,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
 import { StatusChip, type Tone } from "@/components/ui/status-chip";
-import { apiFetch } from "@/lib/api/client";
+import { apiFetch, apiFetchAll } from "@/lib/api/client";
 import {
   OBLIGATION_STATUSES,
   OBLIGATION_TYPES,
@@ -91,7 +91,7 @@ export function ObligationsView() {
 
   const load = useCallback(
     () =>
-      apiFetch<{ data: ObligationItem[] }>("/api/v1/obligations")
+      apiFetchAll<ObligationItem>("/api/v1/obligations")
         .then((r) => {
           setItems(r.data);
           setError(null);
@@ -109,7 +109,7 @@ export function ObligationsView() {
     if (options.length === 0) {
       const lists = await Promise.all(
         LINK_SOURCES.map(([kind, noun, path]) =>
-          apiFetch<{ data: Array<{ id: string; number?: string; name?: string }> }>(path)
+          apiFetchAll<{ id: string; number?: string; name?: string }>(path)
             .then((r) =>
               r.data.map((x) => ({
                 kind,

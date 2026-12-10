@@ -1,5 +1,5 @@
-import type { Order } from "@/lib/orders/types";
 import "server-only";
+import type { Order } from "@/lib/orders/types";
 import { withLock } from "@/lib/data/lock";
 import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
@@ -22,10 +22,13 @@ import {
   revField,
 } from "@/lib/data/records";
 import { selectionSchema } from "./schemas";
+import { idPattern } from "@/lib/ids";
+import { SEQ, amendmentContractSeq, nextNumber } from "@/lib/data/sequence";
+import { paginate, pageParams } from "@/lib/data/page";
 
 const now = () => new Date().toISOString();
 const iso = z.string().refine(isIsoDate, "Use a valid date (YYYY-MM-DD)");
-const assetId = z.string().regex(/^ast_[a-z0-9]{8}$/);
+const assetId = z.string().regex(idPattern("ast"));
 
 export const opSchema = z.discriminatedUnion("op", [
   z.strictObject({
@@ -73,8 +76,9 @@ export const listAmendments = defineEndpoint({
   name: "amendments.list",
   method: "GET",
   path: "/api/v1/amendments",
-  async run(ctx) {
-    return json({ data: await listRecords<Amendment>(ctx, "amendment") });
+  input: z.strictObject(pageParams),
+  async run(ctx, input) {
+    return json(paginate(await listRecords<Amendment>(ctx, "amendment"), input));
   },
 });
 
@@ -120,10 +124,9 @@ export const createAmendment = defineEndpoint({
       );
       if (dateError)
         throw new ApiError(422, "invalid_amendment", dateError, { errors: [dateError] });
-      const forParent = existing.filter((a) => a.parentContractId === parent.id).length;
       const amendment: Amendment = {
         id: newId("amd"),
-        number: `AMD-${String(existing.length + 1).padStart(4, "0")}`,
+        number: await nextNumber(ctx, SEQ.amendment),
         mode: input.mode,
         status: "draft",
         parentContractId: parent.id,
@@ -142,7 +145,7 @@ export const createAmendment = defineEndpoint({
         // The amendment contract starts as an exact copy of the signed document, so every edit is a redline against it.
         const c = await createContractRecord(ctx, {
           kind: "amendment",
-          number: `${parent.number}-A${forParent + 1}`,
+          number: await nextNumber(ctx, amendmentContractSeq(parent)),
           orderId: parent.orderId,
           accountId: parent.accountId,
           doc: parent.doc,
@@ -208,13 +211,10 @@ export const createAmendmentContract = defineEndpoint({
       const { delta, account } = await priceOps(ctx, a, a.ops, a.effectiveDate);
       const parent = await getRecord<Contract>(ctx, "contract", a.parentContractId);
       if (!parent) throw notFound("Contract");
-      const forParent = (await listRecords<Amendment>(ctx, "amendment")).filter(
-        (x) => x.parentContractId === parent.id,
-      ).length;
       const doc = generateAmendmentDoc({ account, parent, amendment: a, delta });
       const c = await createContractRecord(ctx, {
         kind: "amendment",
-        number: `${parent.number}-A${forParent}`,
+        number: await nextNumber(ctx, amendmentContractSeq(parent)),
         orderId: parent.orderId,
         accountId: parent.accountId,
         doc,
