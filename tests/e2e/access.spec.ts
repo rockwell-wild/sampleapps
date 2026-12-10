@@ -1,5 +1,8 @@
 import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
+import { ownVisitor } from "./visitor";
+
+ownVisitor(test);
 
 const nav = (page: Page) => page.getByRole("navigation", { name: "Quote-to-Cash" });
 

@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ownVisitor } from "./visitor";
+
+ownVisitor(test);
 
 /**
  * The Content-Security-Policy is enforced (not report-only) on every route, and the app still works under
