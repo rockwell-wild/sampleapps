@@ -1,5 +1,9 @@
 import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
+import { ownVisitor } from "./visitor";
+
+// Each test is its own visitor, so the per-IP token budget the rest of the suite spends cannot refuse it.
+ownVisitor(test);
 
 /** The run viewer: every assistant reply links to its trace, with a cost line computed by code. */
 
@@ -18,14 +22,6 @@ const noSideScroll = (page: Page) =>
   expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth))
     .toBeLessThanOrEqual(0);
-
-// Each test is its own visitor (an address from the documentation range), so the per-IP daily token
-// budget the rest of the suite spends cannot refuse these turns. Off Vercel the server reads x-real-ip.
-test.beforeEach(async ({ page }) => {
-  await page.setExtraHTTPHeaders({
-    "x-real-ip": `198.51.100.${1 + Math.floor(Math.random() * 250)}`,
-  });
-});
 
 async function say(page: Page, text: string) {
   await page.goto("/quote-to-cash/catalog");
