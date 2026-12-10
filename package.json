@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "openapi": "UPDATE_OPENAPI=1 vitest run tests/unit/openapi.test.ts",
     "eval:assistant": "vitest run --config vitest.evals.config.ts",
     "e2e": "playwright test --trace off",
     "media": "bash scripts/capture-media.sh",
