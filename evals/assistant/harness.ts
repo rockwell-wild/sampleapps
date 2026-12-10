@@ -173,6 +173,7 @@ export class Session {
       .map((l) => JSON.parse(l.slice(6)) as Chunk);
     // A provider failure (its rate limits, say) arrives as an error chunk with the user-facing text.
     const streamError = chunks.find((c) => c.type === "error")?.errorText as string | undefined;
+    const aborted = chunks.some((c) => c.type === "abort");
     const limit = (
       chunks.find((c) => c.type === "data-limit")?.data as { kind?: string } | undefined
     )?.kind;
