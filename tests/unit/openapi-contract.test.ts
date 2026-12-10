@@ -22,7 +22,16 @@ const ep = {
   ...(await import("@/lib/api/endpoints/catalog")),
   ...(await import("@/lib/api/endpoints/pricing")),
   ...(await import("@/lib/api/endpoints/session")),
+  ...(await import("@/lib/api/endpoints/contracts")),
+  ...(await import("@/lib/api/endpoints/amendments")),
+  ...(await import("@/lib/api/endpoints/assets")),
+  ...(await import("@/lib/api/endpoints/obligations")),
+  ...(await import("@/lib/api/endpoints/tasks")),
+  ...(await import("@/lib/api/endpoints/notes")),
 };
+const { docText, parseDoc } = await import("@/lib/editor/changes");
+const { hashDocument } = await import("@/lib/hash");
+const { ASSIGNEE_NAMES } = await import("@/lib/tasks/roster");
 const { __resetMemoryLimiter } = await import("@/lib/rate-limit");
 const { newSessionId, signSessionId } = await import("@/lib/session/sign");
 
@@ -205,6 +214,134 @@ describe("responses match public/openapi.json", () => {
       lineId: rampLine!.id,
     });
     await hit(ep.resetSession, "/api/v1/session/reset");
+  });
+
+  it("for contracts, amendments, obligations, tasks and notes", async () => {
+    cookie = `sid=${await signSessionId(newSessionId(), "s".repeat(40))}`;
+    const acc = await hit(ep.createAccount, "/api/v1/accounts", {});
+    const order = await hit(ep.createOrder, "/api/v1/orders", { accountId: acc.id });
+    const oid = order.id as string;
+    await hit(
+      ep.addOrderLine,
+      `/api/v1/orders/${oid}/lines`,
+      { productId: "pinecrest-analytics", qty: 120, termMonths: 12 },
+      { id: oid },
+    );
+
+    let c = await hit(ep.createContract, "/api/v1/contracts", { orderId: oid });
+    const id = c.id as string;
+    await hit(ep.listContracts, "/api/v1/contracts");
+    await hit(ep.getContract, `/api/v1/contracts/${id}`, undefined, { id });
+    await hit(ep.getContractApproval, `/api/v1/contracts/${id}/approval`, undefined, { id });
+    c = await hit(
+      ep.saveDocument,
+      `/api/v1/contracts/${id}/document`,
+      {
+        doc: c.doc,
+        changeMeta: c.changeMeta,
+        comments: c.comments,
+        threads: c.threads,
+        note: "Checked",
+        rev: c.rev,
+      },
+      { id },
+    );
+    const text = docText(parseDoc(c.doc));
+    const word = text.match(/\b[A-Za-z]{6,}\b/g)!.find((w) => text.split(w).length === 2)!;
+    const suggested = await hit(
+      ep.suggestEdit,
+      `/api/v1/contracts/${id}/suggestions`,
+      { find: word, replace: `${word} (as amended)` },
+      { id },
+    );
+    const changeId = suggested.changeId as string;
+    c = await hit(
+      ep.resolveContractChange,
+      `/api/v1/contracts/${id}/changes/${changeId}`,
+      { action: "accept" },
+      { id, changeId },
+    );
+    await hit(ep.getContractVersion, `/api/v1/contracts/${id}/versions/${c.version}`, undefined, {
+      id,
+      n: String(c.version),
+    });
+    c = await hit(
+      ep.inviteReviewer,
+      `/api/v1/contracts/${id}/invites`,
+      { name: "Pat Reviewer", email: "pat@reviewer.example" },
+      { id },
+    );
+    // Inviting a reviewer moved it to in_review.
+    expect(c.status).toBe("in_review");
+    c = await hit(
+      ep.transitionContract,
+      `/api/v1/contracts/${id}/transition`,
+      { to: "approved" },
+      { id },
+    );
+    c = await hit(
+      ep.signContractEndpoint,
+      `/api/v1/contracts/${id}/sign`,
+      {
+        typedName: "Pat Example",
+        consent: true,
+        documentHash: await hashDocument(parseDoc(c.doc).toJSON()),
+      },
+      { id },
+    );
+    expect(c.status).toBe("active");
+
+    const assets = await hit(ep.listAssets, "/api/v1/assets");
+    const asset = assets.data[0] as Json;
+    let a = await hit(
+      ep.createAmendment,
+      `/api/v1/contracts/${id}/amendments`,
+      { mode: "lines" },
+      { id },
+    );
+    const aid = a.id as string;
+    a = await hit(
+      ep.patchAmendment,
+      `/api/v1/amendments/${aid}`,
+      { ops: [{ op: "changeQty", assetId: asset.id, qty: asset.qty + 5 }] },
+      { id: aid },
+    );
+    expect(a.delta.changed.length).toBe(1);
+    await hit(ep.listAmendments, "/api/v1/amendments");
+    await hit(ep.getAmendment, `/api/v1/amendments/${aid}`, undefined, { id: aid });
+    await hit(ep.createAmendmentContract, `/api/v1/amendments/${aid}/contract`, undefined, {
+      id: aid,
+    });
+    await hit(ep.startRenewal, `/api/v1/contracts/${id}/renewal`, {}, { id });
+
+    const link = { kind: "contract", id };
+    const ob = await hit(ep.createObligationEndpoint, "/api/v1/obligations", {
+      title: "Send the onboarding plan",
+      dueDate: "2030-01-15",
+      link,
+    });
+    await hit(
+      ep.patchObligation,
+      `/api/v1/obligations/${ob.id}`,
+      { status: "done", completionNote: "Sent" },
+      { id: ob.id },
+    );
+    await hit(ep.listObligations, "/api/v1/obligations");
+    await hit(ep.deleteObligation, `/api/v1/obligations/${ob.id}`, undefined, { id: ob.id });
+
+    const t = await hit(ep.createTask, "/api/v1/tasks", {
+      title: "Call the buyer",
+      link: { kind: "order", id: oid },
+      assignee: ASSIGNEE_NAMES[0],
+    });
+    await hit(ep.remindTask, `/api/v1/tasks/${t.id}/remind`, { message: "Today?" }, { id: t.id });
+    await hit(ep.patchTask, `/api/v1/tasks/${t.id}`, { status: "done" }, { id: t.id });
+    await hit(ep.listTasks, "/api/v1/tasks");
+    await hit(ep.deleteTask, `/api/v1/tasks/${t.id}`, undefined, { id: t.id });
+
+    const n = await hit(ep.createNote, "/api/v1/notes", { ...link, body: "Signed on time." });
+    await hit(ep.listNotes, `/api/v1/notes?kind=contract&id=${id}`);
+    await hit(ep.deleteNote, `/api/v1/notes/${n.id}`, undefined, { id: n.id });
   });
 
   it("every operation the document types was called", () => {

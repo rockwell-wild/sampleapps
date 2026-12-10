@@ -9,6 +9,7 @@ import { ledgerForOrder } from "@/lib/amendments/service";
 import { MAX_OPS, type Amendment, type AmendmentOp } from "@/lib/amendments/types";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
+import { amendment, amendmentContract, amendmentPage } from "@/lib/api/responses/work";
 import { createContractRecord } from "@/lib/contracts/service";
 import type { Contract } from "@/lib/contracts/types";
 import { isIsoDate } from "@/lib/dates";
@@ -76,6 +77,7 @@ export const listAmendments = defineEndpoint({
   name: "amendments.list",
   method: "GET",
   path: "/api/v1/amendments",
+  output: amendmentPage,
   input: z.strictObject(pageParams),
   async run(ctx, input) {
     return json(paginate(await listRecords<Amendment>(ctx, "amendment"), input));
@@ -86,6 +88,7 @@ export const getAmendment = defineEndpoint({
   name: "amendments.get",
   method: "GET",
   path: "/api/v1/amendments/:id",
+  output: amendment,
   async run(ctx) {
     return json(await loadAmendment(ctx));
   },
@@ -96,6 +99,7 @@ export const createAmendment = defineEndpoint({
   name: "amendments.create",
   method: "POST",
   path: "/api/v1/contracts/:id/amendments",
+  output: amendment,
   input: z.strictObject({ mode: z.enum(["terms", "lines"]), effectiveDate: iso.optional() }),
   run: (ctx, input) =>
     withLock(ctx, `contract:${ctx.params.id}`, async () => {
@@ -167,6 +171,7 @@ export const patchAmendment = defineEndpoint({
   name: "amendments.patch",
   method: "PATCH",
   path: "/api/v1/amendments/:id",
+  output: amendment,
   input: z.strictObject({
     effectiveDate: iso.optional(),
     ops: z.array(opSchema).max(MAX_OPS).optional(),
@@ -197,6 +202,7 @@ export const createAmendmentContract = defineEndpoint({
   name: "amendments.createContract",
   method: "POST",
   path: "/api/v1/amendments/:id/contract",
+  output: amendmentContract,
   run: (ctx) =>
     withLock(ctx, `amendment:${ctx.params.id}`, async () => {
       const a = await loadAmendment(ctx);
