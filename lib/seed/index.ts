@@ -31,7 +31,7 @@ export async function seedSampleHistory(
   visitorCtx: HandlerCtx,
 ): Promise<{ accountId: string } | null> {
   // Example data is spread across the sellers rather than all belonging to whoever clicked.
-  const ctx: HandlerCtx = { ...visitorCtx, userId: undefined, seed: true };
+  const ctx: HandlerCtx = { ...visitorCtx, userId: undefined, seed: true, seedTurns: {} };
   const metaKey = `s:${ctx.sid}:meta`;
   if (await ctx.store.hget(metaKey, "seeded")) return null;
   await ctx.store.hset(metaKey, { seeded: "1" });
@@ -248,7 +248,7 @@ export async function seedSample(
   visitorCtx: HandlerCtx,
   kind: SampleKind,
 ): Promise<{ accountIds: string[]; orderIds: string[] } | null> {
-  const ctx: HandlerCtx = { ...visitorCtx, userId: undefined, seed: true };
+  const ctx: HandlerCtx = { ...visitorCtx, userId: undefined, seed: true, seedTurns: {} };
   const metaKey = `s:${ctx.sid}:meta`;
   if (await ctx.store.hget(metaKey, `sample:${kind}`)) return null;
   await ctx.store.hset(metaKey, { [`sample:${kind}`]: "1" });
