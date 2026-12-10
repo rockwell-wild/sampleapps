@@ -135,7 +135,8 @@ test.describe("API call panel", () => {
     expect(text).toContain("curl -X PATCH 'http://");
     expect(text).toContain("/api/v1/accounts/acc_");
     expect(text).toContain("-H 'content-type: application/json'");
-    expect(text).toContain("cookie: sid=<your session cookie>");
+    // A production build names the cookie with the `__Host-` prefix.
+    expect(text).toContain("cookie: __Host-sid=<your session cookie>");
     expect(text).toContain(`O'\\''Brien Works`); // single quote safely escaped
   });
 

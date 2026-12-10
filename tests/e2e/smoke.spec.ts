@@ -36,15 +36,23 @@ test("session cookie is minted for quote-to-cash and the API, never for family-t
   const ctxFt = await browser.newContext();
   const pFt = await ctxFt.newPage();
   await pFt.goto("/family-tree");
-  expect((await ctxFt.cookies()).find((c) => c.name === "sid")).toBeUndefined();
+  expect(await ctxFt.cookies()).toEqual([]);
   await ctxFt.close();
 
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   await page.goto("/quote-to-cash");
-  const cookie = (await ctx.cookies()).find((c) => c.name === "sid");
-  expect(cookie?.httpOnly).toBe(true);
-  expect(cookie?.sameSite).toBe("Lax");
+  // A production build names both cookies with the `__Host-` prefix: Secure, whole site, this host only.
+  const cookies = await ctx.cookies();
+  for (const name of ["__Host-sid", "__Host-did"]) {
+    const cookie = cookies.find((c) => c.name === name);
+    expect(cookie, name).toBeDefined();
+    expect(cookie?.httpOnly).toBe(true);
+    expect(cookie?.secure).toBe(true);
+    expect(cookie?.path).toBe("/");
+    expect(cookie?.sameSite).toBe("Lax");
+  }
+  expect(cookies.find((c) => c.name === "sid" || c.name === "did")).toBeUndefined();
   const res = await page.request.get("/api/v1/session");
   expect(res.status()).toBe(200);
   expect(res.headers()["x-request-id"]).toBeTruthy();
@@ -72,7 +80,14 @@ test("baseline security headers are sent on pages and API routes", async ({ requ
     expect(h["x-frame-options"], path).toBe("DENY");
     expect(h["permissions-policy"], path).toContain("camera=()");
     expect(h["referrer-policy"], path).toBe("strict-origin-when-cross-origin");
+    expect(h["strict-transport-security"], path).toBe("max-age=63072000; includeSubDomains");
+    expect(h["cross-origin-opener-policy"], path).toBe("same-origin");
   }
+  // API responses cannot be loaded by another site; pages and images stay embeddable as before.
+  expect((await request.get("/api/v1/session")).headers()["cross-origin-resource-policy"]).toBe(
+    "same-origin",
+  );
+  expect((await request.get("/")).headers()["cross-origin-resource-policy"]).toBeUndefined();
   // The Family Tree keeps its stricter policy.
   expect((await request.get("/family-tree")).headers()["referrer-policy"]).toBe("no-referrer");
 });
