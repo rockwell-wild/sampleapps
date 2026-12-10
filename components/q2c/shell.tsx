@@ -163,8 +163,9 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
     useToasts.getState().push({ message: "Updated from another device." });
   });
 
+  // A full screen tall, so the site footer starts below the fold and lists loading in do not push it.
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] flex-1 flex-col md:flex-row" style={insets}>
+    <div className="flex min-h-screen flex-1 flex-col md:flex-row" style={insets}>
       <aside className="border-b border-border print:hidden md:sticky md:top-0 md:max-h-screen md:w-56 md:shrink-0 md:self-start md:overflow-y-auto md:border-b-0 md:border-r">
         <div className="flex items-center justify-between gap-2 px-4 py-3 md:block">
           <Link href="/" className="flex items-center gap-2 text-sm font-semibold">
@@ -224,11 +225,11 @@ export function QtcShell({ children }: { children: React.ReactNode }) {
           </Button>
         </div>
         <div className="print:hidden">
-          {phone && access ? (
-            <div className="flex justify-end border-b border-border px-4 py-1.5">
-              <RunAs access={access} />
-            </div>
-          ) : null}
+          {/* The phone row is laid out by CSS from the first paint and filled once the access state loads,
+              so nothing below it moves (usePhone is false until hydration). */}
+          <div className="flex min-h-11 justify-end border-b border-border px-4 py-1.5 sm:hidden">
+            {phone ? <RunAs access={access} /> : null}
+          </div>
           <RunAsBanner access={access} />
           <WorkspaceStrip />
           <JourneyBar />
