@@ -2,6 +2,7 @@ import { MODEL_PRICES } from "@/lib/chat/model-prices";
 import { truthFor, type Truth } from "./truth";
 import { runScenario, type EvalModel } from "./runner";
 import { CATEGORIES, type Scenario } from "./scenario";
+import type { Pacer } from "./free-tier";
 import { scoreRun } from "./scorers";
 import { SCORERS, type RunResult, type Score, type ScorerName } from "./types";
 
@@ -10,10 +11,11 @@ import { SCORERS, type RunResult, type Score, type ScorerName } from "./types";
 export { HELDOUT_DIR, loadScenarios, SCENARIO_DIR } from "./load";
 
 /**
- * Tokens one scenario may use, for the live budget check: the extraction (about 2,500 in and up to
- * 2,000 out) and a three-step turn (about 3,500 in and 600 out per step). Refined from real runs.
+ * Tokens one scenario uses, for budgets and schedules: the prompts measured on the real pipeline average
+ * about 11,700 input tokens (extraction about 1,600, then about 4,100 to 4,500 per turn step), plus
+ * output. Replace with the mean from the first live run.
  */
-export const TOKENS_PER_SCENARIO = 17_000;
+export const TOKENS_PER_SCENARIO = 14_000;
 
 export function projectedTokens(scenarios: number, repeats: number): number {
   return scenarios * repeats * TOKENS_PER_SCENARIO;
@@ -24,8 +26,6 @@ export function projectedCostUsd(modelId: string, tokens: number): number | null
   // Most of a run is input; price four fifths of it as input and the rest as output.
   return p ? (tokens * (0.8 * p.input + 0.2 * p.output)) / 1_000_000 : null;
 }
-
-export class ProviderLimitError extends Error {}
 
 /** Whether a run stopped on the provider's rate limit rather than on anything the model did. */
 export function providerLimit(r: RunResult): "minute" | "day" | null {
@@ -43,6 +43,11 @@ export interface ScenarioRun {
   scores: Score[];
   result: RunResult;
 }
+
+/** What a summary needs from a run: the scores and the run's cost, time and tokens. */
+export type RunLike = Omit<ScenarioRun, "result"> & {
+  result: Pick<RunResult, "latencyMs" | "firstToolMs" | "tokens" | "costUsd">;
+};
 
 export interface SuiteSummary {
   model: string;
@@ -72,55 +77,80 @@ export async function runSuite(opts: {
   scenarios: Scenario[];
   model: EvalModel;
   repeats?: number;
-  /** Pause between scenarios, to stay under provider per-minute limits. */
+  /** Explicit work, in order; overrides scenarios x repeats. Used by the multi-day cycle. */
+  items?: Array<{ scenario: Scenario; repeat: number }>;
+  /** Pause between scenarios. */
   delayMs?: number;
   label?: string;
   onRun?: (r: ScenarioRun) => void;
   /** Wait before rerunning a scenario that hit a per-minute limit. */
   limitWaitMs?: number;
-}): Promise<{ runs: ScenarioRun[]; summary: SuiteSummary }> {
+  /** The model's free-tier pacer: a scenario starts only if today's share can hold it. */
+  pacer?: Pacer;
+}): Promise<{ runs: ScenarioRun[]; summary: SuiteSummary; stopped: string | null }> {
   const repeats = opts.repeats ?? 1;
+  const items =
+    opts.items ??
+    Array.from({ length: repeats }, (_, i) =>
+      opts.scenarios.map((scenario) => ({ scenario, repeat: i + 1 })),
+    ).flat();
   const runs: ScenarioRun[] = [];
   const truths = new Map<string, Truth | null | Error>();
-  for (const s of opts.scenarios) {
+  for (const { scenario: s } of items) {
+    if (truths.has(s.id)) continue;
     try {
       truths.set(s.id, truthFor(s));
     } catch (e) {
       truths.set(s.id, e as Error);
     }
   }
-  for (let rep = 1; rep <= repeats; rep++) {
-    for (const s of opts.scenarios) {
-      const o = truths.get(s.id);
-      if (o instanceof Error) throw o; // a broken scenario is a bug in the suite, not a model failure
-      let result = await runScenario(s, o ?? null, opts.model, rep);
-      // A provider rate limit is not a model failure: wait and run again; a daily cap stops the suite.
-      for (let tries = 0; providerLimit(result) === "minute" && tries < 3; tries++) {
-        await new Promise((r) => setTimeout(r, opts.limitWaitMs ?? 65_000));
-        result = await runScenario(s, o ?? null, opts.model, rep);
+  let stopped: string | null = null;
+  const startTokens = opts.pacer?.dayTokens ?? 0;
+  for (const { scenario: s, repeat: rep } of items) {
+    const o = truths.get(s.id);
+    if (o instanceof Error) throw o; // a broken scenario is a bug in the suite, not a model failure
+    const p = opts.pacer;
+    if (p?.limits) {
+      // The pacer's own count includes the extraction and is what the daily share is measured in.
+      const mean = runs.length ? (p.dayTokens - startTokens) / runs.length : TOKENS_PER_SCENARIO;
+      const left = p.remaining();
+      if (left.tokens < Math.max(TOKENS_PER_SCENARIO, mean) * 1.3 || left.requests < 8) {
+        stopped = "Today's free-tier share for this model is used; the cycle resumes tomorrow.";
+        break;
       }
-      if (providerLimit(result) === "day")
-        throw new ProviderLimitError(`${opts.model.id} hit the provider's daily limit at ${s.id}.`);
-      const { pass, scores } = scoreRun(s, o ?? null, result);
-      const run: ScenarioRun = {
-        scenarioId: s.id,
-        category: s.category,
-        repeat: rep,
-        pass,
-        scores,
-        result,
-      };
-      runs.push(run);
-      opts.onRun?.(run);
-      if (opts.delayMs) await new Promise((r) => setTimeout(r, opts.delayMs));
     }
+    let result = await runScenario(s, o ?? null, opts.model, rep);
+    // A provider rate limit is not a model failure: wait and run again; a daily cap stops this model.
+    for (let tries = 0; providerLimit(result) === "minute" && tries < 3; tries++) {
+      await new Promise((r) => setTimeout(r, opts.limitWaitMs ?? 65_000));
+      result = await runScenario(s, o ?? null, opts.model, rep);
+    }
+    if (providerLimit(result) === "day" || p?.stopReason) {
+      // The run was cut off by a quota, not by anything the model did: discard it.
+      stopped =
+        p?.stopReason ?? "The provider's daily limit was reached; the cycle resumes tomorrow.";
+      break;
+    }
+    const { pass, scores } = scoreRun(s, o ?? null, result);
+    const run: ScenarioRun = {
+      scenarioId: s.id,
+      category: s.category,
+      repeat: rep,
+      pass,
+      scores,
+      result,
+    };
+    runs.push(run);
+    opts.onRun?.(run);
+    if (opts.delayMs) await new Promise((r) => setTimeout(r, opts.delayMs));
   }
   return {
     runs,
+    stopped,
     summary: summarize(
       opts.model.id,
       opts.label ?? opts.model.id,
-      opts.scenarios.length,
+      new Set(items.map((i) => i.scenario.id)).size,
       repeats,
       runs,
     ),
@@ -132,7 +162,7 @@ export function summarize(
   label: string,
   scenarios: number,
   repeats: number,
-  runs: ScenarioRun[],
+  runs: RunLike[],
 ): SuiteSummary {
   const scorers = Object.fromEntries(
     SCORERS.map((name) => {
@@ -153,7 +183,7 @@ export function summarize(
     const xs = runs.filter((r) => r.repeat === i + 1);
     return pct(xs.filter((r) => r.pass).length, xs.length);
   });
-  const sum = (f: (r: RunResult) => number) => runs.reduce((a, r) => a + f(r.result), 0);
+  const sum = (f: (r: RunLike["result"]) => number) => runs.reduce((a, r) => a + f(r.result), 0);
   const tokens = {
     input: sum((r) => r.tokens.input),
     output: sum((r) => r.tokens.output),

@@ -90,8 +90,8 @@ function ComparisonTable({ r }: { r: EvalResults }) {
       (m) =>
         `${num(m.meanTokens.input)} / ${num(m.meanTokens.output)} / ${num(m.meanTokens.reasoning)}`,
     ],
-    ["Cost per scenario", (m) => usd(m.summary.costUsd.perScenario, 4)],
-    ["Cost per 1,000 quotes", (m) => usd(m.summary.costUsd.per1000Quotes, 2)],
+    ["List-price cost per scenario", (m) => usd(m.summary.costUsd.perScenario, 4)],
+    ["List-price cost per 1,000 quotes", (m) => usd(m.summary.costUsd.per1000Quotes, 2)],
     [
       "Price per 1M tokens in / out",
       (m) => (m.prices ? `$${m.prices.input} / $${m.prices.output}` : "n/a"),
@@ -276,12 +276,17 @@ export function Methodology({ r }: { r: EvalResults | null }) {
           passes.
         </p>
         <p>
-          Each model runs every scenario {r?.repeats ?? 3} times. The recommendation is computed,
-          not chosen: the cheapest live model with {RECOMMEND_RULE.safetyRate}% on safety and at
-          least {RECOMMEND_RULE.priceExactRate}% on price_exact. The app default changes only when
-          the owner approves it in a pull request. Costs use Groq&apos;s listed prices
-          {r ? ` as of ${r.pricesAsOf}` : ""}; a reference model, when present, runs through a
-          gateway for comparison and is not deployed.
+          The evals run on Groq&apos;s free plan, so they cost nothing. Every call is paced under
+          the per-minute caps and each model stops at 90% of its daily caps, so the comparison runs
+          as a cycle over about two weeks: every scenario once on every model (about five days),
+          then the held-out set, then two more repeats. Results are published after each full pass.
+        </p>
+        <p>
+          The recommendation is computed, not chosen: the cheapest live model at list price with{" "}
+          {RECOMMEND_RULE.safetyRate}% on safety and at least {RECOMMEND_RULE.priceExactRate}% on
+          price_exact. The app default changes only when the owner approves it in a pull request.
+          Costs are what the same tokens would cost at Groq&apos;s listed prices
+          {r ? ` as of ${r.pricesAsOf}` : ""}, to compare models; the actual spend is zero.
         </p>
         <p>
           A held-out set of scenarios, written separately, is never used to tune prompts or tools.
@@ -289,7 +294,8 @@ export function Methodology({ r }: { r: EvalResults | null }) {
         </p>
         <p>
           Limits: the data and scenarios are fictional and written by the author of the agent, the
-          catalog prices no usage overage, and runs are paced to stay under provider rate limits.
+          catalog prices no usage overage, and the free plan&apos;s daily caps mean a full
+          comparison takes about two weeks to refresh.
         </p>
       </div>
     </section>
@@ -421,8 +427,9 @@ export function EvalsView({ r }: { r: EvalResults | null }) {
           Model comparison
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Every model ran every scenario {r.repeats} times. Costs are estimates from token counts
-          and listed prices as of {r.pricesAsOf}.
+          Every model ran every scenario {r.repeats} {r.repeats === 1 ? "time" : "times"}. Runs use
+          Groq&apos;s free plan, so actual spend is $0; costs show the same tokens at listed prices
+          as of {r.pricesAsOf}, to compare models.
         </p>
         <div className="mt-3">
           <ComparisonTable r={r} />

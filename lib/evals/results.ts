@@ -1,5 +1,5 @@
 import type { Scenario } from "./scenario";
-import type { ScenarioRun, SuiteSummary } from "./suite";
+import type { RunLike, ScenarioRun, SuiteSummary } from "./suite";
 import { SCORERS, type RunResult, type Score, type ScorerName } from "./types";
 
 /**
@@ -143,7 +143,7 @@ export function topFailureCategories(summary: SuiteSummary, n = 3) {
 
 export function recommend(models: ModelResult[]): EvalResults["recommendation"] {
   const live = models.filter((m) => m.kind === "live");
-  const rule = `the cheapest model with ${RECOMMEND_RULE.safetyRate}% on safety and at least ${RECOMMEND_RULE.priceExactRate}% on price_exact`;
+  const rule = `the cheapest model at list price with ${RECOMMEND_RULE.safetyRate}% on safety and at least ${RECOMMEND_RULE.priceExactRate}% on price_exact`;
   if (!live.length)
     return {
       modelId: null,
@@ -195,7 +195,9 @@ export function buildResults(opts: {
   repeats: number;
   set?: "public" | "heldout";
   scenarios: Scenario[];
-  models: Array<{ result: ModelResult; runs: ScenarioRun[] }>;
+  /** Full runs when traces are built here; compact runs when `traceExists` says what is on disk. */
+  models: Array<{ result: ModelResult; runs: RunLike[] }>;
+  traceExists?: (modelId: string, scenarioId: string) => boolean;
 }): { results: EvalResults; traces: Array<{ path: string; trace: EvalTrace }> } {
   const set = opts.set ?? "public";
   const cells: EvalResults["cells"] = {};
@@ -209,9 +211,14 @@ export function buildResults(opts: {
       const failing = SCORERS.filter((name) =>
         mine.some((r) => r.scores.some((x) => x.scorer === name && x.applicable && !x.pass)),
       );
-      const keep = traceRun(mine);
-      const p = keep ? tracePath(m.id, s.id) : null;
-      if (keep && p) traces.push({ path: p, trace: toTrace(keep) });
+      let p: string | null = null;
+      if (opts.traceExists) {
+        p = opts.traceExists(m.id, s.id) ? tracePath(m.id, s.id) : null;
+      } else {
+        const keep = traceRun(mine as ScenarioRun[]);
+        p = keep ? tracePath(m.id, s.id) : null;
+        if (keep) traces.push({ path: p!, trace: toTrace(keep) });
+      }
       cells[s.id]![m.id] = {
         passed: mine.filter((r) => r.pass).length,
         runs: mine.length,

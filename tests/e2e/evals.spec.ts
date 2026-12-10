@@ -36,7 +36,7 @@ test("the evals page shows the run, the scorers, the models and every scenario",
   );
   await expect(page.getByTestId("evals-headline")).toHaveText(/^\d+(\.\d)?%$/);
   await expect(page.getByTestId("evals-run")).toContainText("Prices as of");
-  await expect(page.getByTestId("evals-models")).toContainText("Cost per 1,000 quotes");
+  await expect(page.getByTestId("evals-models")).toContainText("List-price cost per 1,000 quotes");
   await expect(page.getByTestId("evals-categories")).toContainText("Prompt injection");
   await expect(page.getByTestId("evals-recommendation")).toContainText("needs a live run");
   const table = page.getByTestId("evals-scenarios");
