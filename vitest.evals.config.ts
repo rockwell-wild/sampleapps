@@ -1,7 +1,11 @@
 import { defineConfig } from "vitest/config";
 import path from "node:path";
 
-/** The eval runner (scripts/evals/run.ts), run through vitest for the app's aliases. See cli.mjs. */
+/**
+ * Assistant evals (evals/assistant). Not part of `npm test`: they call the real model, so they run on a
+ * schedule and on demand (.github/workflows/assistant-evals.yml). The environment is a local test
+ * server's: in-memory store, no bot check, limits scaled for one process.
+ */
 export default defineConfig({
   resolve: {
     alias: {
@@ -11,12 +15,18 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["scripts/evals/run.ts"],
-    testTimeout: 6 * 60 * 60 * 1000,
+    include: ["evals/**/*.eval.ts"],
+    fileParallelism: false,
+    testTimeout: 60 * 60 * 1000,
     env: {
       DEMO_PRELOAD: "0",
       ALLOW_MEMORY_STORE: "1",
-      SESSION_SECRET: "eval-secret-eval-secret-eval-secret-1",
+      SESSION_SECRET: "eval-only-session-secret-not-for-production",
+      CHAT_BOTID: "off",
+      CHAT_ENABLED: "true",
+      CHAT_DAILY_TOKEN_BUDGET: "2000000",
+      RATE_LIMIT_MULTIPLIER: "100",
+      ALLOW_CHAT_MOCK: process.env.EVAL_MODEL === "mock" ? "1" : "0",
     },
   },
 });

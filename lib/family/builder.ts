@@ -1,4 +1,4 @@
-import { ancestorsOf, buildGraph } from "./graph";
+import { relationIssue } from "./eligibility";
 import * as ops from "./ops";
 import { displayName, type PartnerKind, type Pedigree, type TreeData } from "./types";
 
@@ -37,21 +37,8 @@ export function previewRelation(t: TreeData, i: BuilderInput): BuilderPreview {
   if (!a || !b) return { sentence: "Choose two people.", problem: null };
   const sentence = `${displayName(a)} will be recorded as the ${noun(i.relation, i.pedigree, a)} of ${displayName(b)}.`;
   if (a.id === b.id) return { sentence, problem: "Choose two different people." };
-  const g = buildGraph(t);
-  const isAncestor = (anc: string, of: string) =>
-    ancestorsOf(g, of, { includeStep: true }).has(anc);
-  if (i.relation === "parent" && isAncestor(b.id, a.id))
-    return {
-      sentence,
-      problem: `${displayName(b)} is already an ancestor of ${displayName(a)}, so this would make a loop.`,
-    };
-  if (i.relation === "child" && isAncestor(a.id, b.id))
-    return {
-      sentence,
-      problem: `${displayName(a)} is already an ancestor of ${displayName(b)}, so this would make a loop.`,
-    };
-  if (i.relation === "partner" && (isAncestor(a.id, b.id) || isAncestor(b.id, a.id)))
-    return { sentence, problem: "Partners cannot also be ancestor and descendant of each other." };
+  const issue = relationIssue(t, b.id, a.id, i.relation, { pedigree: i.pedigree });
+  if (issue) return { sentence, problem: `Not possible: ${displayName(a)} ${issue}.` };
   return { sentence, problem: null };
 }
 
@@ -69,4 +56,12 @@ export function applyRelation(t: TreeData, i: BuilderInput): TreeData {
     case "sibling":
       return ops.addSibling(t, i.b, i.a);
   }
+}
+
+/** Short past-tense label for undo: "Linked Hollis Quillfeather as the father of Pell Quillfeather". */
+export function relationLabel(t: TreeData, i: BuilderInput): string {
+  const a = t.people[i.a];
+  const b = t.people[i.b];
+  if (!a || !b) return "Linked two people";
+  return `Linked ${displayName(a)} as the ${noun(i.relation, i.pedigree, a)} of ${displayName(b)}`;
 }

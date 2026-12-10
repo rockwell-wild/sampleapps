@@ -31,17 +31,46 @@ test("journey bar shows the current step and one clear next action", async ({ pa
   ).toHaveAttribute("aria-current", "step");
 });
 
-test("adding to an order offers a large Go to order button", async ({ page }) => {
+test("adding to the cart offers a large Go to pricing sheet button", async ({ page }) => {
   await page.goto("/quote-to-cash/account");
   await expect(page.getByLabel("Company name")).not.toHaveValue("");
   await page.goto("/quote-to-cash/catalog/marlowe-care");
-  await page.getByRole("button", { name: "Add to order" }).click();
-  const banner = page.getByTestId("added-banner");
-  await expect(banner).toBeVisible();
-  const go = banner.getByRole("link", { name: "Go to order" });
+  await page.getByRole("button", { name: "Add to cart" }).click();
+  await expect(page.getByTestId("added-banner")).toBeVisible();
+  const go = page.getByTestId("product-cart").getByRole("button", { name: "Go to pricing sheet" });
   expect((await go.boundingBox())!.height).toBeGreaterThanOrEqual(40);
   await go.click();
+  await expect(page).toHaveURL(/\/orders\/ord_[a-z0-9]+\/sheet$/);
+  await expect(page.getByTestId("sheet-cart")).toContainText("Marlowe Care Plan");
+});
+
+test("a new order from the account never flashes a later step", async ({ page }) => {
+  await page.goto("/quote-to-cash/account");
+  await expect(page.getByLabel("Company name")).not.toHaveValue("");
+  // An earlier order in pricing leaves its stage in the guide.
+  const accountId = /acc_[a-z0-9]{8}/.exec(page.url())![0];
+  const old = await (await page.request.post("/api/v1/orders", { data: { accountId } })).json();
+  await page.request.post(`/api/v1/orders/${old.id}/lines`, {
+    data: { productId: "marlowe-care", qty: 250, termMonths: 12 },
+  });
+  await page.goto(`/quote-to-cash/orders/${old.id}`);
+  await expect(page.getByTestId("order-stage")).toHaveText("Pricing");
+  await page.goto("/quote-to-cash/account");
+  await expect(page.getByLabel("Company name")).not.toHaveValue("");
+  // Record every step the bar marks as current while the new order loads.
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { __steps: string[] }).__steps = seen;
+    new MutationObserver(() => {
+      const cur = document.querySelector('[data-testid="journey-bar"] [aria-current="step"]');
+      if (cur?.textContent) seen.push(cur.textContent);
+    }).observe(document.body, { subtree: true, childList: true, attributes: true });
+  });
+  await page.getByRole("button", { name: "Start an order" }).click();
   await expect(page).toHaveURL(/\/orders\/ord_/);
+  await expect(page.getByTestId("order-stage")).toHaveText("Proposal");
+  const steps = await page.evaluate(() => (window as unknown as { __steps: string[] }).__steps);
+  expect(steps.some((s) => /Price/.test(s))).toBe(false);
 });
 
 test("accounts open as a list, then a record; new accounts open their record", async ({ page }) => {

@@ -50,7 +50,6 @@ const body = {
   filters: z.array(z.string().max(40)).max(3),
   components: z.array(component).max(MAX_COMPONENTS),
 };
-export const DASHBOARD_ID = /^(?:std_[a-z_]{2,30}|dsh_[a-z0-9]{8})$/;
 
 async function findDashboard(ctx: HandlerCtx, id: string) {
   if (isStandardId(id)) {

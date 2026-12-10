@@ -1,3 +1,4 @@
+import { SESSION_COOKIE } from "@/lib/session/sign";
 import type { ApiLogEvent, ApiSource } from "./types";
 
 /* ------------------------------ JSON highlighting ----------------------------- */
@@ -50,7 +51,7 @@ export function buildCurl(
   parts.push(shq(`${origin}${e.path}`));
   parts.push("-H", shq("accept: application/json"));
   parts.push("-H", shq(`x-api-source: ${e.source}`));
-  parts.push("-H", shq("cookie: sid=<your session cookie>"));
+  parts.push("-H", shq(`cookie: ${SESSION_COOKIE}=<your session cookie>`));
   const hasBody = e.request !== null && e.request !== undefined && e.method !== "GET";
   if (hasBody) {
     parts.push("-H", shq("content-type: application/json"));
