@@ -1,0 +1,211 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+
+/**
+ * Contract test: real handlers, called through the same route adapter the app mounts, must answer
+ * with bodies that `public/openapi.json` (the published file, not the zod schemas behind it)
+ * describes. Every operation the document types is called at least once. Together with
+ * `API_CHECK_RESPONSES=1` (every success body any test produces is checked against its schema) and
+ * the up-to-date check in `openapi.test.ts`, the document cannot drift from what the API returns.
+ */
+
+vi.stubEnv("ALLOW_MEMORY_STORE", "1");
+vi.stubEnv("SESSION_SECRET", "s".repeat(40));
+
+const { toRoute } = await import("@/lib/api/endpoint");
+const { openApiPath } = await import("@/lib/api/openapi");
+const ep = {
+  ...(await import("@/lib/api/endpoints/accounts")),
+  ...(await import("@/lib/api/endpoints/orders")),
+  ...(await import("@/lib/api/endpoints/catalog")),
+  ...(await import("@/lib/api/endpoints/pricing")),
+  ...(await import("@/lib/api/endpoints/session")),
+};
+const { __resetMemoryLimiter } = await import("@/lib/rate-limit");
+const { newSessionId, signSessionId } = await import("@/lib/session/sign");
+
+type Json = Record<string, any>;
+const spec = JSON.parse(
+  readFileSync(path.resolve(__dirname, "../../public/openapi.json"), "utf8"),
+) as Json;
+
+/** The 2XX schema of an operation, with `#/components/schemas/X` refs resolved inside it. */
+function successSchema(op: Json): z.ZodType | null {
+  const s = op.responses["2XX"].content["application/json"].schema as Json;
+  const ref = s.$ref as string | undefined;
+  if (!ref?.startsWith("#/components/schemas/") || ref.endsWith("/Page")) return null;
+  const doc = JSON.parse(
+    JSON.stringify({ ...s, $defs: spec.components.schemas }).replaceAll(
+      "#/components/schemas/",
+      "#/$defs/",
+    ),
+  );
+  return z.fromJSONSchema(doc);
+}
+
+const typed = new Map<string, z.ZodType>();
+for (const ops of Object.values(spec.paths as Json))
+  for (const op of Object.values(ops as Json)) {
+    const schema = successSchema(op as Json);
+    if (schema) typed.set((op as Json).operationId, schema);
+  }
+const called = new Set<string>();
+
+type Def = Parameters<typeof toRoute>[0];
+let cookie = "";
+
+async function hit(def: Def, url: string, body?: unknown, params: Record<string, string> = {}) {
+  __resetMemoryLimiter();
+  const op = spec.paths[openApiPath(def.path)]?.[def.method.toLowerCase()];
+  expect(op, `${def.name} is in the document`).toBeTruthy();
+  const res = await toRoute(def)(
+    new Request(`http://localhost${url}`, {
+      method: def.method,
+      headers: { cookie, "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+    { params: Promise.resolve(params) },
+  );
+  const json = (await res.json()) as any;
+  expect(res.status, `${def.name}: ${JSON.stringify(json).slice(0, 300)}`).toBeLessThan(300);
+  const schema = typed.get(def.name);
+  if (schema) {
+    const parsed = schema.safeParse(json);
+    expect(
+      parsed.success,
+      `${def.name} answered outside the document: ${parsed.error?.issues
+        .slice(0, 3)
+        .map((i) => `${i.path.join(".")}: ${i.message}`)
+        .join("; ")}`,
+    ).toBe(true);
+    called.add(def.name);
+  }
+  return json;
+}
+
+describe("responses match public/openapi.json", () => {
+  it("for the session, catalog, pricing, accounts and orders", async () => {
+    cookie = `sid=${await signSessionId(newSessionId(), "s".repeat(40))}`;
+    await hit(ep.getSession, "/api/v1/session");
+
+    const { data: products } = await hit(ep.listProducts, "/api/v1/catalog/products");
+    const configurable = products.find((p: Json) => p.kind === "configurable");
+    const ramp = products.find((p: Json) => p.kind === "ramp");
+    const simple = products.find((p: Json) => p.kind === "standalone" && p.billing === "annual");
+    const full = await hit(
+      ep.getProductEndpoint,
+      `/api/v1/catalog/products/${configurable.id}`,
+      undefined,
+      {
+        id: configurable.id,
+      },
+    );
+    await hit(
+      ep.configureProduct,
+      `/api/v1/catalog/products/${configurable.id}/configure`,
+      { qty: full.defaultQty, selection: full.defaultSelection ?? {} },
+      { id: configurable.id },
+    );
+    const rampFull = await hit(
+      ep.getProductEndpoint,
+      `/api/v1/catalog/products/${ramp.id}`,
+      undefined,
+      {
+        id: ramp.id,
+      },
+    );
+    await hit(ep.quoteLine, "/api/v1/pricing/quote", {
+      productId: ramp.id,
+      qty: rampFull.defaultQty,
+      termMonths: rampFull.defaultTermMonths,
+      adjust: { discountBps: 500, rampPeriod: "quarterly" },
+    });
+
+    const acc = await hit(ep.createAccount, "/api/v1/accounts", { seed: "Contract" });
+    await hit(ep.listAccounts, "/api/v1/accounts");
+    await hit(ep.getAccount, `/api/v1/accounts/${acc.id}`, undefined, { id: acc.id });
+    await hit(
+      ep.patchAccount,
+      `/api/v1/accounts/${acc.id}`,
+      { name: "Renamed Co" },
+      { id: acc.id },
+    );
+    await hit(ep.regenerateAccount, `/api/v1/accounts/${acc.id}/regenerate`, undefined, { id: acc.id });
+
+    const order = await hit(ep.createOrder, "/api/v1/orders", { accountId: acc.id });
+    const id = order.id as string;
+    const line = (body: Json) => ({ qty: body.defaultQty, termMonths: body.defaultTermMonths });
+    let o = await hit(
+      ep.addOrderLine,
+      `/api/v1/orders/${id}/lines`,
+      { productId: configurable.id, ...line(full), selection: full.defaultSelection ?? {} },
+      { id },
+    );
+    const batch = await hit(
+      ep.addOrderLinesBatch,
+      `/api/v1/orders/${id}/lines/batch`,
+      {
+        lines: [
+          { productId: ramp.id, ...line(rampFull) },
+          { productId: simple.id, qty: 5, termMonths: 12, group: "Extras" },
+        ],
+      },
+      { id },
+    );
+    const [rampLine, simpleLine] = batch.added as Json[];
+    o = await hit(
+      ep.adjustOrderLine,
+      `/api/v1/orders/${id}/lines/${rampLine!.id}`,
+      { discountBps: 2500, discountReason: "Competitive", rev: batch.rev },
+      { id, lineId: rampLine!.id },
+    );
+    const edited = await hit(
+      ep.editOrderLinesBatch,
+      `/api/v1/orders/${id}/lines`,
+      { edits: [{ lineId: simpleLine!.id, qty: 7 }], rev: o.rev },
+      { id },
+    );
+    await hit(
+      ep.arrangeOrderLines,
+      `/api/v1/orders/${id}/arrange`,
+      {
+        order: [simpleLine!.id, rampLine!.id, o.lines[0].id],
+        groups: { [rampLine!.id]: "Platform" },
+        rev: edited.rev,
+      },
+      { id },
+    );
+    await hit(
+      ep.decideOrderApproval,
+      `/api/v1/orders/${id}/approval`,
+      { action: "request" },
+      { id },
+    );
+    await hit(
+      ep.planOrderPricing,
+      `/api/v1/orders/${id}/price-plan`,
+      { mode: "target", targetNetMinor: 1000 },
+      { id },
+    );
+    await hit(ep.planOrderPricing, `/api/v1/orders/${id}/price-plan`, { mode: "smart" }, { id });
+    await hit(ep.listOrders, "/api/v1/orders");
+    await hit(ep.getOrder, `/api/v1/orders/${id}`, undefined, { id });
+    await hit(
+      ep.removeOrderLinesBatch,
+      `/api/v1/orders/${id}/lines/remove`,
+      { lineIds: [simpleLine!.id] },
+      { id },
+    );
+    await hit(ep.removeOrderLine, `/api/v1/orders/${id}/lines/${rampLine!.id}`, undefined, {
+      id,
+      lineId: rampLine!.id,
+    });
+    await hit(ep.resetSession, "/api/v1/session/reset");
+  });
+
+  it("every operation the document types was called", () => {
+    expect([...typed.keys()].filter((name) => !called.has(name))).toEqual([]);
+  });
+});
