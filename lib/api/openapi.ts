@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { BODY_LIMITS } from "@/lib/rate-limit/policies";
+import { namedSchemas, type SchemaMeta } from "./responses/kit";
 
 /**
  * Builds the OpenAPI 3.1 description of `/api/v1` from the endpoint definitions themselves: paths and
  * methods from `defineEndpoint`, request bodies and query strings from their strict zod schemas
- * (`z.toJSONSchema`), and the permission each needs from `lib/access/rules.ts`. Responses are not
- * schema-typed in the handlers, so they are described by shape where the API guarantees one (the error
- * envelope, paginated lists) and left open otherwise.
+ * (`z.toJSONSchema`), success bodies from their `output` schemas (`lib/api/responses/`), and the
+ * permission each needs from `lib/access/rules.ts`. Errors share one envelope. An endpoint without an
+ * `output` schema is described by shape only (a page, or an object).
  *
  * `public/openapi.json` is this output; `tests/unit/openapi.test.ts` fails when it is out of date
  * (`npm run openapi` rewrites it).
@@ -17,6 +18,7 @@ export interface DocEndpoint {
   method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   path: string;
   input?: z.ZodType;
+  output?: z.ZodType;
   maxBodyBytes?: number;
 }
 
@@ -28,6 +30,51 @@ const WRITES = new Set(["POST", "PATCH", "PUT", "DELETE"]);
 export const openApiPath = (path: string) => path.replace(/:(\w+)/g, "{$1}");
 
 const pathParams = (path: string) => [...path.matchAll(/:(\w+)/g)].map((m) => m[1]!);
+
+/** "orders.addLine" becomes "OrdersAddLineResponse". */
+const responseId = (name: string) =>
+  `${name
+    .split(/[._]/)
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+    .join("")}Response`;
+
+/**
+ * The success schemas as components: every named schema, plus one per endpoint whose `output` is not
+ * named. Returns the components and the component each endpoint answers with.
+ */
+function responseComponents(endpoints: DocEndpoint[]) {
+  const registry = z.registry<SchemaMeta>();
+  for (const [schema, meta] of namedSchemas) registry.add(schema, meta);
+  const ids = new Map<string, string>();
+  for (const ep of endpoints) {
+    if (!ep.output) continue;
+    const meta = registry.get(ep.output);
+    if (meta) ids.set(ep.name, meta.id);
+    else {
+      const id = responseId(ep.name);
+      registry.add(ep.output, { id });
+      ids.set(ep.name, id);
+    }
+  }
+  const { schemas } = z.toJSONSchema(registry, {
+    io: "output",
+    unrepresentable: "any",
+    uri: (id) => `#/components/schemas/${id}`,
+    // `z.number().int()` bounds itself to safe integers: true of every JSON number a client parses.
+    override: ({ jsonSchema: j }) => {
+      if (j.minimum === Number.MIN_SAFE_INTEGER) delete j.minimum;
+      if (j.maximum === Number.MAX_SAFE_INTEGER) delete j.maximum;
+    },
+  }) as { schemas: Record<string, Json> };
+  const out: Record<string, Json> = {};
+  for (const id of Object.keys(schemas).sort()) {
+    const { $schema: _s, $id: _i, ...rest } = schemas[id]!;
+    void _s;
+    void _i;
+    out[id] = rest;
+  }
+  return { schemas: out, ids };
+}
 
 function jsonSchema(schema: z.ZodType): Json {
   const s = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as Json;
@@ -113,6 +160,7 @@ export function buildOpenApi(
   version: string,
 ): Json {
   const paths: Record<string, Record<string, Json>> = {};
+  const typed = responseComponents(endpoints);
   for (const ep of [...endpoints].sort(
     (a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method),
   )) {
@@ -172,7 +220,11 @@ export function buildOpenApi(
           },
           content: {
             "application/json": {
-              schema: paginated ? { $ref: "#/components/schemas/Page" } : { type: "object" },
+              schema: typed.ids.has(ep.name)
+                ? { $ref: `#/components/schemas/${typed.ids.get(ep.name)}` }
+                : paginated
+                  ? { $ref: "#/components/schemas/Page" }
+                  : { type: "object" },
             },
           },
         },
@@ -231,6 +283,7 @@ export function buildOpenApi(
         },
       },
       schemas: {
+        ...typed.schemas,
         Error: {
           type: "object",
           required: ["error"],

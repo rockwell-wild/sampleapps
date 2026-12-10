@@ -7,6 +7,7 @@ import { defineEndpoint, json } from "@/lib/api/endpoint";
 import { getRecord, listRecords, newId, putRecord, expectRev } from "@/lib/data/records";
 import { seedSampleHistory } from "@/lib/seed";
 import { paginate, pageParams } from "@/lib/data/page";
+import { account, accountPage } from "@/lib/api/responses/commerce";
 
 const MAX_ACCOUNTS = 20;
 const now = () => new Date().toISOString();
@@ -15,6 +16,7 @@ export const listAccounts = defineEndpoint({
   name: "accounts.list",
   method: "GET",
   path: "/api/v1/accounts",
+  output: accountPage,
   input: z.strictObject(pageParams),
   async run(ctx, input) {
     return json(paginate(await listRecords<Account>(ctx, "account"), input));
@@ -25,6 +27,7 @@ export const getAccount = defineEndpoint({
   name: "accounts.get",
   method: "GET",
   path: "/api/v1/accounts/:id",
+  output: account,
   async run(ctx) {
     const a = await getRecord<Account>(ctx, "account", ctx.params.id!);
     if (!a) throw notFound("Account");
@@ -37,6 +40,7 @@ export const createAccount = defineEndpoint({
   name: "accounts.create",
   method: "POST",
   path: "/api/v1/accounts",
+  output: account,
   input: z.strictObject({
     seed: z.string().trim().min(1).max(40).optional(),
     /** Also seed a prior customer with a signed, active contract and assets (once per session). */
@@ -67,6 +71,7 @@ export const patchAccount = defineEndpoint({
   name: "accounts.patch",
   method: "PATCH",
   path: "/api/v1/accounts/:id",
+  output: account,
   input: accountPatchSchema,
   async run(ctx, input) {
     const a = await getRecord<Account>(ctx, "account", ctx.params.id!);
@@ -98,6 +103,7 @@ export const regenerateAccount = defineEndpoint({
   name: "accounts.regenerate",
   method: "POST",
   path: "/api/v1/accounts/:id/regenerate",
+  output: account,
   async run(ctx) {
     const a = await getRecord<Account>(ctx, "account", ctx.params.id!);
     if (!a) throw notFound("Account");

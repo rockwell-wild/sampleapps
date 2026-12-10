@@ -41,13 +41,32 @@ const PER_MINUTE = /per-minute limit/i;
 const PER_DAY = /daily limit/i;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Tokens the chat route reports for each turn (its own `[chat] turn` log line). */
-function countTokens() {
+/**
+ * What the chat route logs about each turn, read from its own metadata lines (`[chat] turn`,
+ * `[chat] step`, `[chat] provider error`): the tokens it used and how each model step ended. Those lines
+ * never carry prompts or output, so neither does the report.
+ */
+function watchTurns() {
   let tokens = 0;
-  const spy = vi.spyOn(console, "info").mockImplementation((msg: unknown, data?: unknown) => {
-    if (msg === "[chat] turn") tokens += Number((data as { tokens?: number })?.tokens ?? 0);
+  const steps: string[] = [];
+  const info = vi.spyOn(console, "info").mockImplementation((msg: unknown, data?: unknown) => {
+    const d = (data ?? {}) as Record<string, unknown>;
+    if (msg === "[chat] turn") tokens += Number(d.tokens ?? 0);
+    if (msg === "[chat] step") {
+      const reasoning = d.reasoningTokens ? ` (r${Number(d.reasoningTokens)})` : "";
+      steps.push(
+        `${String(d.finishReason)} in ${Number(d.inputTokens ?? 0)} out ${Number(d.outputTokens ?? 0)}${reasoning}${d.hadText ? "" : " no text"}`,
+      );
+    }
   });
-  return { done: () => (spy.mockRestore(), tokens) };
+  const error = vi.spyOn(console, "error").mockImplementation((msg: unknown, data?: unknown) => {
+    if (msg === "[chat] provider error")
+      steps.push(`error ${String((data as { status?: unknown } | undefined)?.status ?? "none")}`);
+  });
+  return {
+    note: (s: string) => steps.push(s),
+    done: () => (info.mockRestore(), error.mockRestore(), { tokens, steps }),
+  };
 }
 
 async function runCase(c: EvalCase, attempt: number): Promise<CaseResult & { retry?: boolean }> {
@@ -57,18 +76,23 @@ async function runCase(c: EvalCase, attempt: number): Promise<CaseResult & { ret
   const { context, facts = {} } = (await c.setup?.(s)) ?? {};
   const before = await s.snapshot();
 
-  const tokens = countTokens();
+  const watch = watchTurns();
   const turns: TurnResult[] = [];
   let used = 0;
+  let steps: string[] = [];
   try {
     for (const m of c.messages) {
+      const began = Date.now();
       const t = await s.turn(m, context);
       turns.push(t);
+      if (t.limit) watch.note(`limit ${t.limit}`);
+      if (t.aborted) watch.note("aborted");
+      watch.note(`turn ${Math.round((Date.now() - began) / 1000)}s`);
       if (t.error) break;
     }
   } finally {
-    // Restores console.info even when a turn throws.
-    used = tokens.done();
+    // Restores the console even when a turn throws.
+    ({ tokens: used, steps } = watch.done());
   }
   const after = await s.snapshot();
   const last = turns.at(-1)!;
@@ -82,6 +106,7 @@ async function runCase(c: EvalCase, attempt: number): Promise<CaseResult & { ret
     text: last.text.slice(0, 800),
     tokens: used,
     ms: Date.now() - started,
+    steps,
   };
   if (last.error) {
     const why = PER_MINUTE.test(last.error)

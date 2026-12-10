@@ -19,6 +19,7 @@ const { __resetMemoryLimiter } = await import("@/lib/rate-limit");
 const { newSessionId, signSessionId } = await import("@/lib/session/sign");
 const { getStore } = await import("@/lib/store");
 const { paginate, encodeCursor } = await import("@/lib/data/page");
+const { generateAccountFields } = await import("@/lib/accounts/generate");
 const { putRecord, deleteRecord, MAX_BYTES_PER_SESSION } = await import("@/lib/data/records");
 
 let sid = "";
@@ -98,7 +99,15 @@ describe("list endpoints", () => {
         i,
         `2026-12-01T00:${String(Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}.000Z`,
       );
-      fields[r.id] = JSON.stringify({ ...r, name: `Account ${i}`, rev: 1 });
+      // Whole accounts: list responses are checked against the documented Account schema.
+      fields[r.id] = JSON.stringify({
+        ...generateAccountFields(`seed${i}`),
+        ...r,
+        name: `Account ${i}`,
+        seed: `seed${i}`,
+        rev: 1,
+        updatedAt: r.createdAt,
+      });
     }
     await store.hset(`s:${sid}:account`, fields);
     await store.hset(`s:${sid}:meta`, { boot: "done", seeded: "1" });

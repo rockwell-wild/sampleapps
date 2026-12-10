@@ -550,7 +550,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page"
+                  "$ref": "#/components/schemas/AccountsListResponse"
                 }
               }
             }
@@ -636,7 +636,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Account"
                 }
               }
             }
@@ -770,7 +770,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Account"
                 }
               }
             }
@@ -965,7 +965,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Account"
                 }
               }
             }
@@ -1042,7 +1042,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Account"
                 }
               }
             }
@@ -2282,7 +2282,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/CatalogSearchResponse"
                 }
               }
             }
@@ -2341,7 +2341,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Product"
                 }
               }
             }
@@ -2464,7 +2464,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/CatalogConfigureResponse"
                 }
               }
             }
@@ -7987,7 +7987,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page"
+                  "$ref": "#/components/schemas/OrdersListResponse"
                 }
               }
             }
@@ -8072,7 +8072,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Order"
                 }
               }
             }
@@ -8206,7 +8206,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Order"
                 }
               }
             }
@@ -8312,7 +8312,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Order"
                 }
               }
             }
@@ -8439,7 +8439,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/OrdersArrangeResponse"
                 }
               }
             }
@@ -8628,7 +8628,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/OrdersEditLinesBatchResponse"
                 }
               }
             }
@@ -8771,7 +8771,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Order"
                 }
               }
             }
@@ -8856,7 +8856,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Order"
                 }
               }
             }
@@ -9007,7 +9007,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Order"
                 }
               }
             }
@@ -9166,7 +9166,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/OrdersAddLinesBatchResponse"
                 }
               }
             }
@@ -9269,7 +9269,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/OrdersRemoveLinesBatchResponse"
                 }
               }
             }
@@ -9402,7 +9402,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/OrdersPricePlanResponse"
                 }
               }
             }
@@ -9878,7 +9878,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/PricedLine"
                 }
               }
             }
@@ -11833,7 +11833,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/SessionGetResponse"
                 }
               }
             }
@@ -11899,7 +11899,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Ok"
                 }
               }
             }
@@ -12875,6 +12875,2237 @@
       }
     },
     "schemas": {
+      "Account": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "industry": {
+            "type": "string",
+            "enum": [
+              "Manufacturing",
+              "Software",
+              "Logistics",
+              "Healthcare",
+              "Retail",
+              "Energy",
+              "Financial Services",
+              "Education",
+              "Media",
+              "Construction"
+            ]
+          },
+          "address": {
+            "type": "object",
+            "properties": {
+              "line1": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "city": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "region": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "postalCode": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12
+              },
+              "country": {
+                "type": "string",
+                "enum": [
+                  "US",
+                  "GB",
+                  "DE",
+                  "JP"
+                ]
+              }
+            },
+            "required": [
+              "line1",
+              "city",
+              "region",
+              "postalCode",
+              "country"
+            ],
+            "additionalProperties": false
+          },
+          "billingContact": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "email": {
+                "type": "string",
+                "maxLength": 120,
+                "format": "email",
+                "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+              },
+              "phone": {
+                "type": "string",
+                "pattern": "^[+0-9 ()-]{7,20}$"
+              }
+            },
+            "required": [
+              "name",
+              "email",
+              "phone"
+            ],
+            "additionalProperties": false
+          },
+          "paymentTerms": {
+            "type": "string",
+            "enum": [
+              "Net 15",
+              "Net 30",
+              "Net 45",
+              "Net 60"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD",
+              "EUR",
+              "GBP",
+              "JPY"
+            ]
+          },
+          "customerType": {
+            "type": "string",
+            "enum": [
+              "new",
+              "existing"
+            ]
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldChange"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "seed": {
+            "type": "string"
+          },
+          "rev": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "industry",
+          "address",
+          "billingContact",
+          "paymentTerms",
+          "currency",
+          "customerType",
+          "id",
+          "seed",
+          "rev",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "AccountsListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Account"
+            }
+          },
+          "nextCursor": {
+            "description": "Opaque position after the last record returned; `null` on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "CatalogConfigureResponse": {
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "configurable": {
+            "type": "boolean"
+          },
+          "normalized": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "violations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "disabled": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Why each unselectable option is off."
+          }
+        },
+        "required": [
+          "valid",
+          "configurable",
+          "normalized",
+          "violations",
+          "disabled"
+        ],
+        "additionalProperties": false
+      },
+      "CatalogSearchResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "sku": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "Software",
+                    "Services",
+                    "Hardware",
+                    "Support"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "standalone",
+                    "configurable",
+                    "parametric",
+                    "ramp",
+                    "uplift"
+                  ]
+                },
+                "description": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "billing": {
+                  "type": "string",
+                  "enum": [
+                    "annual",
+                    "one_time"
+                  ]
+                },
+                "listUnitMinor": {
+                  "type": "integer"
+                },
+                "flagship": {
+                  "type": "boolean"
+                },
+                "currency": {
+                  "type": "string",
+                  "const": "USD"
+                }
+              },
+              "required": [
+                "id",
+                "sku",
+                "name",
+                "category",
+                "kind",
+                "description",
+                "unit",
+                "billing",
+                "listUnitMinor",
+                "flagship",
+                "currency"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "Condition": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "opt": {
+                "type": "string",
+                "pattern": "^[a-z0-9_]+:[a-z0-9_]+$"
+              }
+            },
+            "required": [
+              "opt"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "all": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Condition"
+                }
+              }
+            },
+            "required": [
+              "all"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "any": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Condition"
+                }
+              }
+            },
+            "required": [
+              "any"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "not": {
+                "$ref": "#/components/schemas/Condition"
+              }
+            },
+            "required": [
+              "not"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "Evaluation": {
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "normalized": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "violations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Violation"
+            }
+          },
+          "optionState": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "ref": {
+                  "type": "string"
+                },
+                "selected": {
+                  "type": "boolean"
+                },
+                "included": {
+                  "type": "boolean"
+                },
+                "disabled": {
+                  "type": "boolean"
+                },
+                "reasons": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "ref",
+                "selected",
+                "included",
+                "disabled",
+                "reasons"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "valid",
+          "normalized",
+          "violations",
+          "optionState"
+        ],
+        "additionalProperties": false
+      },
+      "FieldChange": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "by": {
+            "type": "string",
+            "enum": [
+              "You",
+              "Assistant",
+              "Flow"
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "field",
+          "from",
+          "to",
+          "by"
+        ],
+        "additionalProperties": false
+      },
+      "Ok": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      },
+      "Order": {
+        "type": "object",
+        "properties": {
+          "ownerId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD",
+              "EUR",
+              "GBP",
+              "JPY"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "active"
+            ]
+          },
+          "contractId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "renewsContractId": {
+            "type": "string"
+          },
+          "startsOn": {
+            "type": "string"
+          },
+          "approvals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "requested",
+                    "approved",
+                    "rejected"
+                  ]
+                },
+                "actor": {
+                  "type": "string"
+                },
+                "comment": {
+                  "type": "string"
+                },
+                "fingerprint": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "action",
+                "actor",
+                "fingerprint"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldChange"
+            }
+          },
+          "rev": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLine"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "accountId",
+          "currency",
+          "status",
+          "rev",
+          "createdAt",
+          "updatedAt",
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "OrderLine": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "productId": {
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "integer"
+          },
+          "termMonths": {
+            "type": "integer"
+          },
+          "selection": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "customerType": {
+            "type": "string",
+            "enum": [
+              "new",
+              "existing"
+            ]
+          },
+          "pricing": {
+            "$ref": "#/components/schemas/PricedLine"
+          },
+          "adjust": {
+            "$ref": "#/components/schemas/PriceAdjust"
+          },
+          "group": {
+            "type": "string"
+          },
+          "asOf": {
+            "type": "string"
+          },
+          "addedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "productId",
+          "productName",
+          "sku",
+          "qty",
+          "termMonths",
+          "customerType",
+          "pricing",
+          "asOf",
+          "addedAt"
+        ],
+        "additionalProperties": false
+      },
+      "OrderSummary": {
+        "type": "object",
+        "properties": {
+          "ownerId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD",
+              "EUR",
+              "GBP",
+              "JPY"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "active"
+            ]
+          },
+          "contractId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "renewsContractId": {
+            "type": "string"
+          },
+          "startsOn": {
+            "type": "string"
+          },
+          "approvals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "requested",
+                    "approved",
+                    "rejected"
+                  ]
+                },
+                "actor": {
+                  "type": "string"
+                },
+                "comment": {
+                  "type": "string"
+                },
+                "fingerprint": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "action",
+                "actor",
+                "fingerprint"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldChange"
+            }
+          },
+          "rev": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "lineCount": {
+            "type": "integer"
+          },
+          "netMinor": {
+            "type": "integer",
+            "description": "Net total in minor units of `currency`."
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "accountId",
+          "currency",
+          "status",
+          "rev",
+          "createdAt",
+          "updatedAt",
+          "lineCount",
+          "netMinor"
+        ],
+        "additionalProperties": false
+      },
+      "OrdersAddLinesBatchResponse": {
+        "type": "object",
+        "properties": {
+          "rev": {
+            "type": "integer"
+          },
+          "added": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLine"
+            }
+          }
+        },
+        "required": [
+          "rev",
+          "added"
+        ],
+        "additionalProperties": false
+      },
+      "OrdersArrangeResponse": {
+        "type": "object",
+        "properties": {
+          "rev": {
+            "type": "integer"
+          },
+          "order": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "groups": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Line id to group name."
+          }
+        },
+        "required": [
+          "rev",
+          "order",
+          "groups"
+        ],
+        "additionalProperties": false
+      },
+      "OrdersEditLinesBatchResponse": {
+        "type": "object",
+        "properties": {
+          "rev": {
+            "type": "integer"
+          },
+          "updated": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLine"
+            }
+          }
+        },
+        "required": [
+          "rev",
+          "updated"
+        ],
+        "additionalProperties": false
+      },
+      "OrdersListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderSummary"
+            }
+          },
+          "nextCursor": {
+            "description": "Opaque position after the last record returned; `null` on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "OrdersPricePlanResponse": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "target",
+              "smart"
+            ]
+          },
+          "netNow": {
+            "type": "integer"
+          },
+          "alreadyAtTarget": {
+            "type": "boolean"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "withinFloor": {
+                  "type": "boolean"
+                },
+                "reachesTarget": {
+                  "type": "boolean"
+                },
+                "edits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "lineId": {
+                        "type": "string"
+                      },
+                      "adjust": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/components/schemas/PriceAdjust"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "lineId",
+                      "adjust"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "netBefore": {
+                  "type": "integer"
+                },
+                "netAfter": {
+                  "type": "integer"
+                },
+                "marginAfterBps": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "blendedDiscountBps": {
+                  "type": "integer"
+                },
+                "linesBelowFloor": {
+                  "type": "integer"
+                },
+                "linesBelowCost": {
+                  "type": "integer"
+                },
+                "needsApproval": {
+                  "type": "boolean"
+                },
+                "shortfallMinor": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "detail",
+                "withinFloor",
+                "reachesTarget",
+                "edits",
+                "netBefore",
+                "netAfter",
+                "marginAfterBps",
+                "blendedDiscountBps",
+                "linesBelowFloor",
+                "linesBelowCost",
+                "needsApproval",
+                "shortfallMinor"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "deals": {
+                    "type": "integer"
+                  },
+                  "lines": {
+                    "type": "integer"
+                  },
+                  "medianBps": {
+                    "type": "integer"
+                  },
+                  "lowBps": {
+                    "type": "integer"
+                  },
+                  "highBps": {
+                    "type": "integer"
+                  },
+                  "confidence": {
+                    "type": "string",
+                    "enum": [
+                      "high",
+                      "medium",
+                      "low"
+                    ]
+                  },
+                  "similar": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "orderNumber": {
+                          "type": "string"
+                        },
+                        "account": {
+                          "type": "string"
+                        },
+                        "netMinor": {
+                          "type": "integer"
+                        },
+                        "discountBps": {
+                          "type": "integer"
+                        },
+                        "lines": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "orderNumber",
+                        "account",
+                        "netMinor",
+                        "discountBps",
+                        "lines"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "perLine": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "lineId": {
+                          "type": "string"
+                        },
+                        "productName": {
+                          "type": "string"
+                        },
+                        "recommendedBps": {
+                          "type": "integer"
+                        },
+                        "count": {
+                          "type": "integer"
+                        },
+                        "lowBps": {
+                          "type": "integer"
+                        },
+                        "highBps": {
+                          "type": "integer"
+                        },
+                        "basis": {
+                          "type": "string",
+                          "enum": [
+                            "product",
+                            "category",
+                            "all deals",
+                            "none"
+                          ]
+                        },
+                        "confidence": {
+                          "type": "string",
+                          "enum": [
+                            "high",
+                            "medium",
+                            "low"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "lineId",
+                        "productName",
+                        "recommendedBps",
+                        "count",
+                        "lowBps",
+                        "highBps",
+                        "basis",
+                        "confidence"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "deals",
+                  "lines",
+                  "medianBps",
+                  "lowBps",
+                  "highBps",
+                  "confidence",
+                  "similar",
+                  "perLine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "mode",
+          "netNow",
+          "alreadyAtTarget",
+          "options",
+          "evidence"
+        ],
+        "additionalProperties": false
+      },
+      "OrdersRemoveLinesBatchResponse": {
+        "type": "object",
+        "properties": {
+          "rev": {
+            "type": "integer"
+          },
+          "removed": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rev",
+          "removed"
+        ],
+        "additionalProperties": false
+      },
+      "PriceAdjust": {
+        "type": "object",
+        "properties": {
+          "discountBps": {
+            "type": "integer"
+          },
+          "discountReason": {
+            "type": "string"
+          },
+          "upliftAnnualBps": {
+            "type": "integer"
+          },
+          "rampBps": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "rampPeriod": {
+            "type": "string",
+            "enum": [
+              "monthly",
+              "quarterly",
+              "yearly"
+            ]
+          },
+          "periodDiscountBps": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "billing": {
+            "type": "string",
+            "enum": [
+              "annual",
+              "quarterly"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "PricedLine": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "productId": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD",
+              "EUR",
+              "GBP",
+              "JPY"
+            ]
+          },
+          "qty": {
+            "type": "integer"
+          },
+          "termMonths": {
+            "type": "integer"
+          },
+          "selection": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "grossListMinor": {
+            "type": "integer"
+          },
+          "scheduledListMinor": {
+            "type": "integer"
+          },
+          "scheduleDiscountBps": {
+            "type": "integer"
+          },
+          "netTotalMinor": {
+            "type": "integer"
+          },
+          "rebateMinor": {
+            "type": "integer"
+          },
+          "effectiveNetTotalMinor": {
+            "type": "integer"
+          },
+          "costTotalMinor": {
+            "type": "integer"
+          },
+          "marginBps": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "effectiveMarginBps": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "list",
+                    "adder",
+                    "ramp",
+                    "uplift",
+                    "volume",
+                    "promo",
+                    "discount",
+                    "net",
+                    "rebate"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "deltaMinor": {
+                  "type": "integer"
+                },
+                "runningMinor": {
+                  "type": "integer"
+                },
+                "marginBps": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "applied": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "label",
+                "reason",
+                "deltaMinor",
+                "runningMinor",
+                "marginBps",
+                "applied"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "schedule": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "year": {
+                  "type": "integer"
+                },
+                "qty": {
+                  "type": "number"
+                },
+                "unitListMinor": {
+                  "type": "integer"
+                },
+                "listMinor": {
+                  "type": "integer"
+                },
+                "netMinor": {
+                  "type": "integer"
+                },
+                "capped": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "year",
+                "qty",
+                "unitListMinor",
+                "listMinor",
+                "netMinor",
+                "capped"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "periods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "startMonth": {
+                  "type": "integer"
+                },
+                "months": {
+                  "type": "integer"
+                },
+                "qty": {
+                  "type": "number"
+                },
+                "listMinor": {
+                  "type": "integer"
+                },
+                "discountBps": {
+                  "type": "integer"
+                },
+                "netMinor": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "index",
+                "label",
+                "startMonth",
+                "months",
+                "qty",
+                "listMinor",
+                "discountBps",
+                "netMinor"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "invoices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "month": {
+                  "type": "integer"
+                },
+                "amountMinor": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "label",
+                "month",
+                "amountMinor"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evaluation": {
+            "$ref": "#/components/schemas/Evaluation"
+          }
+        },
+        "required": [
+          "ok",
+          "productId",
+          "currency",
+          "qty",
+          "termMonths",
+          "grossListMinor",
+          "netTotalMinor",
+          "rebateMinor",
+          "effectiveNetTotalMinor",
+          "costTotalMinor",
+          "marginBps",
+          "effectiveMarginBps",
+          "steps",
+          "schedule",
+          "warnings"
+        ],
+        "additionalProperties": false
+      },
+      "Product": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "Software",
+              "Services",
+              "Hardware",
+              "Support"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "standalone",
+              "configurable",
+              "parametric",
+              "ramp",
+              "uplift"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unit": {
+            "type": "string"
+          },
+          "billing": {
+            "type": "string",
+            "enum": [
+              "annual",
+              "one_time"
+            ]
+          },
+          "listUnitMinor": {
+            "type": "integer"
+          },
+          "costUnitMinor": {
+            "type": "integer"
+          },
+          "minQty": {
+            "type": "integer"
+          },
+          "maxQty": {
+            "type": "integer"
+          },
+          "defaultQty": {
+            "type": "integer"
+          },
+          "defaultTermMonths": {
+            "type": "integer"
+          },
+          "termOptions": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "volumeTiers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "minQty": {
+                  "type": "integer"
+                },
+                "discountBps": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "minQty",
+                "discountBps"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "promotions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "discountBps": {
+                  "type": "integer"
+                },
+                "startDate": {
+                  "type": "string"
+                },
+                "endDate": {
+                  "type": "string"
+                },
+                "eligibility": {
+                  "type": "object",
+                  "properties": {
+                    "minQty": {
+                      "type": "integer"
+                    },
+                    "minTermMonths": {
+                      "type": "integer"
+                    },
+                    "customerTypes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "new",
+                          "existing"
+                        ]
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "discountBps",
+                "startDate",
+                "endDate"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "rebate": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "thresholdMinor": {
+                "type": "integer"
+              },
+              "rateBps": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "thresholdMinor",
+              "rateBps"
+            ],
+            "additionalProperties": false
+          },
+          "ramp": {
+            "type": "object",
+            "properties": {
+              "dimension": {
+                "type": "string",
+                "enum": [
+                  "quantity",
+                  "price"
+                ]
+              },
+              "years": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "year": {
+                      "type": "integer"
+                    },
+                    "bps": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "year",
+                    "bps"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "dimension",
+              "years"
+            ],
+            "additionalProperties": false
+          },
+          "uplift": {
+            "type": "object",
+            "properties": {
+              "annualBps": {
+                "type": "integer"
+              },
+              "capBps": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "annualBps",
+              "capBps"
+            ],
+            "additionalProperties": false
+          },
+          "config": {
+            "type": "object",
+            "properties": {
+              "attributes": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_]+$"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "single",
+                        "multi"
+                      ]
+                    },
+                    "required": {
+                      "type": "boolean"
+                    },
+                    "options": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_]+$"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "price": {
+                            "type": "object",
+                            "properties": {
+                              "mode": {
+                                "type": "string",
+                                "enum": [
+                                  "per_unit",
+                                  "flat"
+                                ]
+                              },
+                              "amountMinor": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "mode",
+                              "amountMinor"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "cost": {
+                            "type": "object",
+                            "properties": {
+                              "mode": {
+                                "type": "string",
+                                "enum": [
+                                  "per_unit",
+                                  "flat"
+                                ]
+                              },
+                              "amountMinor": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "mode",
+                              "amountMinor"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "swatch": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-fA-F]{6}$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label",
+                    "type",
+                    "options"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "rules": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_]+$"
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "requires"
+                        },
+                        "when": {
+                          "$ref": "#/components/schemas/Condition"
+                        },
+                        "needs": {
+                          "$ref": "#/components/schemas/Condition"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type",
+                        "when",
+                        "needs",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_]+$"
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "excludes"
+                        },
+                        "a": {
+                          "$ref": "#/components/schemas/Condition"
+                        },
+                        "b": {
+                          "$ref": "#/components/schemas/Condition"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type",
+                        "a",
+                        "b",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_]+$"
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "requiredIf"
+                        },
+                        "attribute": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_]+$"
+                        },
+                        "when": {
+                          "$ref": "#/components/schemas/Condition"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type",
+                        "attribute",
+                        "when",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_]+$"
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "qty"
+                        },
+                        "when": {
+                          "$ref": "#/components/schemas/Condition"
+                        },
+                        "min": {
+                          "type": "integer"
+                        },
+                        "max": {
+                          "type": "integer"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_]+$"
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "group"
+                        },
+                        "options": {
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_]+:[a-z0-9_]+$"
+                          }
+                        },
+                        "min": {
+                          "type": "integer"
+                        },
+                        "max": {
+                          "type": "integer"
+                        },
+                        "when": {
+                          "$ref": "#/components/schemas/Condition"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type",
+                        "options",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_]+$"
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "includes"
+                        },
+                        "when": {
+                          "$ref": "#/components/schemas/Condition"
+                        },
+                        "options": {
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_]+:[a-z0-9_]+$"
+                          }
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type",
+                        "when",
+                        "options",
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            },
+            "required": [
+              "attributes",
+              "rules"
+            ],
+            "additionalProperties": false
+          },
+          "defaultSelection": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
+          "presets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "selection": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "description",
+                "selection"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "flagship": {
+            "type": "boolean"
+          },
+          "viewer": {
+            "type": "string",
+            "const": "desk"
+          },
+          "pairsWith": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "productId": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "matchSelection": {
+                  "type": "string",
+                  "const": "frame-color"
+                }
+              },
+              "required": [
+                "productId",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "bundleDiscountBps": {
+            "type": "integer"
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "input": {
+                  "type": "object",
+                  "properties": {
+                    "qty": {
+                      "type": "integer"
+                    },
+                    "termMonths": {
+                      "type": "integer"
+                    },
+                    "selection": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "customerType": {
+                      "type": "string",
+                      "enum": [
+                        "new",
+                        "existing"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "qty",
+                    "termMonths"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "description",
+                "input"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "sku",
+          "name",
+          "category",
+          "kind",
+          "description",
+          "tags",
+          "unit",
+          "billing",
+          "listUnitMinor",
+          "costUnitMinor",
+          "minQty",
+          "maxQty",
+          "defaultQty",
+          "defaultTermMonths"
+        ],
+        "additionalProperties": false
+      },
+      "SessionGetResponse": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "ttlSeconds": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "ttlSeconds"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "session"
+        ],
+        "additionalProperties": false
+      },
+      "Violation": {
+        "type": "object",
+        "properties": {
+          "ruleId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "requires",
+              "excludes",
+              "required",
+              "qty",
+              "group_min",
+              "group_max",
+              "unknown_option",
+              "single_only"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ruleId",
+          "kind",
+          "message",
+          "options"
+        ],
+        "additionalProperties": false
+      },
       "Error": {
         "type": "object",
         "required": [
