@@ -124,6 +124,43 @@ test("overview, reports and admin stills", async ({ page }) => {
   await page.screenshot({ path: path.join(OUT, "my-orders.png") });
   await page.request.put("/api/v1/access", { data: { user: "u_admin", sets: [] } });
 
+  // The pricing sheet with a bundle group and the desk's options open under it.
+  const accounts = await (await page.request.get("/api/v1/accounts")).json();
+  const order = await (
+    await page.request.post("/api/v1/orders", { data: { accountId: accounts.data[0].id } })
+  ).json();
+  await page.request.post(`/api/v1/orders/${order.id}/lines/batch`, {
+    data: {
+      lines: [
+        { productId: "altis-desk", qty: 4, termMonths: 0, group: "Workspace bundle" },
+        { productId: "altis-chair", qty: 4, termMonths: 0, group: "Workspace bundle" },
+        { productId: "altis-desk-mat", qty: 4, termMonths: 0, group: "Workspace bundle" },
+        { productId: "tidewell-growth", qty: 200, termMonths: 36 },
+      ],
+    },
+  });
+  await page.setViewportSize({ width: 1200, height: 1000 });
+  await page.goto(`/quote-to-cash/orders/${order.id}/sheet`);
+  await expect(page.getByTestId("group-header")).toBeVisible();
+  await page.getByTestId("line-options-toggle").first().click();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: path.join(OUT, "pricing-sheet.png") });
+
+  // Devices: the join code and QR another device scans.
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await page.goto("/quote-to-cash/settings");
+  await page.getByRole("button", { name: "Share with another device" }).click();
+  const devices = page.getByTestId("devices-card");
+  await expect(devices.getByTestId("join-code-value")).toBeVisible();
+  await page.waitForTimeout(600);
+  // the floating API calls button would sit on top of the card
+  await page.getByRole("button", { name: /API calls/ }).evaluate((el) => {
+    el.style.display = "none";
+  });
+  await page.getByRole("region", { name: "Devices" }).screenshot({
+    path: path.join(OUT, "devices.png"),
+  });
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/quote-to-cash");
   await expect(page.getByRole("region", { name: "Open pipeline" })).toBeVisible();
