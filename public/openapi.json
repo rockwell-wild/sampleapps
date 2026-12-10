@@ -2523,7 +2523,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ChatAction"
                 }
               }
             }
@@ -2622,7 +2622,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ChatDecideActionResponse"
                 }
               }
             }
@@ -2688,7 +2688,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Ok"
                 }
               }
             }
@@ -2732,7 +2732,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ChatHistoryResponse"
                 }
               }
             }
@@ -2791,7 +2791,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/RunTrace"
                 }
               }
             }
@@ -2837,7 +2837,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ChatStatus"
                 }
               }
             }
@@ -5101,7 +5101,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/DealRequestView"
                 }
               }
             }
@@ -5477,7 +5477,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/DealRequestView"
                 }
               }
             }
@@ -13578,6 +13578,58 @@
         ],
         "additionalProperties": false
       },
+      "ApiLogEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The request id."
+          },
+          "at": {
+            "type": "number",
+            "description": "When the request started, epoch milliseconds."
+          },
+          "method": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "Path and query."
+          },
+          "status": {
+            "type": "integer"
+          },
+          "latencyMs": {
+            "type": "number",
+            "description": "Total time as the caller saw it."
+          },
+          "serverMs": {
+            "description": "Time in the server handler, when known.",
+            "type": "number"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "ui",
+              "chatbot"
+            ]
+          },
+          "request": {},
+          "response": {}
+        },
+        "required": [
+          "id",
+          "at",
+          "method",
+          "path",
+          "status",
+          "latencyMs",
+          "source",
+          "request",
+          "response"
+        ],
+        "additionalProperties": false
+      },
       "Asset": {
         "type": "object",
         "properties": {
@@ -14029,6 +14081,265 @@
         },
         "required": [
           "data"
+        ],
+        "additionalProperties": false
+      },
+      "ChatAction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sign",
+              "amend_terms",
+              "amend_lines",
+              "invite_reviewer",
+              "adjust_pricing"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "cancelled",
+              "expired",
+              "failed"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "card": {
+            "$ref": "#/components/schemas/ChatCard"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "summary",
+          "facts",
+          "expiresAt"
+        ],
+        "additionalProperties": false
+      },
+      "ChatCard": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "account",
+              "order",
+              "contract",
+              "asset",
+              "amendment",
+              "quote",
+              "catalog",
+              "report",
+              "dashboard",
+              "object"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "href": {
+            "type": "string"
+          },
+          "redline": {
+            "type": "object",
+            "properties": {
+              "before": {
+                "type": "string"
+              },
+              "after": {
+                "type": "string"
+              },
+              "changeId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "before",
+              "after",
+              "changeId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "kind",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "ChatDecideActionResponse": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ChatAction"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiLogEvent"
+            },
+            "description": "The API calls a confirmed action made; none on cancel."
+          }
+        },
+        "required": [
+          "action",
+          "events"
+        ],
+        "additionalProperties": false
+      },
+      "ChatHistoryResponse": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatMessage"
+            }
+          }
+        },
+        "required": [
+          "messages"
+        ],
+        "additionalProperties": false
+      },
+      "ChatMessage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "system",
+              "user",
+              "assistant"
+            ]
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/RunMeta"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": {},
+              "description": "An AI SDK UI message part: \"text\" (with `text`), \"step-start\", \"tool-<name>\" (with `toolCallId`, `state`, `input` and `output`), or \"data-<name>\"."
+            }
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "parts"
+        ],
+        "additionalProperties": false
+      },
+      "ChatStatus": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "configured": {
+            "type": "boolean",
+            "description": "A model is configured (a provider key, or the mock model)."
+          },
+          "budget": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "low",
+              "exhausted"
+            ],
+            "description": "The day's shared token budget."
+          },
+          "messagesLeft": {
+            "type": "integer",
+            "description": "Messages this session can still send today."
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "maxMessageChars": {
+                "type": "integer"
+              },
+              "messagesPerSession": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "maxMessageChars",
+              "messagesPerSession"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "enabled",
+          "configured",
+          "budget",
+          "messagesLeft",
+          "limits"
         ],
         "additionalProperties": false
       },
@@ -15229,6 +15540,365 @@
           "components",
           "options",
           "asOf"
+        ],
+        "additionalProperties": false
+      },
+      "DealRequest": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "industry": {
+                "type": "string",
+                "enum": [
+                  "Manufacturing",
+                  "Software",
+                  "Logistics",
+                  "Healthcare",
+                  "Retail",
+                  "Energy",
+                  "Financial Services",
+                  "Education",
+                  "Media",
+                  "Construction"
+                ]
+              },
+              "customerType": {
+                "type": "string",
+                "enum": [
+                  "new",
+                  "existing"
+                ]
+              },
+              "currencyHint": {
+                "type": "string",
+                "enum": [
+                  "USD",
+                  "EUR",
+                  "GBP",
+                  "JPY"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "lines": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "productHint": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "qty": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 30
+                },
+                "termMonths": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 120
+                },
+                "optionHints": {
+                  "maxItems": 8,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                }
+              },
+              "required": [
+                "productHint",
+                "optionHints"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "discountAsk": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "none"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "percent"
+                  },
+                  "percent": {
+                    "type": "number",
+                    "minimum": 0.01,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "kind",
+                  "percent"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "target_total"
+                  },
+                  "targetTotal": {
+                    "type": "object",
+                    "properties": {
+                      "currency": {
+                        "type": "string",
+                        "enum": [
+                          "USD",
+                          "EUR",
+                          "GBP",
+                          "JPY"
+                        ]
+                      },
+                      "amountMinor": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000000000
+                      }
+                    },
+                    "required": [
+                      "currency",
+                      "amountMinor"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "targetTotal"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "per_unit"
+                  },
+                  "perUnitAsk": {
+                    "type": "object",
+                    "properties": {
+                      "currency": {
+                        "type": "string",
+                        "enum": [
+                          "USD",
+                          "EUR",
+                          "GBP",
+                          "JPY"
+                        ]
+                      },
+                      "amountMinor": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000000000
+                      }
+                    },
+                    "required": [
+                      "currency",
+                      "amountMinor"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "productHint": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  }
+                },
+                "required": [
+                  "kind",
+                  "perUnitAsk"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "paymentTermsAsk": {
+            "type": "object",
+            "properties": {
+              "days": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 365
+              }
+            },
+            "required": [
+              "days"
+            ],
+            "additionalProperties": false
+          },
+          "nonStandardAsks": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "most_favored_customer",
+                    "uncapped_liability",
+                    "backdating",
+                    "free_overage",
+                    "waive_approval",
+                    "extended_payment_terms",
+                    "termination_for_convenience",
+                    "custom_sla",
+                    "price_lock",
+                    "data_residency",
+                    "other"
+                  ]
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                }
+              },
+              "required": [
+                "category",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "missing": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          "evidence": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        },
+        "required": [
+          "account",
+          "lines",
+          "discountAsk",
+          "nonStandardAsks",
+          "missing",
+          "evidence"
+        ],
+        "additionalProperties": false
+      },
+      "DealRequestView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "extracted",
+              "edited",
+              "agent"
+            ]
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/components/schemas/DealRequest"
+          },
+          "dropped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "no_quote",
+                    "quote_too_long",
+                    "quote_not_in_email",
+                    "value_not_in_quote",
+                    "invalid"
+                  ]
+                }
+              },
+              "required": [
+                "field",
+                "reason"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Fields the evidence check removed at extraction."
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The request in plain lines, for the review card."
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "source",
+          "expiresAt",
+          "request",
+          "dropped",
+          "summary"
         ],
         "additionalProperties": false
       },
@@ -19364,6 +20034,235 @@
         ],
         "additionalProperties": false
       },
+      "RunMeta": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "toolCalls": {
+            "type": "integer"
+          },
+          "tokens": {
+            "type": "integer"
+          },
+          "costUsd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "latencyMs": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "runId",
+          "toolCalls",
+          "tokens",
+          "costUsd",
+          "latencyMs"
+        ],
+        "additionalProperties": false
+      },
+      "RunTrace": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "const": 1
+          },
+          "id": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string",
+            "description": "The provider model id, or \"mock\" for the scripted model."
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer"
+                },
+                "finishReason": {
+                  "type": "string"
+                },
+                "inputTokens": {
+                  "type": "integer"
+                },
+                "outputTokens": {
+                  "type": "integer"
+                },
+                "reasoningTokens": {
+                  "type": "integer"
+                },
+                "latencyMs": {
+                  "type": "number"
+                },
+                "costUsd": {
+                  "description": "List-price estimate; null for an unpriced model.",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "toolCalls": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "args": {
+                        "description": "The arguments, after the tool's own validation."
+                      },
+                      "result": {
+                        "description": "The tool's output, clipped."
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "ok",
+                          "error",
+                          "refused",
+                          "awaiting_confirmation"
+                        ]
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "latencyMs": {
+                        "type": "number"
+                      },
+                      "api": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/ApiLogEvent"
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "args",
+                      "result",
+                      "status",
+                      "latencyMs",
+                      "api"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "index",
+                "finishReason",
+                "inputTokens",
+                "outputTokens",
+                "reasoningTokens",
+                "latencyMs",
+                "costUsd",
+                "toolCalls"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "latencyMs": {
+                "type": "number"
+              },
+              "inputTokens": {
+                "type": "integer"
+              },
+              "outputTokens": {
+                "type": "integer"
+              },
+              "reasoningTokens": {
+                "type": "integer"
+              },
+              "totalTokens": {
+                "type": "integer"
+              },
+              "toolCalls": {
+                "type": "integer"
+              },
+              "costUsd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "latencyMs",
+              "inputTokens",
+              "outputTokens",
+              "reasoningTokens",
+              "totalTokens",
+              "toolCalls",
+              "costUsd"
+            ],
+            "additionalProperties": false
+          },
+          "guardrails": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "amount_not_verified",
+                    "injection_detected",
+                    "pending_action_created",
+                    "policy_refusal"
+                  ]
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "toolCallId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "detail"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error": {
+            "description": "The friendly error the visitor saw, if the turn failed.",
+            "type": "string"
+          },
+          "compacted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "version",
+          "id",
+          "model",
+          "startedAt",
+          "steps",
+          "totals",
+          "guardrails"
+        ],
+        "additionalProperties": false
+      },
       "SamplesLoadResponse": {
         "type": "object",
         "properties": {
@@ -20292,28 +21191,6 @@
               },
               "details": {}
             }
-          }
-        }
-      },
-      "Page": {
-        "type": "object",
-        "required": [
-          "data",
-          "nextCursor"
-        ],
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "type": "object"
-            }
-          },
-          "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Opaque position after the last record returned; `null` on the last page."
           }
         }
       }

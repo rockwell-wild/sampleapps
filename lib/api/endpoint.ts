@@ -68,7 +68,7 @@ export interface EndpointDef<S extends z.ZodType | undefined, O> {
    * what it parses to must be what `run` returns (a field `run` returns that the schema lacks is a
    * compile error); a schema field `run` never returns fails the response check in tests.
    */
-  output?: z.ZodType<NoInfer<O>>;
+  output: z.ZodType<NoInfer<O>>;
   run: (
     ctx: HandlerCtx,
     input: S extends z.ZodType ? z.output<S> : undefined,
@@ -87,8 +87,8 @@ export function defineEndpoint<S extends z.ZodType | undefined, O>(
  * on every response and could only turn a working answer into an error. Only paths and issue codes go
  * into the error, never values.
  */
-export function checkOutput(def: { name: string; output?: z.ZodType }, result: HandlerResult) {
-  if (!def.output || result.status >= 400 || process.env.API_CHECK_RESPONSES !== "1") return;
+export function checkOutput(def: { name: string; output: z.ZodType }, result: HandlerResult) {
+  if (result.status >= 400 || process.env.API_CHECK_RESPONSES !== "1") return;
   const parsed = def.output.safeParse(result.body);
   if (parsed.success) return;
   const where = parsed.error.issues

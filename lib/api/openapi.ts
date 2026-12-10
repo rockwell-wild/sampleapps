@@ -6,8 +6,8 @@ import { namedSchemas, type SchemaMeta } from "./responses/kit";
  * Builds the OpenAPI 3.1 description of `/api/v1` from the endpoint definitions themselves: paths and
  * methods from `defineEndpoint`, request bodies and query strings from their strict zod schemas
  * (`z.toJSONSchema`), success bodies from their `output` schemas (`lib/api/responses/`), and the
- * permission each needs from `lib/access/rules.ts`. Errors share one envelope. An endpoint without an
- * `output` schema is described by shape only (a page, or an object).
+ * permission each needs from `lib/access/rules.ts`. Errors share one envelope. Every endpoint declares
+ * its `output`.
  *
  * `public/openapi.json` is this output; `tests/unit/openapi.test.ts` fails when it is out of date
  * (`npm run openapi` rewrites it).
@@ -18,7 +18,7 @@ export interface DocEndpoint {
   method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   path: string;
   input?: z.ZodType;
-  output?: z.ZodType;
+  output: z.ZodType;
   maxBodyBytes?: number;
 }
 
@@ -47,7 +47,6 @@ function responseComponents(endpoints: DocEndpoint[]) {
   for (const [schema, meta] of namedSchemas) registry.add(schema, meta);
   const ids = new Map<string, string>();
   for (const ep of endpoints) {
-    if (!ep.output) continue;
     const meta = registry.get(ep.output);
     if (meta) ids.set(ep.name, meta.id);
     else {
@@ -220,11 +219,7 @@ export function buildOpenApi(
           },
           content: {
             "application/json": {
-              schema: typed.ids.has(ep.name)
-                ? { $ref: `#/components/schemas/${typed.ids.get(ep.name)}` }
-                : paginated
-                  ? { $ref: "#/components/schemas/Page" }
-                  : { type: "object" },
+              schema: { $ref: `#/components/schemas/${typed.ids.get(ep.name)}` },
             },
           },
         },
@@ -297,18 +292,6 @@ export function buildOpenApi(
                 requestId: { type: "string" },
                 details: {},
               },
-            },
-          },
-        },
-        Page: {
-          type: "object",
-          required: ["data", "nextCursor"],
-          properties: {
-            data: { type: "array", items: { type: "object" } },
-            nextCursor: {
-              type: ["string", "null"],
-              description:
-                "Opaque position after the last record returned; `null` on the last page.",
             },
           },
         },

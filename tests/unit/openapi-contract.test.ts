@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { chatEnv, readChunks, toolOutputs } from "../helpers/chat";
 
 /**
  * Contract test: real handlers, called through the same route adapter the app mounts, must answer
@@ -11,8 +12,8 @@ import { z } from "zod";
  * the up-to-date check in `openapi.test.ts`, the document cannot drift from what the API returns.
  */
 
-vi.stubEnv("ALLOW_MEMORY_STORE", "1");
-vi.stubEnv("SESSION_SECRET", "s".repeat(40));
+chatEnv();
+vi.mock("botid/server", () => ({ checkBotId: vi.fn(async () => ({ isBot: false })) }));
 
 const { toRoute } = await import("@/lib/api/endpoint");
 const { openApiPath } = await import("@/lib/api/openapi");
@@ -44,7 +45,12 @@ const ep = {
   ...(await import("@/lib/api/endpoints/webhooks")),
   ...(await import("@/lib/api/endpoints/workspace")),
   ...(await import("@/lib/api/endpoints/export")),
+  ...(await import("@/lib/api/endpoints/chat")),
+  ...(await import("@/lib/api/endpoints/dealdesk")),
 };
+const { POST: chatTurn } = await import("@/app/api/chat/route");
+const { saveRequest } = await import("@/lib/dealdesk/store");
+const { getStore } = await import("@/lib/store");
 const { docText, parseDoc } = await import("@/lib/editor/changes");
 const { hashDocument } = await import("@/lib/hash");
 const { ASSIGNEE_NAMES } = await import("@/lib/tasks/roster");
@@ -60,7 +66,7 @@ const spec = JSON.parse(
 function successSchema(op: Json): z.ZodType | null {
   const s = op.responses["2XX"].content["application/json"].schema as Json;
   const ref = s.$ref as string | undefined;
-  if (!ref?.startsWith("#/components/schemas/") || ref.endsWith("/Page")) return null;
+  if (!ref?.startsWith("#/components/schemas/")) return null;
   const doc = JSON.parse(
     JSON.stringify({ ...s, $defs: spec.components.schemas }).replaceAll(
       "#/components/schemas/",
@@ -593,7 +599,80 @@ describe("responses match public/openapi.json", () => {
     await hit(ep.workspaceLeave, "/api/v1/workspace/leave");
   });
 
-  it("every operation the document types was called", () => {
+  it("for the assistant and the deal desk", async () => {
+    const sid = newSessionId();
+    cookie = `sid=${await signSessionId(sid, "s".repeat(40))}`;
+    await hit(ep.chatStatus, "/api/v1/chat/status");
+    const acc = await hit(ep.createAccount, "/api/v1/accounts", {});
+    const order = await hit(ep.createOrder, "/api/v1/orders", { accountId: acc.id });
+    await hit(
+      ep.addOrderLine,
+      `/api/v1/orders/${order.id}/lines`,
+      { productId: "pinecrest-analytics", qty: 10, termMonths: 12 },
+      { id: order.id },
+    );
+    // One scripted turn: the discount comes back as an action waiting for the visitor.
+    __resetMemoryLimiter();
+    const chunks = await readChunks(
+      await chatTurn(
+        new Request("http://localhost/api/chat", {
+          method: "POST",
+          headers: {
+            cookie,
+            "content-type": "application/json",
+            "x-vercel-forwarded-for": "198.51.100.71",
+          },
+          body: JSON.stringify({ message: `Give ${order.id} a 10% discount` }),
+        }),
+      ),
+    );
+    const actionId = toolOutputs(chunks).find((o) => o.pending)?.pending.actionId as string;
+    expect(actionId).toBeTruthy();
+    const history = await hit(ep.chatHistory, "/api/v1/chat/history");
+    const runId = (history.messages as Json[]).findLast((m) => m.role === "assistant")!.metadata
+      .runId as string;
+    const run = await hit(ep.getChatRun, `/api/v1/chat/runs/${runId}`, undefined, { id: runId });
+    expect(run.steps.flatMap((s: Json) => s.toolCalls).length).toBeGreaterThan(0);
+    await hit(ep.getChatAction, `/api/v1/chat/actions/${actionId}`, undefined, { id: actionId });
+    await hit(
+      ep.decideChatAction,
+      `/api/v1/chat/actions/${actionId}`,
+      { decision: "cancel" },
+      { id: actionId },
+    );
+    await hit(ep.chatClear, "/api/v1/chat/history");
+
+    const saved = await saveRequest(
+      getStore(),
+      sid,
+      {
+        account: { name: "Harbor Lane Co" },
+        lines: [],
+        discountAsk: { kind: "percent", percent: 12 },
+        nonStandardAsks: [],
+        missing: ["start date"],
+        evidence: { "account.name": "Harbor Lane Co", "discountAsk.percent": "12% off" },
+      },
+      [{ field: "startDate", reason: "no_quote" }],
+    );
+    const view = await hit(ep.getDealRequest, `/api/v1/dealdesk/requests/${saved.id}`, undefined, {
+      id: saved.id,
+    });
+    const { evidence: _evidence, ...request } = view.request;
+    void _evidence;
+    await hit(
+      ep.patchDealRequest,
+      `/api/v1/dealdesk/requests/${saved.id}`,
+      { rev: view.version, request: { ...request, discountAsk: { kind: "none" } } },
+      { id: saved.id },
+    );
+  });
+
+  it("every operation is typed, and every one was called", () => {
+    const ops = Object.values(spec.paths as Json).flatMap((p) =>
+      Object.values(p as Json),
+    ) as Json[];
+    expect(ops.filter((op) => !typed.has(op.operationId)).map((op) => op.operationId)).toEqual([]);
     expect([...typed.keys()].filter((name) => !called.has(name))).toEqual([]);
   });
 });
