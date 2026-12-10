@@ -454,6 +454,27 @@ describe("state machine", () => {
   });
 });
 
+describe("audit and status history stay bounded (review finding P3-7)", () => {
+  it("draft and in_review alternating 80 times caps both lists and keeps the creation event", async () => {
+    const { MAX_AUDIT, MAX_STATUS_HISTORY } = await import("@/lib/contracts/trail");
+    const { order } = await orderWithLines();
+    const c = (await newContract(order.id)).body;
+    let last: any;
+    for (let i = 0; i < 80; i++) {
+      __resetMemoryLimiter();
+      expect((await transition(c.id, "in_review")).status).toBe(200);
+      last = await transition(c.id, "draft");
+      expect(last.status).toBe(200);
+    }
+    expect(last.body.audit.length).toBe(MAX_AUDIT);
+    expect(last.body.history.length).toBe(MAX_STATUS_HISTORY);
+    expect(last.body.audit[0].type).toBe("created");
+    expect(last.body.history[0].from).toBeNull();
+    // the newest entries are the ones kept
+    expect(last.body.history.at(-1)).toMatchObject({ from: "in_review", to: "draft" });
+  });
+});
+
 describe("server-side tracked edits (the chatbot path)", () => {
   it("attributes UI edits to You and chatbot edits to Assistant, with a version each", async () => {
     const { order } = await orderWithLines();

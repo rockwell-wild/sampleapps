@@ -95,7 +95,7 @@ Price and model update in the same React render because both derive from one `se
 
 **A contract always shows its order's deal.** Once a contract is generated from an order, the order's lines and pricing are locked (`isOrderOpen` in `lib/orders/lock.ts`, enforced by `assertDraft` on every line endpoint, and used by every screen that offers to change an order). The contract records the order's `rev` (`orderRev`). Signing refuses with 409 `order_changed` if the order moved since, is no longer a draft, or has another contract, and restoring a contract from the recycle bin refuses with 409 `restore_conflict` in the same cases or when the order's discounts now need approval. To change the deal, delete the contract, edit the order, and generate a new one.
 
-**Audit trail.** Every contract keeps an ordered audit log: creation, each saved version, suggestions, accepted or rejected changes, status changes, signature and activation.
+**Audit trail.** Every contract keeps an ordered audit log: creation, each saved version, suggestions, accepted or rejected changes, status changes, signature and activation. The log keeps the newest 100 entries and the status history the newest 60 (`lib/contracts/trail.ts`), because draft and in review can alternate without end; creation, signing, activation, amendment and renewal entries are never dropped.
 
 **Assets** are "what has been sold": product, configuration snapshot, quantity, term start and end, full-term net price, status, and a revision history of every amendment that touched them.
 
