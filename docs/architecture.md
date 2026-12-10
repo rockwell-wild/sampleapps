@@ -193,7 +193,7 @@ A workspace is a session id, and data is keyed by it, so two browsers normally h
 - **Reset to blank** keeps the workspace shared and bumps the token, so the other devices see it go blank.
 - The join code grants full access to the workspace for its single use. This is a demo with fictional data and no sign-in, so that is the intended trade; the code is short lived and the strip tells everyone the workspace is shared.
 
-## Line groups, options and order (`lib/orders/groups.ts`, `orders.arrange`, `components/q2c/pricing-sheet.tsx`)
+## Line groups, options and order (`lib/orders/groups.ts`, `orders.arrange`, `components/q2c/pricing-sheet.tsx`, `components/q2c/sheet/`)
 
 - `OrderLine.group` is an optional name; lines with the same name sit together under a header. The desk's "Complete the setup" adds its lines as the group "Workspace bundle" (`lineInputSchema.group`). Nothing else about a line changes, so grouping never reprices.
 - `PATCH /api/v1/orders/:id/arrange` takes every line id in the new order plus optional `groups` (line id to name, `null` to clear). It must be a permutation of the order's lines, draft orders only, `order:edit`. It answers with the order and group map only, so a 300 line order does not travel for a drag. The approval fingerprint sorts its parts, so reordering does not void an approval. The order page, the sheet and the assistant send the `rev` they computed the move from, one move at a time, so a drag from an out of date view (another device of a shared workspace, say) gets a 409 instead of undoing a newer change; the page then shows the latest order and says the move was not applied.
