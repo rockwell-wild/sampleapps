@@ -8,6 +8,7 @@ import { AboutDrawer } from "@/components/about/about-drawer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataMenu } from "@/components/family/data-menu";
+import { ChangeToast, HistoryButtons, useHistoryKeys } from "@/components/family/history-controls";
 import { PersonPanel } from "@/components/family/person-panel";
 import { PrivacyBanner } from "@/components/family/privacy-banner";
 import {
@@ -85,11 +86,16 @@ export function FamilyApp() {
   const phone = usePhone();
   const [moreTools, setMoreTools] = useState(false);
   const showTools = !phone || moreTools;
-  const [printSvg, setPrintSvg] = useState<string | null>(null);
+  // The print copy is an image of the static SVG, never parsed as HTML: a name in an imported file can
+  // only ever be text in it (review finding P3-3).
+  const [printUrl, setPrintUrl] = useState<string | null>(null);
+  const startPrint = (svg: string) =>
+    setPrintUrl(URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })));
 
   useEffect(() => {
     void useFamily.getState().init();
   }, []);
+  useHistoryKeys();
 
   const viewTree = useViewTree();
   const graph = useMemo(() => buildGraph(tree), [tree]);
@@ -110,17 +116,17 @@ export function FamilyApp() {
     if (selectedId) setTab("person");
   }
 
-  // Printing: render the static SVG into a print-only region, open the dialog, then clean up.
+  // Printing: the print-only image opens the dialog once it has loaded; afterwards it goes away and its
+  // object URL is released.
   useEffect(() => {
-    if (!printSvg) return;
-    const done = () => setPrintSvg(null);
+    if (!printUrl) return;
+    const done = () => setPrintUrl(null);
     window.addEventListener("afterprint", done, { once: true });
-    const t = setTimeout(() => window.print(), 50);
     return () => {
-      clearTimeout(t);
       window.removeEventListener("afterprint", done);
+      URL.revokeObjectURL(printUrl);
     };
-  }, [printSvg]);
+  }, [printUrl]);
 
   const fitKey = `${focusId}|${mode}|${collapsed.join(",")}|${status}`;
   const focusName = focusId && tree.people[focusId] ? displayName(tree.people[focusId]!) : null;
@@ -156,6 +162,7 @@ export function FamilyApp() {
             <Button type="button" onClick={() => useFamily.getState().addPersonAndSelect()}>
               <UserPlus className="size-4" aria-hidden="true" /> Add person
             </Button>
+            <HistoryButtons />
             <div
               role="group"
               aria-label="Tree view"
@@ -204,7 +211,7 @@ export function FamilyApp() {
           </div>
           <div id="family-more-tools">
             {showTools ? (
-              <DataMenu onPrint={setPrintSvg} onReviewChecks={() => setTab("checks")} />
+              <DataMenu onPrint={startPrint} onReviewChecks={() => setTab("checks")} />
             ) : null}
           </div>
         </div>
@@ -301,12 +308,18 @@ export function FamilyApp() {
         </div>
         <div id="timeline-region">{showTimeline ? <TimelineView /> : null}</div>
       </main>
-      {/* Print-only copy of the current view: static, light themed SVG generated from escaped text. */}
-      <div
-        id="print-sheet"
-        className="hidden print:block [&>svg]:h-auto [&>svg]:w-full"
-        dangerouslySetInnerHTML={{ __html: printSvg ?? "" }}
-      />
+      {/* Print-only copy of the current view: the static, light themed SVG as an image. */}
+      {printUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a local object URL, nothing to optimize
+        <img
+          id="print-sheet"
+          src={printUrl}
+          alt={focusName ? `Family tree centered on ${focusName}` : "Family tree"}
+          className="hidden h-auto w-full print:block"
+          onLoad={() => window.print()}
+        />
+      ) : null}
+      <ChangeToast />
     </>
   );
 }

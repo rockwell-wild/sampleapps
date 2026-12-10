@@ -26,7 +26,7 @@ import {
   type Account,
   type AccountFields,
 } from "@/lib/accounts/schema";
-import { ApiClientError, apiFetch } from "@/lib/api/client";
+import { ApiClientError, apiFetch, apiFetchAll } from "@/lib/api/client";
 import { pickCurrent, setStoredAccountId } from "@/lib/q2c/current-account";
 import type { Order } from "@/lib/orders/types";
 import { useGuideProps } from "@/components/q2c/guide-cue";
@@ -519,7 +519,7 @@ export function AccountRedirect() {
     let off = false;
     (async () => {
       try {
-        const { data } = await apiFetch<{ data: Account[] }>("/api/v1/accounts");
+        const { data } = await apiFetchAll<Account>("/api/v1/accounts");
         const a =
           pickCurrent(data) ??
           (await apiFetch<Account>("/api/v1/accounts", {

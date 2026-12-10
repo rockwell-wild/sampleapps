@@ -4,15 +4,13 @@ import { getProduct } from "@/lib/catalog";
 import { summarizeSelection } from "@/lib/contracts/summary";
 import type { Contract } from "@/lib/contracts/types";
 import { addMonths } from "@/lib/dates";
-import { derivedId, insertRecords, listRecords } from "@/lib/data/records";
+import { derivedId, getRecordAny, insertRecords } from "@/lib/data/records";
 import type { Order, OrderLine } from "@/lib/orders/types";
 import type { PricedLine } from "@/lib/pricing/types";
 import type { Asset } from "./types";
+import { SEQ, reserveNumbers } from "@/lib/data/sequence";
 
 const now = () => new Date().toISOString();
-
-export const nextAssetNumber = async (ctx: HandlerCtx): Promise<string> =>
-  `AST-${String((await listRecords<Asset>(ctx, "asset")).length + 1).padStart(4, "0")}`;
 
 export function buildAsset(args: {
   number: string;
@@ -80,11 +78,20 @@ export async function createAssetsForOrder(
   effectiveDate: string,
 ): Promise<Asset[]> {
   const created: Asset[] = [];
-  let n = (await listRecords<Asset>(ctx, "asset")).length;
-  for (const line of order.lines as OrderLine[]) {
-    n += 1;
+  const lines = order.lines as OrderLine[];
+  // A repeated write replaces the same assets (their ids derive from contract and line), so they keep
+  // their numbers; only assets that do not exist yet take new ones.
+  const ids = lines.map((l) => derivedId("ast", `${contract.id}:${l.id}`));
+  const kept = new Map<string, string>();
+  for (const id of ids) {
+    const prior = await getRecordAny<Asset>(ctx, "asset", id);
+    if (prior) kept.set(id, prior.number);
+  }
+  const fresh = lines.length - kept.size;
+  let n = fresh > 0 ? (await reserveNumbers(ctx, SEQ.asset, fresh)) - 1 : 0;
+  for (const [i, line] of lines.entries()) {
     const asset = buildAsset({
-      number: `AST-${String(n).padStart(4, "0")}`,
+      number: kept.get(ids[i]!) ?? SEQ.asset.format(++n),
       order,
       contractId: contract.id,
       lineId: line.id,

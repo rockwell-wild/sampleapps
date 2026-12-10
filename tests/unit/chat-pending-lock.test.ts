@@ -73,7 +73,11 @@ const decide = (id: string, decision: "confirm" | "cancel") =>
   api(ep.decideChatAction, "POST", `/api/v1/chat/actions/${id}`, { decision }, { id });
 const contracts = async () =>
   (await api(ep.listContracts, "GET", "/api/v1/contracts")).body.data as any[];
-const firstOrder = async () => (await api(ep.listOrders, "GET", "/api/v1/orders")).body.data[0];
+/** The first order in full: the list returns summaries without lines. */
+const firstOrder = async () => {
+  const { id } = (await api(ep.listOrders, "GET", "/api/v1/orders")).body.data[0];
+  return (await api(ep.getOrder, "GET", `/api/v1/orders/${id}`, undefined, { id })).body;
+};
 
 /** An account, a draft order with one line, viewed the way the order page sends it. */
 async function orderOnPage() {

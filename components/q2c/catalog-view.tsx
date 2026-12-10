@@ -1,5 +1,6 @@
 "use client";
 
+import type { OrderSummary } from "@/lib/orders/summary";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, SearchX, Search } from "lucide-react";
@@ -10,9 +11,8 @@ import { SelectBox } from "@/components/ui/select-box";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { useAccountNames } from "@/components/q2c/use-account-names";
-import type { Order } from "@/lib/orders/types";
 import { getProduct } from "@/lib/catalog";
-import { apiFetch } from "@/lib/api/client";
+import { apiFetch, apiFetchAll } from "@/lib/api/client";
 import { isOrderOpen } from "@/lib/orders/lock";
 import { loadContractRefs } from "@/components/q2c/order-contracts";
 import { CATEGORIES, type Category, type ProductKind } from "@/lib/catalog/types";
@@ -117,7 +117,7 @@ export function CatalogView({
   const [items, setItems] = useState<CatalogSummary[]>(products);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [drafts, setDrafts] = useState<Order[] | null>(null);
+  const [drafts, setDrafts] = useState<OrderSummary[] | null>(null);
   const [target, setTarget] = useState("");
   const [result, setResult] = useState<{ text: string; href?: string } | null>(null);
   const addToCartStore = useCartStore((s) => s.add);
@@ -126,7 +126,7 @@ export function CatalogView({
   // Only draft orders no contract was generated from can take new lines. Fetched when a first product is picked.
   useEffect(() => {
     if (picked.size === 0 || drafts) return;
-    Promise.all([apiFetch<{ data: Order[] }>("/api/v1/orders"), loadContractRefs()])
+    Promise.all([apiFetchAll<OrderSummary>("/api/v1/orders"), loadContractRefs()])
       .then(([r, contracts]) => {
         const open = r.data.filter((o) => isOrderOpen(o, contracts));
         setDrafts(open);

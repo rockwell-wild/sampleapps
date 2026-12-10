@@ -1,5 +1,5 @@
-import type { Order } from "@/lib/orders/types";
 import "server-only";
+import type { Order } from "@/lib/orders/types";
 import { ApiError } from "@/lib/api/errors";
 import type { HandlerCtx } from "@/lib/api/endpoint";
 import type { Account } from "@/lib/accounts/schema";
@@ -11,15 +11,9 @@ import { getProduct } from "@/lib/catalog";
 import { assertRoomFor, getRecord, listRecords, putRecord } from "@/lib/data/records";
 import { computeDelta } from "./engine";
 import type { Amendment } from "./types";
+import { SEQ, reserveNumbers } from "@/lib/data/sequence";
 
 const now = () => new Date().toISOString();
-
-/** Active assets of the contract an amendment amends. */
-export async function parentAssets(ctx: HandlerCtx, parentContractId: string): Promise<Asset[]> {
-  return (await listRecords<Asset>(ctx, "asset")).filter(
-    (a) => a.contractId === parentContractId || a.origin.id === parentContractId,
-  );
-}
 
 /** Every asset that belongs to the contract's order (including ones added by earlier amendments). */
 export async function ledgerForOrder(ctx: HandlerCtx, orderId: string): Promise<Asset[]> {
@@ -61,15 +55,15 @@ export async function applyAmendment(
       "Signing this amendment",
     );
     const byId = new Map(assets.map((a) => [a.id, a]));
-    let numberHint = (await listRecords<Asset>(ctx, "asset")).length;
+    const adds = result.plans.filter((p) => p?.kind === "add").length;
+    let nextAsset = adds > 0 ? await reserveNumbers(ctx, SEQ.asset, adds) : 0;
     for (let i = 0; i < amendment.ops.length; i++) {
       const plan = result.plans[i];
       const op = amendment.ops[i]!;
       if (!plan) continue;
       if (plan.kind === "add") {
-        numberHint += 1;
         const asset = buildAsset({
-          number: `AST-${String(numberHint).padStart(4, "0")}`,
+          number: SEQ.asset.format(nextAsset++),
           order: {
             id: amendment.orderId,
             accountId: amendment.accountId,

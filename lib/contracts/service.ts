@@ -221,7 +221,3 @@ export async function signContract(
   await putRecord(ctx, "contract", next, false);
   return next;
 }
-
-export async function contractCount(ctx: HandlerCtx): Promise<number> {
-  return (await listRecords<Contract>(ctx, "contract")).length;
-}
