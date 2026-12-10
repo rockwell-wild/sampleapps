@@ -202,4 +202,12 @@ describe("sheetCsv", () => {
     expect(head).toContain("List (USD)");
     expect(row).toContain("7,PINECREST-ANALYTICS,pinecrest-analytics,3,12,200,10,123.45");
   });
+
+  it("exports yen as whole yen, since JPY has no minor units", () => {
+    const l = line("a", "pinecrest-analytics", { net: 54_000, list: 60_000, qty: 2 });
+    const csv = sheetCsv([{ line: l, n: 1 }], "JPY");
+    const [head, row] = csv.trim().split(/\r?\n/);
+    expect(head).toContain("Net (JPY)");
+    expect(row).toContain("1,PINECREST-ANALYTICS,pinecrest-analytics,2,12,60000,0,54000");
+  });
 });

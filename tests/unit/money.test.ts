@@ -9,6 +9,7 @@ import {
   mulDiv,
   parseMajor,
   pct,
+  toMajor,
 } from "@/lib/money";
 
 describe("mulDiv rounding (half away from zero)", () => {
@@ -86,6 +87,12 @@ describe("allocate (largest remainder)", () => {
 });
 
 describe("formatting and parsing", () => {
+  it("converts minor units to major units by each currency's exponent", () => {
+    expect(toMajor(123_456, "USD")).toBe(1234.56);
+    expect(toMajor(-5, "GBP")).toBe(-0.05);
+    expect(toMajor(54_000, "JPY")).toBe(54_000);
+  });
+
   it("formats USD, EUR, GBP, JPY from minor units without floats", () => {
     expect(formatMoney(123_456, "USD")).toBe("$1,234.56");
     expect(formatMoney(-5, "USD")).toBe("-$0.05");
