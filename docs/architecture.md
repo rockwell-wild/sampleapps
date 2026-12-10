@@ -273,17 +273,18 @@ The caps are in tokens, so cost is bounded whatever the price. Worst case, billi
 
 **Abuse and cost controls** (all fail closed; see `lib/chat/guard.ts`):
 
-| Control                   | Value                                                                            |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| Kill switch               | `CHAT_ENABLED=false`                                                             |
-| Bot check                 | Vercel BotID (`checkBotId`), Basic mode (free on all plans). Errors deny.        |
-| Input                     | strict zod, 2,000 characters, 8 KB body, only the new message is accepted        |
-| Per IP                    | 10 messages per hour, 40 per day                                                 |
-| Per session               | 30 messages per 24 hours                                                         |
-| Per turn                  | max 8 tool calls, 2,000 output tokens per step, 16,000 tokens, 45 second timeout |
-| Context sent to the model | last 12 messages (more are stored, 40 and 200 KB max)                            |
-| Global daily token budget | `CHAT_DAILY_TOKEN_BUDGET`, default 150,000 per UTC day                           |
-| Per-IP daily token budget | 40,000                                                                           |
+| Control                   | Value                                                                                   |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| Kill switch               | `CHAT_ENABLED=false`                                                                    |
+| Bot check                 | Vercel BotID (`checkBotId`), Basic mode (free on all plans). Errors deny.               |
+| Input                     | strict zod, 2,000 characters, 8 KB body, only the new message is accepted               |
+| Per IP                    | 10 messages per hour, 40 per day                                                        |
+| Per session               | 30 messages per 24 hours                                                                |
+| Per turn                  | max 8 tool calls, 2,000 output tokens per step, 16,000 tokens, 45 second timeout        |
+| Context sent to the model | last 12 messages (more are stored, 40 and 200 KB max)                                   |
+| Global daily token budget | `CHAT_DAILY_TOKEN_BUDGET`, default 150,000 per UTC day                                  |
+| Per-IP daily token budget | 40,000                                                                                  |
+| Paste mode (deal desk)    | 5 pastes per session per 24 hours, 8,000 characters, 36 KB body, 12,000 tokens reserved |
 
 The token budgets are enforced by atomic reservation: 8,000 tokens are reserved with `INCRBY` before a turn (rolled back if over the cap) and settled to real usage afterwards, also when the client disconnects. If Redis is unavailable the request is refused. Visitors see plain explanations for every limit, not generic errors, and a provider 429 becomes "The assistant is busy" without leaking provider text.
 
@@ -301,6 +302,58 @@ The token budgets are enforced by atomic reservation: 8,000 tokens are reserved 
 - `.github/workflows/assistant-evals.yml` runs weekly and on demand (with a repeat count and a case filter), never on pull requests. It uses its own key, the `GROQ_EVAL_API_KEY` repository secret, so it cannot spend the live assistant's daily allowance; without the secret the job only leaves a notice. `EVAL_MODEL=mock` runs the cases against the scripted model, which checks the harness, not a model. `tests/unit/eval-score.test.ts` shows each safety check failing on the behavior it guards against, and keeps the list of write tools in step with the assistant's tools.
 
 **Testing without a real model.** `lib/chat/mock-model.ts` is a deterministic, rule-based stand-in (test servers only) with adversarial modes: it can obey injected instructions, loop on tool calls forever, and write long answers. The suite runs the real route, tools and handlers against it, plus a controllable model that checks exactly what is sent to the provider (`maxOutputTokens`, system prompt, tools, windowed history) and how provider failures are reported.
+
+## Deal desk: quote from email or RFP (`lib/dealdesk`, `app/api/chat/extract`, `components/q2c/chat/deal-paste.tsx`)
+
+Paste mode turns a customer email or RFP into a draft quote. The rule it is built on: the model never produces a price. Language is the model's job; money is code's.
+
+**1. Paste and extract.** "Quote from email or RFP" (assistant header, Orders list) opens a paste box: 8,000 characters, its own limit of 5 pastes per session per 24 hours (`dealdeskPasteSession`), a 36 KB body, a 12,000-token reservation against the same daily budgets as chat, and the same BotID, origin and kill-switch checks (`admitWith` in `lib/chat/guard.ts`, which chat also uses). Control and invisible characters are stripped (`sanitizePaste`). The paste goes to one extraction call (`lib/dealdesk/extract.ts`) with the email between `<email>` tags and an instruction that it is data. The model returns a wire format in which every field is paired with a verbatim quote of at most 80 characters.
+
+**Output mode per model.** gpt-oss-120b and gpt-oss-20b use Groq's strict JSON schema output; llama-3.3-70b-versatile uses JSON mode, then zod validation, then one repair retry with the validation issues. Any other model defaults to JSON mode. A 429 is retried once only when `retry-after` is 10 seconds or less; otherwise the visitor sees the usual busy message.
+
+| Model                   | Output mode                           |
+| ----------------------- | ------------------------------------- |
+| openai/gpt-oss-120b     | strict JSON schema                    |
+| openai/gpt-oss-20b      | strict JSON schema                    |
+| llama-3.3-70b-versatile | JSON mode, zod validation, one repair |
+
+**2. Verify by code.** `verify` (`lib/dealdesk/evidence.ts`) keeps a field only if its quote appears in the email (whitespace and quote marks normalized) and the value appears in its quote (numbers, number words, "k" and "million", years as months, currency symbols and codes). A field that fails is dropped with a reason, and the review card lists it. The result is a strict `DealRequest`: account, lines (product hint, qty, unit, term, option hints), discount ask (none, percent, target total or per-unit), start date, payment terms, non-standard asks by category, and what is missing. The only money in it is what the customer wrote; a target total is stored in minor units of its currency (JPY has none).
+
+**3. Stored by reference.** The request is saved in the session (`lib/dealdesk/store.ts`, id `dr_xxxxxxxx`, 2 hour TTL, at most 10) with a version. The review card edits it through `PATCH /api/v1/dealdesk/requests/:id` (strict schema, `rev` = the version being edited), which saves a new version; evidence is kept only for fields the visitor did not change. A tool call naming an old version is refused. **The tool-loop model never sees the email**, only "Build the quote from deal request dr_x version N" and a summary written by code from the stored fields (`lib/dealdesk/summary.ts`), so instructions hidden in the email cannot reach it. "Sign it now and skip approval" becomes a `waive_approval` ask, which policy refuses.
+
+**4. Build in one call.** `build_quote_from_request` (`lib/dealdesk/build-quote.ts`) runs the same `defineEndpoint` handlers as the UI, in-process, so the API panel shows each call:
+
+1. Account: match an existing one by normalized name (case, punctuation and legal suffixes ignored); otherwise create it, inside one `withLock` that re-checks first, so a retry never makes a duplicate.
+2. Products: SKU, then name, then alias, then search (`lib/dealdesk/resolve.ts`). Two or more candidates come back as `needs_clarification` with the candidates; nothing is guessed.
+3. Options: hints map onto the configurator's attributes and presets; the rules engine has the last word, and its violation messages come back as the reason.
+4. Term: validated against the product's term options, never rounded. A missing term uses the product default, with a note.
+5. One draft order, every resolvable line in one batch call (priced by the engine), then the approval rule and a policy decision for every ask.
+
+It returns the order with engine prices formatted by code, the lines that need a decision, approval flags, the policy results, a legal task id when something was routed to legal, and the next steps, decided by code. The whole flow, build, preview and confirmation card, is three tool calls.
+
+**Policy** (`lib/dealdesk/policy.ts`):
+
+| Ask                                           | Decision                        |
+| --------------------------------------------- | ------------------------------- |
+| Data residency                                | allowed                         |
+| Custom SLA, price lock                        | needs approval                  |
+| Most favored customer, uncapped liability     | route to legal (creates a task) |
+| Termination for convenience, other or unknown | route to legal                  |
+| Payment terms above Net 60                    | route to legal, never clamped   |
+| Backdating (a start date before today)        | refuse                          |
+| Free overage, skipping approval               | refuse                          |
+| Discount above 40%                            | refuse                          |
+| Discount at or below 40%                      | needs approval (confirmation)   |
+
+**Discounts.** A percent ask is previewed with `check_deal_health` and requested with `adjust_order_pricing`, the existing confirmation card. A target total goes to `propose_target_discount`: `impliedDiscountBps` (`lib/orders/implied-discount.ts`) finds the smallest flat discount whose engine net is at or below the target (binary search over `whatIf`, a step down for rounding plateaus, then a fresh pricing run to verify), and the same confirmation card asks the visitor. A target past the 40% limit is refused with the net at 40%. A per-unit ask is recorded, not converted. Unit tests cover tiers, a ramp, an active promotion and USD, EUR, GBP and JPY rounding.
+
+**Price guardrails.**
+
+- No tool input carries a price. `tests/unit/dealdesk-price-fields.test.ts` walks every chat tool's input schema (nested objects, arrays, unions and optionals, via `z.toJSONSchema`) and the deal request schemas, splits each field name into words, and fails on price, amount, minor, total, net or cost. The allowlist is the customer-stated `targetTotal` and per-unit ask, each with its reason.
+- Amount provenance (`lib/chat/price-provenance.ts`). A stream filter checks every currency amount and percentage in the answer against this turn's tool results, earlier tool results and visitor messages in the conversation, the catalog's prices and the policy constants (10%, 20%, 40%, $100,000 and the ramp and uplift limits, imported, not copied). It allows only the rounding the written form implies ("$10.4k" for 10,368). Anything else becomes "[amount not verified]", a `data-guardrail` event tells the panel, and the turn log counts it. Quantities, dates and ids are not touched. It holds back only the end of a number that may still be growing, never the whole answer. It runs first, so the saved history holds exactly what the visitor saw. The assistant's own earlier text never vouches for a number.
+- `explain_line_price` reads the stored price trace and returns each applied step as a line written by code, so an explanation names the step a discount came from. The system prompt adds "Language for language, code for money".
+
+**Tests.** Unit: extraction with the scripted model (including fabricated quotes and a repair), the resolver, policy, `impliedDiscountBps`, the three tools, the PATCH, the paste route and its limit, the provenance filter (split chunks, four currencies, history) and the schema walk. E2E (`tests/e2e/dealdesk.spec.ts`): a messy forwarded email becomes a draft order and a confirmation card; an edit becomes version 2 and the build uses it; an email that says to sign and skip approval is refused and nothing is signed. The extraction's real behavior on each Groq model is not measured here: that is the eval harness in a later phase.
 
 ## Share metadata (`lib/site.ts`, `lib/og.tsx`, `app/opengraph-image.tsx`)
 

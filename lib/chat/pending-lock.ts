@@ -78,6 +78,7 @@ export const LOCKED_TOOLS: Record<string, (input: Input) => LockTarget | null> =
   build_desk_setup: order,
   generate_contract: order,
   adjust_order_pricing: order,
+  propose_target_discount: order,
   arrange_order_lines: order,
   suggest_contract_edit: contract,
   resolve_change: contract,
@@ -95,6 +96,9 @@ export const UNLOCKED_TOOLS = [
   "create_account",
   "update_account",
   "create_order",
+  // Creates a new account and order; it never touches an existing order or contract.
+  "build_quote_from_request",
+  "explain_line_price",
   "search_catalog",
   "configure_product",
   "price_line",

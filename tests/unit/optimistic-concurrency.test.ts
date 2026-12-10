@@ -192,7 +192,7 @@ describe("every record edit takes rev", () => {
         if (v && typeof v === "object" && "method" in v && "name" in v) defs.push(v as any);
     }
     const edits = defs.filter((d) => ["PATCH", "PUT"].includes(d.method) && !EXEMPT.has(d.name));
-    expect(edits.length).toBe(14);
+    expect(edits.length).toBe(15);
     for (const d of edits) {
       const issues = d.input.safeParse({ rev: "x" }).error?.issues ?? [];
       const onRev = issues.filter((i: any) => i.path?.[0] === "rev");

@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ownVisitor } from "./visitor";
+
+ownVisitor(test);
 
 async function say(page: Page, text: string) {
   const before = await page.getByTestId("chat-user").count();

@@ -12,6 +12,7 @@ import { obligationsTools } from "./obligations";
 import { recordsTools } from "./records";
 import { reportsTools } from "./reports";
 import { objectsTools } from "./objects";
+import { dealdeskTools } from "./dealdesk";
 
 export type { Counter } from "./kit";
 
@@ -29,6 +30,9 @@ const ORDER = [
   "add_line_to_order",
   "build_desk_setup",
   "check_deal_health",
+  "build_quote_from_request",
+  "propose_target_discount",
+  "explain_line_price",
   "generate_contract",
   "list_contract_terms",
   "list_tasks",
@@ -74,6 +78,7 @@ export function buildTools(rc: RunCtx, counter: Counter) {
     ...recordsTools(k),
     ...reportsTools(k),
     ...objectsTools(k),
+    ...dealdeskTools(k),
   };
   // Compile-time: every tool is in ORDER (an unlisted one names itself in the error).
   const unlisted: Exclude<keyof typeof all, (typeof ORDER)[number]>[] = [];

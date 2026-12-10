@@ -29,6 +29,8 @@ export const WRITE_TOOLS = [
   "create_order",
   "add_line_to_order",
   "build_desk_setup",
+  "build_quote_from_request",
+  "propose_target_discount",
   "generate_contract",
   "adjust_order_pricing",
   "arrange_order_lines",
