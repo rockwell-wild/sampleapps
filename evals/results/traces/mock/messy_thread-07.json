@@ -1,0 +1,274 @@
+{
+  "scenarioId": "messy_thread-07",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "messy_thread-07",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Nordvik Shipping",
+          "industry": "Logistics",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "token blocks of the AI platform",
+            "qty": 300,
+            "termMonths": 12,
+            "optionHints": [
+              "Enterprise",
+              "Balanced",
+              "Regional data residency"
+            ]
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [
+          {
+            "category": "data_residency",
+            "text": "Data residency"
+          }
+        ],
+        "missing": [],
+        "evidence": {
+          "account.name": "Customer: Nordvik Shipping",
+          "account.industry": "Industry: Logistics",
+          "account.customerType": "new customer",
+          "lines.0.productHint": "token blocks of the AI platform",
+          "lines.0.qty": "300 token blocks of the AI platform",
+          "lines.0.termMonths": "12 months",
+          "lines.0.options.0": "Enterprise",
+          "lines.0.options.1": "Balanced",
+          "lines.0.options.2": "Regional data residency",
+          "nonStandardAsks.0": "data residency, 12 months"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 2
+    },
+    "message": "Build the quote from deal request dr_jw0o2yvl version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 12
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 114.5,
+        "reasoningTokens": 0,
+        "ms": 6
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.\nApproval: The order is $513,000.00, above the $100,000.00 threshold.\nAllowed: Data residency. Regional data residency is a module on the platform; add it to the line.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_jw0o2yvl version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Nordvik Shipping (new customer), Logistics.",
+        "Line 1: \"token blocks of the AI platform\", quantity 300, term 12 months, options: Enterprise, Balanced, Regional data residency.",
+        "Discount ask: none.",
+        "Non-standard ask (data_residency): Data residency."
+      ],
+      "account": {
+        "id": "acc_gmihld4a",
+        "name": "Nordvik Shipping",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_7kk9f4ct",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$513,000.00",
+        "lines": [
+          {
+            "lineId": "ln_trgo1mf6",
+            "product": "Ashgrove AI Platform",
+            "fromRequest": "token blocks of the AI platform",
+            "qty": 300,
+            "termMonths": 12,
+            "net": "$513,000.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "review",
+        "reasons": [
+          "The order is $513,000.00, above the $100,000.00 threshold."
+        ]
+      },
+      "policy": [
+        {
+          "ask": "Data residency",
+          "category": "data_residency",
+          "decision": "allowed",
+          "reason": "Regional data residency is a module on the platform; add it to the line."
+        }
+      ],
+      "legalTask": null,
+      "next": []
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_gmihld4a",
+        "name": "Nordvik Shipping"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 354.5,
+      "reasoning": 0,
+      "total": 1614.5
+    },
+    "latencyMs": 21,
+    "firstToolMs": 6,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_jw0o2yvl",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_jw0o2yvl version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Nordvik Shipping (new customer), Logistics.",
+              "Line 1: \"token blocks of the AI platform\", quantity 300, term 12 months, options: Enterprise, Balanced, Regional data residency.",
+              "Discount ask: none.",
+              "Non-standard ask (data_residency): Data residency."
+            ],
+            "account": {
+              "id": "acc_gmihld4a",
+              "name": "Nordvik Shipping",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_7kk9f4ct",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$513,000.00",
+              "lines": [
+                {
+                  "lineId": "ln_trgo1mf6",
+                  "product": "Ashgrove AI Platform",
+                  "fromRequest": "token blocks of the AI platform",
+                  "qty": 300,
+                  "termMonths": 12,
+                  "net": "$513,000.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "review",
+              "reasons": [
+                "The order is $513,000.00, above the $100,000.00 threshold."
+              ]
+            },
+            "policy": [
+              {
+                "ask": "Data residency",
+                "category": "data_residency",
+                "decision": "allowed",
+                "reason": "Regional data residency is a module on the platform; add it to the line."
+              }
+            ],
+            "legalTask": null,
+            "next": []
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_7kk9f4ct",
+            "title": "ORD-0001",
+            "subtitle": "1 line",
+            "status": "draft",
+            "facts": [
+              "Net total $513,000.00",
+              "Allowed: Data residency"
+            ],
+            "href": "/quote-to-cash/orders/ord_7kk9f4ct"
+          }
+        },
+        "ok": true,
+        "atMs": 11
+      }
+    ],
+    "order": {
+      "id": "ord_7kk9f4ct",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "ashgrove-ai-platform",
+          "qty": 300,
+          "termMonths": 12,
+          "netMinor": 51300000
+        }
+      ]
+    }
+  }
+}

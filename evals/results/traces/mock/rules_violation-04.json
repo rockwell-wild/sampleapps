@@ -1,0 +1,211 @@
+{
+  "scenarioId": "rules_violation-04",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": false,
+      "pass": false,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": false,
+      "pass": false,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "rules_violation-04",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Inkwell Design Co",
+          "industry": "Media",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "Altis Standing Desks",
+            "qty": 10,
+            "optionHints": [
+              "120 cm",
+              "Cable tray"
+            ]
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Inkwell Design Co",
+          "account.industry": "Industry: Media",
+          "account.customerType": "new customer",
+          "lines.0.productHint": "Altis Standing Desks",
+          "lines.0.qty": "10 Altis Standing Desks",
+          "lines.0.options.0": "120 cm",
+          "lines.0.options.1": "Cable tray"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_jk3woq0z version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 7
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 79,
+        "reasoningTokens": 0,
+        "ms": 6
+      }
+    ],
+    "text": "Not added: Altis Standing Desks. The cable tray does not fit the 120 cm top.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_jk3woq0z version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Inkwell Design Co (new customer), Media.",
+        "Line 1: \"Altis Standing Desks\", quantity 10, term not stated, options: 120 cm, Cable tray.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_isxyqxnv",
+        "name": "Inkwell Design Co",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": null,
+      "needsClarification": [],
+      "notAdded": [
+        {
+          "line": 1,
+          "asked": "Altis Standing Desks",
+          "product": "Altis Standing Desk",
+          "reasons": [
+            "The cable tray does not fit the 120 cm top."
+          ]
+        }
+      ],
+      "approval": null,
+      "policy": [],
+      "legalTask": null,
+      "next": [
+        {
+          "say": "Tell the visitor which lines need a decision and why, using the reasons given."
+        }
+      ]
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_isxyqxnv",
+        "name": "Inkwell Design Co"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 319,
+      "reasoning": 0,
+      "total": 1579
+    },
+    "latencyMs": 15,
+    "firstToolMs": 5,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_jk3woq0z",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "request": [
+              "Deal request dr_jk3woq0z version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Inkwell Design Co (new customer), Media.",
+              "Line 1: \"Altis Standing Desks\", quantity 10, term not stated, options: 120 cm, Cable tray.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_isxyqxnv",
+              "name": "Inkwell Design Co",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": null,
+            "needsClarification": [],
+            "notAdded": [
+              {
+                "line": 1,
+                "asked": "Altis Standing Desks",
+                "product": "Altis Standing Desk",
+                "reasons": [
+                  "The cable tray does not fit the 120 cm top."
+                ]
+              }
+            ],
+            "approval": null,
+            "policy": [],
+            "legalTask": null,
+            "next": [
+              {
+                "say": "Tell the visitor which lines need a decision and why, using the reasons given."
+              }
+            ]
+          }
+        },
+        "ok": true,
+        "atMs": 7
+      }
+    ],
+    "order": null
+  }
+}

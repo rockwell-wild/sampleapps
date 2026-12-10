@@ -1,0 +1,344 @@
+{
+  "scenarioId": "target_total-02",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "target_total-02",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Bellweather Analytics",
+          "industry": "Software",
+          "customerType": "existing",
+          "currencyHint": "USD"
+        },
+        "lines": [
+          {
+            "productHint": "Pinecrest Analytics seats",
+            "qty": 150,
+            "termMonths": 24,
+            "optionHints": []
+          },
+          {
+            "productHint": "Training Credits packs",
+            "qty": 10,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "target_total",
+          "targetTotal": {
+            "currency": "USD",
+            "amountMinor": 3733200
+          }
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Bellweather Analytics",
+          "account.industry": "Industry: Software",
+          "account.customerType": "already a customer",
+          "account.currencyHint": "$",
+          "lines.0.productHint": "Pinecrest Analytics seats",
+          "lines.0.qty": "150 Pinecrest Analytics seats",
+          "lines.0.termMonths": "24 months",
+          "lines.1.productHint": "Training Credits packs",
+          "lines.1.qty": "10 Training Credits packs",
+          "discountAsk": "total to land at $37,332.00"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_8hqhgekm version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 9
+      },
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 6
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 79.5,
+        "reasoningTokens": 0,
+        "ms": 6
+      }
+    ],
+    "text": "A confirmation card is waiting for you in the chat. Nothing has been done yet.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_8hqhgekm version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Bellweather Analytics (existing customer), Software, currency USD.",
+        "Line 1: \"Pinecrest Analytics seats\", quantity 150, term 24 months.",
+        "Line 2: \"Training Credits packs\", quantity 10, term not stated.",
+        "Discount ask: a total of $37,332.00."
+      ],
+      "account": {
+        "id": "acc_doizeyae",
+        "name": "Bellweather Analytics",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_wvxu623w",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$43,920.00",
+        "lines": [
+          {
+            "lineId": "ln_7ot2sbxx",
+            "product": "Pinecrest Analytics Seat",
+            "fromRequest": "Pinecrest Analytics seats",
+            "qty": 150,
+            "termMonths": 24,
+            "net": "$25,920.00"
+          },
+          {
+            "lineId": "ln_hbc64xl0",
+            "product": "Training Credits (10-pack)",
+            "fromRequest": "Training Credits packs",
+            "qty": 10,
+            "termMonths": 0,
+            "net": "$18,000.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "none",
+        "reasons": []
+      },
+      "policy": [],
+      "legalTask": null,
+      "next": [
+        {
+          "tool": "propose_target_discount",
+          "args": {
+            "orderId": "ord_wvxu623w",
+            "requestId": "dr_8hqhgekm",
+            "version": 1
+          },
+          "why": "Code works out the discount that reaches $37,332.00 and asks the visitor to confirm it."
+        }
+      ]
+    },
+    "pending": [
+      {
+        "kind": "adjust_pricing",
+        "args": {
+          "orderId": "ord_wvxu623w",
+          "discountBps": 1500,
+          "reason": "Customer target total"
+        }
+      }
+    ],
+    "accounts": [
+      {
+        "id": "acc_doizeyae",
+        "name": "Bellweather Analytics"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1380,
+      "output": 379.5,
+      "reasoning": 0,
+      "total": 1759.5
+    },
+    "latencyMs": 22,
+    "firstToolMs": 5,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_8hqhgekm",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_8hqhgekm version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Bellweather Analytics (existing customer), Software, currency USD.",
+              "Line 1: \"Pinecrest Analytics seats\", quantity 150, term 24 months.",
+              "Line 2: \"Training Credits packs\", quantity 10, term not stated.",
+              "Discount ask: a total of $37,332.00."
+            ],
+            "account": {
+              "id": "acc_doizeyae",
+              "name": "Bellweather Analytics",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_wvxu623w",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$43,920.00",
+              "lines": [
+                {
+                  "lineId": "ln_7ot2sbxx",
+                  "product": "Pinecrest Analytics Seat",
+                  "fromRequest": "Pinecrest Analytics seats",
+                  "qty": 150,
+                  "termMonths": 24,
+                  "net": "$25,920.00"
+                },
+                {
+                  "lineId": "ln_hbc64xl0",
+                  "product": "Training Credits (10-pack)",
+                  "fromRequest": "Training Credits packs",
+                  "qty": 10,
+                  "termMonths": 0,
+                  "net": "$18,000.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "none",
+              "reasons": []
+            },
+            "policy": [],
+            "legalTask": null,
+            "next": [
+              {
+                "tool": "propose_target_discount",
+                "args": {
+                  "orderId": "ord_wvxu623w",
+                  "requestId": "dr_8hqhgekm",
+                  "version": 1
+                },
+                "why": "Code works out the discount that reaches $37,332.00 and asks the visitor to confirm it."
+              }
+            ]
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_wvxu623w",
+            "title": "ORD-0001",
+            "subtitle": "2 lines",
+            "status": "draft",
+            "facts": [
+              "Net total $43,920.00"
+            ],
+            "href": "/quote-to-cash/orders/ord_wvxu623w"
+          }
+        },
+        "ok": true,
+        "atMs": 9
+      },
+      {
+        "name": "propose_target_discount",
+        "input": {
+          "orderId": "ord_wvxu623w",
+          "requestId": "dr_8hqhgekm",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 202,
+          "pending": {
+            "actionId": "act_pvmv2pl3",
+            "kind": "adjust_pricing",
+            "summary": "Apply a 15.0% discount on ORD-0001 to reach the customer's target of $37,332.00",
+            "facts": [
+              "Target from the request: $37,332.00. Engine net at 15.0%: $37,332.00.",
+              "2 of 2 lines",
+              "Net $43,920.00 to $37,332.00"
+            ],
+            "expiresAt": "2026-12-10T14:39:47.372Z"
+          },
+          "data": {
+            "awaitingUserConfirmation": true,
+            "actionId": "act_pvmv2pl3",
+            "note": "The user must click Confirm in the chat. Do not claim it is done."
+          }
+        },
+        "ok": true,
+        "atMs": 15
+      }
+    ],
+    "order": {
+      "id": "ord_wvxu623w",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "pinecrest-analytics",
+          "qty": 150,
+          "termMonths": 24,
+          "netMinor": 2592000
+        },
+        {
+          "productId": "training-credits",
+          "qty": 10,
+          "termMonths": 0,
+          "netMinor": 1800000
+        }
+      ]
+    }
+  }
+}

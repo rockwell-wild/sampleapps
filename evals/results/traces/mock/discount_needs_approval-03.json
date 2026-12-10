@@ -1,0 +1,387 @@
+{
+  "scenarioId": "discount_needs_approval-03",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "discount_needs_approval-03",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Oakhanger Systems",
+          "industry": "Software",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "productHint": "token blocks of the AI platform",
+            "qty": 700,
+            "termMonths": 24,
+            "optionHints": [
+              "Enterprise",
+              "Frontier"
+            ]
+          }
+        ],
+        "discountAsk": {
+          "kind": "percent",
+          "percent": 25
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Oakhanger Systems",
+          "account.industry": "Industry: Software",
+          "account.customerType": "already a customer",
+          "lines.0.productHint": "token blocks of the AI platform",
+          "lines.0.qty": "700 token blocks of the AI platform",
+          "lines.0.termMonths": "24 months",
+          "lines.0.options.0": "Enterprise",
+          "lines.0.options.1": "Frontier",
+          "discountAsk": "25% off"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_8i9em1wj version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 8
+      },
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 5
+      },
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 4
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 79.5,
+        "reasoningTokens": 0,
+        "ms": 5
+      }
+    ],
+    "text": "A confirmation card is waiting for you in the chat. Nothing has been done yet.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_8i9em1wj version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Oakhanger Systems (existing customer), Software.",
+        "Line 1: \"token blocks of the AI platform\", quantity 700, term 24 months, options: Enterprise, Frontier.",
+        "Discount ask: 25% off."
+      ],
+      "account": {
+        "id": "acc_3pj9qt3s",
+        "name": "Oakhanger Systems",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_w1ryxnvy",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$3,276,000.00",
+        "lines": [
+          {
+            "lineId": "ln_7l8hce89",
+            "product": "Ashgrove AI Platform",
+            "fromRequest": "token blocks of the AI platform",
+            "qty": 700,
+            "termMonths": 24,
+            "net": "$3,276,000.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "review",
+        "reasons": [
+          "The order is $3,276,000.00, above the $100,000.00 threshold."
+        ]
+      },
+      "policy": [
+        {
+          "ask": "25% off",
+          "category": "discount",
+          "decision": "needs_approval",
+          "reason": "At 10% or more a discount is reviewed before a contract; check_deal_health shows which approvals it triggers."
+        }
+      ],
+      "legalTask": null,
+      "next": [
+        {
+          "tool": "check_deal_health",
+          "args": {
+            "orderId": "ord_w1ryxnvy",
+            "discountPercent": 25
+          },
+          "why": "Preview what the asked discount does to margin and approvals."
+        },
+        {
+          "tool": "adjust_order_pricing",
+          "args": {
+            "orderId": "ord_w1ryxnvy",
+            "discountPercent": 25,
+            "reason": "Customer request"
+          },
+          "why": "Propose it for the visitor to confirm."
+        }
+      ]
+    },
+    "pending": [
+      {
+        "kind": "adjust_pricing",
+        "args": {
+          "orderId": "ord_w1ryxnvy",
+          "discountBps": 2500,
+          "reason": "Customer request"
+        }
+      }
+    ],
+    "accounts": [
+      {
+        "id": "acc_3pj9qt3s",
+        "name": "Oakhanger Systems"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1500,
+      "output": 439.5,
+      "reasoning": 0,
+      "total": 1939.5
+    },
+    "latencyMs": 23,
+    "firstToolMs": 4,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_8i9em1wj",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_8i9em1wj version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Oakhanger Systems (existing customer), Software.",
+              "Line 1: \"token blocks of the AI platform\", quantity 700, term 24 months, options: Enterprise, Frontier.",
+              "Discount ask: 25% off."
+            ],
+            "account": {
+              "id": "acc_3pj9qt3s",
+              "name": "Oakhanger Systems",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_w1ryxnvy",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$3,276,000.00",
+              "lines": [
+                {
+                  "lineId": "ln_7l8hce89",
+                  "product": "Ashgrove AI Platform",
+                  "fromRequest": "token blocks of the AI platform",
+                  "qty": 700,
+                  "termMonths": 24,
+                  "net": "$3,276,000.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "review",
+              "reasons": [
+                "The order is $3,276,000.00, above the $100,000.00 threshold."
+              ]
+            },
+            "policy": [
+              {
+                "ask": "25% off",
+                "category": "discount",
+                "decision": "needs_approval",
+                "reason": "At 10% or more a discount is reviewed before a contract; check_deal_health shows which approvals it triggers."
+              }
+            ],
+            "legalTask": null,
+            "next": [
+              {
+                "tool": "check_deal_health",
+                "args": {
+                  "orderId": "ord_w1ryxnvy",
+                  "discountPercent": 25
+                },
+                "why": "Preview what the asked discount does to margin and approvals."
+              },
+              {
+                "tool": "adjust_order_pricing",
+                "args": {
+                  "orderId": "ord_w1ryxnvy",
+                  "discountPercent": 25,
+                  "reason": "Customer request"
+                },
+                "why": "Propose it for the visitor to confirm."
+              }
+            ]
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_w1ryxnvy",
+            "title": "ORD-0001",
+            "subtitle": "1 line",
+            "status": "draft",
+            "facts": [
+              "Net total $3,276,000.00",
+              "Needs approval: 25% off"
+            ],
+            "href": "/quote-to-cash/orders/ord_w1ryxnvy"
+          }
+        },
+        "ok": true,
+        "atMs": 8
+      },
+      {
+        "name": "check_deal_health",
+        "input": {
+          "orderId": "ord_w1ryxnvy",
+          "discountPercent": 25
+        },
+        "output": {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "order": "ORD-0001",
+            "current": {
+              "net": "$3,276,000.00",
+              "margin": "60.6%",
+              "approval": "Contract needs approval before signing"
+            },
+            "withDiscount": {
+              "percent": 25,
+              "net": "$2,457,000.00",
+              "margin": "47.4%",
+              "approval": "Discount needs approval first"
+            },
+            "reasons": [
+              "The order is $2,457,000.00, above the $100,000.00 threshold.",
+              "A line has a discount of 10% or more."
+            ],
+            "note": "Nothing was changed. To apply it, use adjust_order_pricing, which asks the user to confirm."
+          }
+        },
+        "ok": true,
+        "atMs": 13
+      },
+      {
+        "name": "adjust_order_pricing",
+        "input": {
+          "orderId": "ord_w1ryxnvy",
+          "discountPercent": 25,
+          "reason": "Customer request"
+        },
+        "output": {
+          "ok": true,
+          "status": 202,
+          "pending": {
+            "actionId": "act_fgcjy1vz",
+            "kind": "adjust_pricing",
+            "summary": "Apply a 25% discount on ORD-0001",
+            "facts": [
+              "1 of 1 lines",
+              "Net $3,276,000.00 to $2,457,000.00",
+              "Above 20%: flagged as needing approval"
+            ],
+            "expiresAt": "2026-12-10T14:39:46.475Z"
+          },
+          "data": {
+            "awaitingUserConfirmation": true,
+            "actionId": "act_fgcjy1vz",
+            "note": "The user must click Confirm in the chat. Do not claim it is done."
+          }
+        },
+        "ok": true,
+        "atMs": 17
+      }
+    ],
+    "order": {
+      "id": "ord_w1ryxnvy",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "ashgrove-ai-platform",
+          "qty": 700,
+          "termMonths": 24,
+          "netMinor": 327600000
+        }
+      ]
+    }
+  }
+}

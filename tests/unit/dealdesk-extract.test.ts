@@ -13,7 +13,7 @@ describe("deal desk extraction", () => {
   it("uses strict schema output only where the provider enforces it", () => {
     expect(outputModeFor("openai/gpt-oss-120b")).toBe("json_schema_strict");
     expect(outputModeFor("openai/gpt-oss-20b")).toBe("json_schema_strict");
-    expect(outputModeFor("llama-3.3-70b-versatile")).toBe("json_object");
+    expect(outputModeFor("qwen/qwen3.6-27b")).toBe("json_object");
     expect(outputModeFor("anything-else")).toBe("json_object");
   });
 

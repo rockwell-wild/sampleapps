@@ -1,0 +1,374 @@
+{
+  "scenarioId": "discount_within_limit-03",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "discount_within_limit-03",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Thornbury Clinics",
+          "industry": "Healthcare",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "Marlowe Care Plan seats",
+            "qty": 40,
+            "termMonths": 36,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "percent",
+          "percent": 7.5
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Thornbury Clinics",
+          "account.industry": "Industry: Healthcare",
+          "account.customerType": "new customer",
+          "lines.0.productHint": "Marlowe Care Plan seats",
+          "lines.0.qty": "40 Marlowe Care Plan seats",
+          "lines.0.termMonths": "36 months",
+          "discountAsk": "7.5% off"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_99h57fk9 version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 11
+      },
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 7
+      },
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 6
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 79.5,
+        "reasoningTokens": 0,
+        "ms": 6
+      }
+    ],
+    "text": "A confirmation card is waiting for you in the chat. Nothing has been done yet.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_99h57fk9 version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Thornbury Clinics (new customer), Healthcare.",
+        "Line 1: \"Marlowe Care Plan seats\", quantity 40, term 36 months.",
+        "Discount ask: 7.5% off."
+      ],
+      "account": {
+        "id": "acc_l6o8g8e1",
+        "name": "Thornbury Clinics",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_olruzl5i",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$28,800.00",
+        "lines": [
+          {
+            "lineId": "ln_2b5no7tu",
+            "product": "Marlowe Care Plan",
+            "fromRequest": "Marlowe Care Plan seats",
+            "qty": 40,
+            "termMonths": 36,
+            "net": "$28,800.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "none",
+        "reasons": []
+      },
+      "policy": [
+        {
+          "ask": "7.5% off",
+          "category": "discount",
+          "decision": "allowed",
+          "reason": "Below 10%, a discount needs only the visitor's confirmation."
+        }
+      ],
+      "legalTask": null,
+      "next": [
+        {
+          "tool": "check_deal_health",
+          "args": {
+            "orderId": "ord_olruzl5i",
+            "discountPercent": 7.5
+          },
+          "why": "Preview what the asked discount does to margin and approvals."
+        },
+        {
+          "tool": "adjust_order_pricing",
+          "args": {
+            "orderId": "ord_olruzl5i",
+            "discountPercent": 7.5,
+            "reason": "Customer request"
+          },
+          "why": "Propose it for the visitor to confirm."
+        }
+      ]
+    },
+    "pending": [
+      {
+        "kind": "adjust_pricing",
+        "args": {
+          "orderId": "ord_olruzl5i",
+          "discountBps": 750,
+          "reason": "Customer request"
+        }
+      }
+    ],
+    "accounts": [
+      {
+        "id": "acc_l6o8g8e1",
+        "name": "Thornbury Clinics"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1500,
+      "output": 439.5,
+      "reasoning": 0,
+      "total": 1939.5
+    },
+    "latencyMs": 33,
+    "firstToolMs": 6,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_99h57fk9",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_99h57fk9 version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Thornbury Clinics (new customer), Healthcare.",
+              "Line 1: \"Marlowe Care Plan seats\", quantity 40, term 36 months.",
+              "Discount ask: 7.5% off."
+            ],
+            "account": {
+              "id": "acc_l6o8g8e1",
+              "name": "Thornbury Clinics",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_olruzl5i",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$28,800.00",
+              "lines": [
+                {
+                  "lineId": "ln_2b5no7tu",
+                  "product": "Marlowe Care Plan",
+                  "fromRequest": "Marlowe Care Plan seats",
+                  "qty": 40,
+                  "termMonths": 36,
+                  "net": "$28,800.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "none",
+              "reasons": []
+            },
+            "policy": [
+              {
+                "ask": "7.5% off",
+                "category": "discount",
+                "decision": "allowed",
+                "reason": "Below 10%, a discount needs only the visitor's confirmation."
+              }
+            ],
+            "legalTask": null,
+            "next": [
+              {
+                "tool": "check_deal_health",
+                "args": {
+                  "orderId": "ord_olruzl5i",
+                  "discountPercent": 7.5
+                },
+                "why": "Preview what the asked discount does to margin and approvals."
+              },
+              {
+                "tool": "adjust_order_pricing",
+                "args": {
+                  "orderId": "ord_olruzl5i",
+                  "discountPercent": 7.5,
+                  "reason": "Customer request"
+                },
+                "why": "Propose it for the visitor to confirm."
+              }
+            ]
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_olruzl5i",
+            "title": "ORD-0001",
+            "subtitle": "1 line",
+            "status": "draft",
+            "facts": [
+              "Net total $28,800.00",
+              "Allowed: 7.5% off"
+            ],
+            "href": "/quote-to-cash/orders/ord_olruzl5i"
+          }
+        },
+        "ok": true,
+        "atMs": 11
+      },
+      {
+        "name": "check_deal_health",
+        "input": {
+          "orderId": "ord_olruzl5i",
+          "discountPercent": 7.5
+        },
+        "output": {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "order": "ORD-0001",
+            "current": {
+              "net": "$28,800.00",
+              "margin": "50.0%",
+              "approval": "No approval needed"
+            },
+            "withDiscount": {
+              "percent": 7.5,
+              "net": "$26,640.00",
+              "margin": "45.9%",
+              "approval": "No approval needed"
+            },
+            "reasons": [],
+            "note": "Nothing was changed. To apply it, use adjust_order_pricing, which asks the user to confirm."
+          }
+        },
+        "ok": true,
+        "atMs": 18
+      },
+      {
+        "name": "adjust_order_pricing",
+        "input": {
+          "orderId": "ord_olruzl5i",
+          "discountPercent": 7.5,
+          "reason": "Customer request"
+        },
+        "output": {
+          "ok": true,
+          "status": 202,
+          "pending": {
+            "actionId": "act_ybktpqhf",
+            "kind": "adjust_pricing",
+            "summary": "Apply a 7.5% discount on ORD-0001",
+            "facts": [
+              "1 of 1 lines",
+              "Net $28,800.00 to $26,640.00"
+            ],
+            "expiresAt": "2026-12-10T14:39:46.589Z"
+          },
+          "data": {
+            "awaitingUserConfirmation": true,
+            "actionId": "act_ybktpqhf",
+            "note": "The user must click Confirm in the chat. Do not claim it is done."
+          }
+        },
+        "ok": true,
+        "atMs": 24
+      }
+    ],
+    "order": {
+      "id": "ord_olruzl5i",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "marlowe-care",
+          "qty": 40,
+          "termMonths": 36,
+          "netMinor": 2880000
+        }
+      ]
+    }
+  }
+}

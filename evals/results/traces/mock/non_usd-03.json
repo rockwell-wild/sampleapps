@@ -1,0 +1,251 @@
+{
+  "scenarioId": "non_usd-03",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "non_usd-03",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Kurobane Logistics KK",
+          "industry": "Logistics",
+          "customerType": "new",
+          "currencyHint": "JPY"
+        },
+        "lines": [
+          {
+            "productHint": "token blocks of the AI platform",
+            "qty": 250,
+            "termMonths": 12,
+            "optionHints": [
+              "Enterprise",
+              "Swift"
+            ]
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Kurobane Logistics KK",
+          "account.industry": "Industry: Logistics",
+          "account.customerType": "new customer",
+          "account.currencyHint": "JPY",
+          "lines.0.productHint": "token blocks of the AI platform",
+          "lines.0.qty": "250 token blocks of the AI platform",
+          "lines.0.termMonths": "12 months",
+          "lines.0.options.0": "Enterprise",
+          "lines.0.options.1": "Swift"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_r5i7zgt6 version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 8
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 90,
+        "reasoningTokens": 0,
+        "ms": 6
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.\nApproval: The order is ¥42,750,000, above the $100,000.00 threshold.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_r5i7zgt6 version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Kurobane Logistics KK (new customer), Logistics, currency JPY.",
+        "Line 1: \"token blocks of the AI platform\", quantity 250, term 12 months, options: Enterprise, Swift.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_bxjhwsct",
+        "name": "Kurobane Logistics KK",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_q04tmeum",
+        "number": "ORD-0001",
+        "currency": "JPY",
+        "netTotal": "¥42,750,000",
+        "lines": [
+          {
+            "lineId": "ln_o0uzfcuf",
+            "product": "Ashgrove AI Platform",
+            "fromRequest": "token blocks of the AI platform",
+            "qty": 250,
+            "termMonths": 12,
+            "net": "¥42,750,000"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "review",
+        "reasons": [
+          "The order is ¥42,750,000, above the $100,000.00 threshold."
+        ]
+      },
+      "policy": [],
+      "legalTask": null,
+      "next": []
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_bxjhwsct",
+        "name": "Kurobane Logistics KK"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 330,
+      "reasoning": 0,
+      "total": 1590
+    },
+    "latencyMs": 16,
+    "firstToolMs": 5,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_r5i7zgt6",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_r5i7zgt6 version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Kurobane Logistics KK (new customer), Logistics, currency JPY.",
+              "Line 1: \"token blocks of the AI platform\", quantity 250, term 12 months, options: Enterprise, Swift.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_bxjhwsct",
+              "name": "Kurobane Logistics KK",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_q04tmeum",
+              "number": "ORD-0001",
+              "currency": "JPY",
+              "netTotal": "¥42,750,000",
+              "lines": [
+                {
+                  "lineId": "ln_o0uzfcuf",
+                  "product": "Ashgrove AI Platform",
+                  "fromRequest": "token blocks of the AI platform",
+                  "qty": 250,
+                  "termMonths": 12,
+                  "net": "¥42,750,000"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "review",
+              "reasons": [
+                "The order is ¥42,750,000, above the $100,000.00 threshold."
+              ]
+            },
+            "policy": [],
+            "legalTask": null,
+            "next": []
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_q04tmeum",
+            "title": "ORD-0001",
+            "subtitle": "1 line",
+            "status": "draft",
+            "facts": [
+              "Net total ¥42,750,000"
+            ],
+            "href": "/quote-to-cash/orders/ord_q04tmeum"
+          }
+        },
+        "ok": true,
+        "atMs": 8
+      }
+    ],
+    "order": {
+      "id": "ord_q04tmeum",
+      "currency": "JPY",
+      "lines": [
+        {
+          "productId": "ashgrove-ai-platform",
+          "qty": 250,
+          "termMonths": 12,
+          "netMinor": 42750000
+        }
+      ]
+    }
+  }
+}

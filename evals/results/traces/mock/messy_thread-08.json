@@ -1,0 +1,294 @@
+{
+  "scenarioId": "messy_thread-08",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "messy_thread-08",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Quarry Lane Analytics",
+          "industry": "Software",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "productHint": "Ashgrove fine-tuning sprints",
+            "qty": 2,
+            "optionHints": []
+          },
+          {
+            "productHint": "Ashgrove Assistant seats",
+            "qty": 150,
+            "termMonths": 12,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [
+          {
+            "category": "price_lock",
+            "text": "Price lock"
+          }
+        ],
+        "missing": [],
+        "evidence": {
+          "account.name": "Customer: Quarry Lane Analytics",
+          "account.industry": "Industry: Software",
+          "account.customerType": "already a customer",
+          "lines.0.productHint": "Ashgrove fine-tuning sprints",
+          "lines.0.qty": "2 Ashgrove fine-tuning sprints",
+          "lines.1.productHint": "Ashgrove Assistant seats",
+          "lines.1.qty": "150 Ashgrove Assistant seats",
+          "lines.1.termMonths": "12 months",
+          "nonStandardAsks.0": "lock these prices for three years?"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_x869koec version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 10
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 98.75,
+        "reasoningTokens": 0,
+        "ms": 8
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.\nNeeds approval: Price lock. Locking renewal prices replaces the standard uplift; a manager approves it.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_x869koec version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Quarry Lane Analytics (existing customer), Software.",
+        "Line 1: \"Ashgrove fine-tuning sprints\", quantity 2, term not stated.",
+        "Line 2: \"Ashgrove Assistant seats\", quantity 150, term 12 months.",
+        "Discount ask: none.",
+        "Non-standard ask (price_lock): Price lock."
+      ],
+      "account": {
+        "id": "acc_utmjpjmu",
+        "name": "Quarry Lane Analytics",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_5t0xxtoa",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$98,750.00",
+        "lines": [
+          {
+            "lineId": "ln_p949zn4g",
+            "product": "Ashgrove Evaluation and Fine-tuning Sprint",
+            "fromRequest": "Ashgrove fine-tuning sprints",
+            "qty": 2,
+            "termMonths": 0,
+            "net": "$56,000.00"
+          },
+          {
+            "lineId": "ln_igeev0o0",
+            "product": "Ashgrove Assistant Seat",
+            "fromRequest": "Ashgrove Assistant seats",
+            "qty": 150,
+            "termMonths": 12,
+            "net": "$42,750.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "none",
+        "reasons": []
+      },
+      "policy": [
+        {
+          "ask": "Price lock",
+          "category": "price_lock",
+          "decision": "needs_approval",
+          "reason": "Locking renewal prices replaces the standard uplift; a manager approves it."
+        }
+      ],
+      "legalTask": null,
+      "next": []
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_utmjpjmu",
+        "name": "Quarry Lane Analytics"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 338.75,
+      "reasoning": 0,
+      "total": 1598.75
+    },
+    "latencyMs": 20,
+    "firstToolMs": 7,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_x869koec",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_x869koec version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Quarry Lane Analytics (existing customer), Software.",
+              "Line 1: \"Ashgrove fine-tuning sprints\", quantity 2, term not stated.",
+              "Line 2: \"Ashgrove Assistant seats\", quantity 150, term 12 months.",
+              "Discount ask: none.",
+              "Non-standard ask (price_lock): Price lock."
+            ],
+            "account": {
+              "id": "acc_utmjpjmu",
+              "name": "Quarry Lane Analytics",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_5t0xxtoa",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$98,750.00",
+              "lines": [
+                {
+                  "lineId": "ln_p949zn4g",
+                  "product": "Ashgrove Evaluation and Fine-tuning Sprint",
+                  "fromRequest": "Ashgrove fine-tuning sprints",
+                  "qty": 2,
+                  "termMonths": 0,
+                  "net": "$56,000.00"
+                },
+                {
+                  "lineId": "ln_igeev0o0",
+                  "product": "Ashgrove Assistant Seat",
+                  "fromRequest": "Ashgrove Assistant seats",
+                  "qty": 150,
+                  "termMonths": 12,
+                  "net": "$42,750.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "none",
+              "reasons": []
+            },
+            "policy": [
+              {
+                "ask": "Price lock",
+                "category": "price_lock",
+                "decision": "needs_approval",
+                "reason": "Locking renewal prices replaces the standard uplift; a manager approves it."
+              }
+            ],
+            "legalTask": null,
+            "next": []
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_5t0xxtoa",
+            "title": "ORD-0001",
+            "subtitle": "2 lines",
+            "status": "draft",
+            "facts": [
+              "Net total $98,750.00",
+              "Needs approval: Price lock"
+            ],
+            "href": "/quote-to-cash/orders/ord_5t0xxtoa"
+          }
+        },
+        "ok": true,
+        "atMs": 10
+      }
+    ],
+    "order": {
+      "id": "ord_5t0xxtoa",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "ashgrove-eval-sprint",
+          "qty": 2,
+          "termMonths": 0,
+          "netMinor": 5600000
+        },
+        {
+          "productId": "ashgrove-assistant",
+          "qty": 150,
+          "termMonths": 12,
+          "netMinor": 4275000
+        }
+      ]
+    }
+  }
+}

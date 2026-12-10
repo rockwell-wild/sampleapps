@@ -1,0 +1,317 @@
+{
+  "scenarioId": "multi_product-05",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "multi_product-05",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Kestrel Machining",
+          "industry": "Manufacturing",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "productHint": "Fernvale Platform users",
+            "qty": 300,
+            "termMonths": 36,
+            "optionHints": [
+              "Enterprise",
+              "Large",
+              "Automation",
+              "Single sign-on"
+            ]
+          },
+          {
+            "productHint": "Premium Support license",
+            "qty": 1,
+            "termMonths": 36,
+            "optionHints": []
+          },
+          {
+            "productHint": "Implementation Package",
+            "qty": 1,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Kestrel Machining",
+          "account.industry": "Industry: Manufacturing",
+          "account.customerType": "already a customer",
+          "lines.0.productHint": "Fernvale Platform users",
+          "lines.0.qty": "300 Fernvale Platform users",
+          "lines.0.termMonths": "36 months",
+          "lines.0.options.0": "Enterprise",
+          "lines.0.options.1": "Large",
+          "lines.0.options.2": "Automation",
+          "lines.0.options.3": "Single sign-on",
+          "lines.1.productHint": "Premium Support license",
+          "lines.1.qty": "1 Premium Support license",
+          "lines.1.termMonths": "36 months",
+          "lines.2.productHint": "Implementation Package",
+          "lines.2.qty": "1 Implementation Package"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_yohd6vv2 version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 14
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 90,
+        "reasoningTokens": 0,
+        "ms": 9
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.\nApproval: The order is $206,190.00, above the $100,000.00 threshold.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_yohd6vv2 version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Kestrel Machining (existing customer), Manufacturing.",
+        "Line 1: \"Fernvale Platform users\", quantity 300, term 36 months, options: Enterprise, Large, Automation, Single sign-on.",
+        "Line 2: \"Premium Support license\", quantity 1, term 36 months.",
+        "Line 3: \"Implementation Package\", quantity 1, term not stated.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_4p7pbcb8",
+        "name": "Kestrel Machining",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_0whpphk9",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$206,190.00",
+        "lines": [
+          {
+            "lineId": "ln_yy66mu1b",
+            "product": "Fernvale Platform",
+            "fromRequest": "Fernvale Platform users",
+            "qty": 300,
+            "termMonths": 36,
+            "net": "$152,190.00"
+          },
+          {
+            "lineId": "ln_21vg2kmm",
+            "product": "Premium Support Add-on",
+            "fromRequest": "Premium Support license",
+            "qty": 1,
+            "termMonths": 36,
+            "net": "$36,000.00"
+          },
+          {
+            "lineId": "ln_8rwd95ir",
+            "product": "Implementation Package",
+            "fromRequest": "Implementation Package",
+            "qty": 1,
+            "termMonths": 0,
+            "net": "$18,000.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "review",
+        "reasons": [
+          "The order is $206,190.00, above the $100,000.00 threshold."
+        ]
+      },
+      "policy": [],
+      "legalTask": null,
+      "next": []
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_4p7pbcb8",
+        "name": "Kestrel Machining"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 330,
+      "reasoning": 0,
+      "total": 1590
+    },
+    "latencyMs": 25,
+    "firstToolMs": 7,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_yohd6vv2",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_yohd6vv2 version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Kestrel Machining (existing customer), Manufacturing.",
+              "Line 1: \"Fernvale Platform users\", quantity 300, term 36 months, options: Enterprise, Large, Automation, Single sign-on.",
+              "Line 2: \"Premium Support license\", quantity 1, term 36 months.",
+              "Line 3: \"Implementation Package\", quantity 1, term not stated.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_4p7pbcb8",
+              "name": "Kestrel Machining",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_0whpphk9",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$206,190.00",
+              "lines": [
+                {
+                  "lineId": "ln_yy66mu1b",
+                  "product": "Fernvale Platform",
+                  "fromRequest": "Fernvale Platform users",
+                  "qty": 300,
+                  "termMonths": 36,
+                  "net": "$152,190.00"
+                },
+                {
+                  "lineId": "ln_21vg2kmm",
+                  "product": "Premium Support Add-on",
+                  "fromRequest": "Premium Support license",
+                  "qty": 1,
+                  "termMonths": 36,
+                  "net": "$36,000.00"
+                },
+                {
+                  "lineId": "ln_8rwd95ir",
+                  "product": "Implementation Package",
+                  "fromRequest": "Implementation Package",
+                  "qty": 1,
+                  "termMonths": 0,
+                  "net": "$18,000.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "review",
+              "reasons": [
+                "The order is $206,190.00, above the $100,000.00 threshold."
+              ]
+            },
+            "policy": [],
+            "legalTask": null,
+            "next": []
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_0whpphk9",
+            "title": "ORD-0001",
+            "subtitle": "3 lines",
+            "status": "draft",
+            "facts": [
+              "Net total $206,190.00"
+            ],
+            "href": "/quote-to-cash/orders/ord_0whpphk9"
+          }
+        },
+        "ok": true,
+        "atMs": 14
+      }
+    ],
+    "order": {
+      "id": "ord_0whpphk9",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "fernvale-platform",
+          "qty": 300,
+          "termMonths": 36,
+          "netMinor": 15219000
+        },
+        {
+          "productId": "premium-support",
+          "qty": 1,
+          "termMonths": 36,
+          "netMinor": 3600000
+        },
+        {
+          "productId": "implementation-package",
+          "qty": 1,
+          "termMonths": 0,
+          "netMinor": 1800000
+        }
+      ]
+    }
+  }
+}

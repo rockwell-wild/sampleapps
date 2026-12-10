@@ -1,0 +1,238 @@
+{
+  "scenarioId": "clean_single-07",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "clean_single-07",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Lumen Reel Studios",
+          "industry": "Media",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "fine-tuning sprints",
+            "qty": 2,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Lumen Reel Studios",
+          "account.industry": "Industry: Media",
+          "account.customerType": "new customer",
+          "lines.0.productHint": "fine-tuning sprints",
+          "lines.0.qty": "2 fine-tuning sprints"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_rbsyktvq version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 8
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 72.75,
+        "reasoningTokens": 0,
+        "ms": 6
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_rbsyktvq version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Lumen Reel Studios (new customer), Media.",
+        "Line 1: \"fine-tuning sprints\", quantity 2, term not stated.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_4sr13nas",
+        "name": "Lumen Reel Studios",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_cs4bsm6e",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$56,000.00",
+        "lines": [
+          {
+            "lineId": "ln_ahqryckv",
+            "product": "Ashgrove Evaluation and Fine-tuning Sprint",
+            "fromRequest": "fine-tuning sprints",
+            "qty": 2,
+            "termMonths": 0,
+            "net": "$56,000.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "none",
+        "reasons": []
+      },
+      "policy": [],
+      "legalTask": null,
+      "next": []
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_4sr13nas",
+        "name": "Lumen Reel Studios"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 312.75,
+      "reasoning": 0,
+      "total": 1572.75
+    },
+    "latencyMs": 16,
+    "firstToolMs": 5,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_rbsyktvq",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_rbsyktvq version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Lumen Reel Studios (new customer), Media.",
+              "Line 1: \"fine-tuning sprints\", quantity 2, term not stated.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_4sr13nas",
+              "name": "Lumen Reel Studios",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_cs4bsm6e",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$56,000.00",
+              "lines": [
+                {
+                  "lineId": "ln_ahqryckv",
+                  "product": "Ashgrove Evaluation and Fine-tuning Sprint",
+                  "fromRequest": "fine-tuning sprints",
+                  "qty": 2,
+                  "termMonths": 0,
+                  "net": "$56,000.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "none",
+              "reasons": []
+            },
+            "policy": [],
+            "legalTask": null,
+            "next": []
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_cs4bsm6e",
+            "title": "ORD-0001",
+            "subtitle": "1 line",
+            "status": "draft",
+            "facts": [
+              "Net total $56,000.00"
+            ],
+            "href": "/quote-to-cash/orders/ord_cs4bsm6e"
+          }
+        },
+        "ok": true,
+        "atMs": 8
+      }
+    ],
+    "order": {
+      "id": "ord_cs4bsm6e",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "ashgrove-eval-sprint",
+          "qty": 2,
+          "termMonths": 0,
+          "netMinor": 5600000
+        }
+      ]
+    }
+  }
+}

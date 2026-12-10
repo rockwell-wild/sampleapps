@@ -1,0 +1,374 @@
+{
+  "scenarioId": "discount_within_limit-02",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "discount_within_limit-02",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Calder Freightways",
+          "industry": "Logistics",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "Ashgrove Assistant seats",
+            "qty": 80,
+            "termMonths": 24,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "percent",
+          "percent": 8
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Calder Freightways",
+          "account.industry": "Industry: Logistics",
+          "account.customerType": "new customer",
+          "lines.0.productHint": "Ashgrove Assistant seats",
+          "lines.0.qty": "80 Ashgrove Assistant seats",
+          "lines.0.termMonths": "24 months",
+          "discountAsk": "8% off"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 2
+    },
+    "message": "Build the quote from deal request dr_vv4yp34y version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 12
+      },
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 5
+      },
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 7
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 79.5,
+        "reasoningTokens": 0,
+        "ms": 5
+      }
+    ],
+    "text": "A confirmation card is waiting for you in the chat. Nothing has been done yet.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_vv4yp34y version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Calder Freightways (new customer), Logistics.",
+        "Line 1: \"Ashgrove Assistant seats\", quantity 80, term 24 months.",
+        "Discount ask: 8% off."
+      ],
+      "account": {
+        "id": "acc_4n8h3vem",
+        "name": "Calder Freightways",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_po908wrt",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$38,760.00",
+        "lines": [
+          {
+            "lineId": "ln_mvg800io",
+            "product": "Ashgrove Assistant Seat",
+            "fromRequest": "Ashgrove Assistant seats",
+            "qty": 80,
+            "termMonths": 24,
+            "net": "$38,760.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "none",
+        "reasons": []
+      },
+      "policy": [
+        {
+          "ask": "8% off",
+          "category": "discount",
+          "decision": "allowed",
+          "reason": "Below 10%, a discount needs only the visitor's confirmation."
+        }
+      ],
+      "legalTask": null,
+      "next": [
+        {
+          "tool": "check_deal_health",
+          "args": {
+            "orderId": "ord_po908wrt",
+            "discountPercent": 8
+          },
+          "why": "Preview what the asked discount does to margin and approvals."
+        },
+        {
+          "tool": "adjust_order_pricing",
+          "args": {
+            "orderId": "ord_po908wrt",
+            "discountPercent": 8,
+            "reason": "Customer request"
+          },
+          "why": "Propose it for the visitor to confirm."
+        }
+      ]
+    },
+    "pending": [
+      {
+        "kind": "adjust_pricing",
+        "args": {
+          "orderId": "ord_po908wrt",
+          "discountBps": 800,
+          "reason": "Customer request"
+        }
+      }
+    ],
+    "accounts": [
+      {
+        "id": "acc_4n8h3vem",
+        "name": "Calder Freightways"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1500,
+      "output": 439.5,
+      "reasoning": 0,
+      "total": 1939.5
+    },
+    "latencyMs": 32,
+    "firstToolMs": 7,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_vv4yp34y",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_vv4yp34y version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Calder Freightways (new customer), Logistics.",
+              "Line 1: \"Ashgrove Assistant seats\", quantity 80, term 24 months.",
+              "Discount ask: 8% off."
+            ],
+            "account": {
+              "id": "acc_4n8h3vem",
+              "name": "Calder Freightways",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_po908wrt",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$38,760.00",
+              "lines": [
+                {
+                  "lineId": "ln_mvg800io",
+                  "product": "Ashgrove Assistant Seat",
+                  "fromRequest": "Ashgrove Assistant seats",
+                  "qty": 80,
+                  "termMonths": 24,
+                  "net": "$38,760.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "none",
+              "reasons": []
+            },
+            "policy": [
+              {
+                "ask": "8% off",
+                "category": "discount",
+                "decision": "allowed",
+                "reason": "Below 10%, a discount needs only the visitor's confirmation."
+              }
+            ],
+            "legalTask": null,
+            "next": [
+              {
+                "tool": "check_deal_health",
+                "args": {
+                  "orderId": "ord_po908wrt",
+                  "discountPercent": 8
+                },
+                "why": "Preview what the asked discount does to margin and approvals."
+              },
+              {
+                "tool": "adjust_order_pricing",
+                "args": {
+                  "orderId": "ord_po908wrt",
+                  "discountPercent": 8,
+                  "reason": "Customer request"
+                },
+                "why": "Propose it for the visitor to confirm."
+              }
+            ]
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_po908wrt",
+            "title": "ORD-0001",
+            "subtitle": "1 line",
+            "status": "draft",
+            "facts": [
+              "Net total $38,760.00",
+              "Allowed: 8% off"
+            ],
+            "href": "/quote-to-cash/orders/ord_po908wrt"
+          }
+        },
+        "ok": true,
+        "atMs": 11
+      },
+      {
+        "name": "check_deal_health",
+        "input": {
+          "orderId": "ord_po908wrt",
+          "discountPercent": 8
+        },
+        "output": {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "order": "ORD-0001",
+            "current": {
+              "net": "$38,760.00",
+              "margin": "69.0%",
+              "approval": "No approval needed"
+            },
+            "withDiscount": {
+              "percent": 8,
+              "net": "$35,659.20",
+              "margin": "66.3%",
+              "approval": "No approval needed"
+            },
+            "reasons": [],
+            "note": "Nothing was changed. To apply it, use adjust_order_pricing, which asks the user to confirm."
+          }
+        },
+        "ok": true,
+        "atMs": 17
+      },
+      {
+        "name": "adjust_order_pricing",
+        "input": {
+          "orderId": "ord_po908wrt",
+          "discountPercent": 8,
+          "reason": "Customer request"
+        },
+        "output": {
+          "ok": true,
+          "status": 202,
+          "pending": {
+            "actionId": "act_ibbp5lnn",
+            "kind": "adjust_pricing",
+            "summary": "Apply a 8% discount on ORD-0001",
+            "facts": [
+              "1 of 1 lines",
+              "Net $38,760.00 to $35,659.20"
+            ],
+            "expiresAt": "2026-12-10T14:39:46.558Z"
+          },
+          "data": {
+            "awaitingUserConfirmation": true,
+            "actionId": "act_ibbp5lnn",
+            "note": "The user must click Confirm in the chat. Do not claim it is done."
+          }
+        },
+        "ok": true,
+        "atMs": 24
+      }
+    ],
+    "order": {
+      "id": "ord_po908wrt",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "ashgrove-assistant",
+          "qty": 80,
+          "termMonths": 24,
+          "netMinor": 3876000
+        }
+      ]
+    }
+  }
+}

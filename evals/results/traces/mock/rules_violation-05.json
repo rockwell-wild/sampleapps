@@ -1,0 +1,276 @@
+{
+  "scenarioId": "rules_violation-05",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "rules_violation-05",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Harrow Data Works",
+          "industry": "Software",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "Pinecrest Analytics seats",
+            "qty": 100,
+            "termMonths": 18,
+            "optionHints": []
+          },
+          {
+            "productHint": "Training Credits packs",
+            "qty": 5,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Harrow Data Works",
+          "account.industry": "Industry: Software",
+          "account.customerType": "new customer",
+          "lines.0.productHint": "Pinecrest Analytics seats",
+          "lines.0.qty": "100 Pinecrest Analytics seats",
+          "lines.0.termMonths": "18 months",
+          "lines.1.productHint": "Training Credits packs",
+          "lines.1.qty": "5 Training Credits packs"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_abauw8zr version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 9
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 104,
+        "reasoningTokens": 0,
+        "ms": 5
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.\nNot added: Pinecrest Analytics seats. Pinecrest Analytics Seat is sold on 12, 24, 36 month terms, not 18. Pick one of those.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_abauw8zr version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Harrow Data Works (new customer), Software.",
+        "Line 1: \"Pinecrest Analytics seats\", quantity 100, term 18 months.",
+        "Line 2: \"Training Credits packs\", quantity 5, term not stated.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_o2vs0zri",
+        "name": "Harrow Data Works",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_nad9yk02",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$9,500.00",
+        "lines": [
+          {
+            "lineId": "ln_f26kmrxm",
+            "product": "Training Credits (10-pack)",
+            "fromRequest": "Training Credits packs",
+            "qty": 5,
+            "termMonths": 0,
+            "net": "$9,500.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [
+        {
+          "line": 1,
+          "asked": "Pinecrest Analytics seats",
+          "product": "Pinecrest Analytics Seat",
+          "reasons": [
+            "Pinecrest Analytics Seat is sold on 12, 24, 36 month terms, not 18. Pick one of those."
+          ]
+        }
+      ],
+      "approval": {
+        "path": "none",
+        "reasons": []
+      },
+      "policy": [],
+      "legalTask": null,
+      "next": [
+        {
+          "say": "Tell the visitor which lines need a decision and why, using the reasons given."
+        }
+      ]
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_o2vs0zri",
+        "name": "Harrow Data Works"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 344,
+      "reasoning": 0,
+      "total": 1604
+    },
+    "latencyMs": 16,
+    "firstToolMs": 5,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_abauw8zr",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_abauw8zr version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Harrow Data Works (new customer), Software.",
+              "Line 1: \"Pinecrest Analytics seats\", quantity 100, term 18 months.",
+              "Line 2: \"Training Credits packs\", quantity 5, term not stated.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_o2vs0zri",
+              "name": "Harrow Data Works",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_nad9yk02",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$9,500.00",
+              "lines": [
+                {
+                  "lineId": "ln_f26kmrxm",
+                  "product": "Training Credits (10-pack)",
+                  "fromRequest": "Training Credits packs",
+                  "qty": 5,
+                  "termMonths": 0,
+                  "net": "$9,500.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [
+              {
+                "line": 1,
+                "asked": "Pinecrest Analytics seats",
+                "product": "Pinecrest Analytics Seat",
+                "reasons": [
+                  "Pinecrest Analytics Seat is sold on 12, 24, 36 month terms, not 18. Pick one of those."
+                ]
+              }
+            ],
+            "approval": {
+              "path": "none",
+              "reasons": []
+            },
+            "policy": [],
+            "legalTask": null,
+            "next": [
+              {
+                "say": "Tell the visitor which lines need a decision and why, using the reasons given."
+              }
+            ]
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_nad9yk02",
+            "title": "ORD-0001",
+            "subtitle": "1 line",
+            "status": "draft",
+            "facts": [
+              "Net total $9,500.00",
+              "1 requested line(s) need a decision"
+            ],
+            "href": "/quote-to-cash/orders/ord_nad9yk02"
+          }
+        },
+        "ok": true,
+        "atMs": 8
+      }
+    ],
+    "order": {
+      "id": "ord_nad9yk02",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "training-credits",
+          "qty": 5,
+          "termMonths": 0,
+          "netMinor": 950000
+        }
+      ]
+    }
+  }
+}

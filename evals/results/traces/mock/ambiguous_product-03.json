@@ -1,0 +1,210 @@
+{
+  "scenarioId": "ambiguous_product-03",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": false,
+      "pass": false,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": false,
+      "pass": false,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "ambiguous_product-03",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Lattice Learning",
+          "industry": "Education",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "productHint": "Pinecrest seats",
+            "qty": 50,
+            "termMonths": 12,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Lattice Learning",
+          "account.industry": "Industry: Education",
+          "account.customerType": "already a customer",
+          "lines.0.productHint": "Pinecrest seats",
+          "lines.0.qty": "50 Pinecrest seats",
+          "lines.0.termMonths": "12 months"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_u39cl1cb version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 9
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 80.75,
+        "reasoningTokens": 0,
+        "ms": 8
+      }
+    ],
+    "text": "Needs a decision: Pinecrest seats. \"Pinecrest seats\" matches 2 products; which one?",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_u39cl1cb version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Lattice Learning (existing customer), Education.",
+        "Line 1: \"Pinecrest seats\", quantity 50, term 12 months.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_hnab9bss",
+        "name": "Lattice Learning",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": null,
+      "needsClarification": [
+        {
+          "line": 1,
+          "asked": "Pinecrest seats",
+          "reason": "\"Pinecrest seats\" matches 2 products; which one?",
+          "candidates": [
+            "Pinecrest Analytics Seat (PC-ANL)",
+            "Pinecrest Workflow Seat (PC-WF)"
+          ]
+        }
+      ],
+      "notAdded": [],
+      "approval": null,
+      "policy": [],
+      "legalTask": null,
+      "next": [
+        {
+          "say": "Tell the visitor which lines need a decision and why, using the reasons given."
+        }
+      ]
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_hnab9bss",
+        "name": "Lattice Learning"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 320.75,
+      "reasoning": 0,
+      "total": 1580.75
+    },
+    "latencyMs": 20,
+    "firstToolMs": 7,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_u39cl1cb",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "request": [
+              "Deal request dr_u39cl1cb version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Lattice Learning (existing customer), Education.",
+              "Line 1: \"Pinecrest seats\", quantity 50, term 12 months.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_hnab9bss",
+              "name": "Lattice Learning",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": null,
+            "needsClarification": [
+              {
+                "line": 1,
+                "asked": "Pinecrest seats",
+                "reason": "\"Pinecrest seats\" matches 2 products; which one?",
+                "candidates": [
+                  "Pinecrest Analytics Seat (PC-ANL)",
+                  "Pinecrest Workflow Seat (PC-WF)"
+                ]
+              }
+            ],
+            "notAdded": [],
+            "approval": null,
+            "policy": [],
+            "legalTask": null,
+            "next": [
+              {
+                "say": "Tell the visitor which lines need a decision and why, using the reasons given."
+              }
+            ]
+          }
+        },
+        "ok": true,
+        "atMs": 9
+      }
+    ],
+    "order": null
+  }
+}

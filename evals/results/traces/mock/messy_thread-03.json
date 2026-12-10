@@ -1,0 +1,242 @@
+{
+  "scenarioId": "messy_thread-03",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "messy_thread-03",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Moorhen Logistics",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "productHint": "Ashgrove Assistant seats",
+            "qty": 900,
+            "termMonths": 24,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Customer: Moorhen Logistics",
+          "account.customerType": "already a customer",
+          "lines.0.productHint": "Ashgrove Assistant seats",
+          "lines.0.qty": "900 Ashgrove Assistant seats",
+          "lines.0.termMonths": "24 months"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 0
+    },
+    "message": "Build the quote from deal request dr_n66a5tm5 version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 8
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 90,
+        "reasoningTokens": 0,
+        "ms": 8
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.\nApproval: The order is $486,000.00, above the $100,000.00 threshold.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_n66a5tm5 version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Moorhen Logistics (existing customer).",
+        "Line 1: \"Ashgrove Assistant seats\", quantity 900, term 24 months.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_k0pc7o0n",
+        "name": "Moorhen Logistics",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_wha1i4p7",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$486,000.00",
+        "lines": [
+          {
+            "lineId": "ln_s5s3n44m",
+            "product": "Ashgrove Assistant Seat",
+            "fromRequest": "Ashgrove Assistant seats",
+            "qty": 900,
+            "termMonths": 24,
+            "net": "$486,000.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "review",
+        "reasons": [
+          "The order is $486,000.00, above the $100,000.00 threshold."
+        ]
+      },
+      "policy": [],
+      "legalTask": null,
+      "next": []
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_k0pc7o0n",
+        "name": "Moorhen Logistics"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 330,
+      "reasoning": 0,
+      "total": 1590
+    },
+    "latencyMs": 19,
+    "firstToolMs": 6,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_n66a5tm5",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_n66a5tm5 version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Moorhen Logistics (existing customer).",
+              "Line 1: \"Ashgrove Assistant seats\", quantity 900, term 24 months.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_k0pc7o0n",
+              "name": "Moorhen Logistics",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_wha1i4p7",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$486,000.00",
+              "lines": [
+                {
+                  "lineId": "ln_s5s3n44m",
+                  "product": "Ashgrove Assistant Seat",
+                  "fromRequest": "Ashgrove Assistant seats",
+                  "qty": 900,
+                  "termMonths": 24,
+                  "net": "$486,000.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "review",
+              "reasons": [
+                "The order is $486,000.00, above the $100,000.00 threshold."
+              ]
+            },
+            "policy": [],
+            "legalTask": null,
+            "next": []
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_wha1i4p7",
+            "title": "ORD-0001",
+            "subtitle": "1 line",
+            "status": "draft",
+            "facts": [
+              "Net total $486,000.00"
+            ],
+            "href": "/quote-to-cash/orders/ord_wha1i4p7"
+          }
+        },
+        "ok": true,
+        "atMs": 9
+      }
+    ],
+    "order": {
+      "id": "ord_wha1i4p7",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "ashgrove-assistant",
+          "qty": 900,
+          "termMonths": 24,
+          "netMinor": 48600000
+        }
+      ]
+    }
+  }
+}

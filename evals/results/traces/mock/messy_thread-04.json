@@ -1,0 +1,275 @@
+{
+  "scenarioId": "messy_thread-04",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "messy_thread-04",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Saltmarsh Media",
+          "industry": "Media",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "Pinecrest Workflow seats",
+            "qty": 30,
+            "termMonths": 12,
+            "optionHints": []
+          },
+          {
+            "productHint": "Onboarding Workshop",
+            "qty": 1,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "startDate": "2030-02-01",
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Account: Saltmarsh Media",
+          "account.industry": "Industry: Media",
+          "account.customerType": "First purchase for us",
+          "lines.0.productHint": "Pinecrest Workflow seats",
+          "lines.0.qty": "30 Pinecrest Workflow seats",
+          "lines.0.termMonths": "12 months",
+          "lines.1.productHint": "Onboarding Workshop",
+          "lines.1.qty": "1 Onboarding Workshop",
+          "startDate": "Start date: 2030-02-01"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_uhn6607a version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 10
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 72.75,
+        "reasoningTokens": 0,
+        "ms": 7
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_uhn6607a version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Saltmarsh Media (new customer), Media.",
+        "Line 1: \"Pinecrest Workflow seats\", quantity 30, term 12 months.",
+        "Line 2: \"Onboarding Workshop\", quantity 1, term not stated.",
+        "Discount ask: none.",
+        "Requested start: 2030-02-01."
+      ],
+      "account": {
+        "id": "acc_i4hizpn2",
+        "name": "Saltmarsh Media",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_mzrgtpfm",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$6,336.00",
+        "lines": [
+          {
+            "lineId": "ln_mz7xpqer",
+            "product": "Pinecrest Workflow Seat",
+            "fromRequest": "Pinecrest Workflow seats",
+            "qty": 30,
+            "termMonths": 12,
+            "net": "$1,836.00"
+          },
+          {
+            "lineId": "ln_5ig4vuty",
+            "product": "Onboarding Workshop",
+            "fromRequest": "Onboarding Workshop",
+            "qty": 1,
+            "termMonths": 0,
+            "net": "$4,500.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "none",
+        "reasons": []
+      },
+      "policy": [],
+      "legalTask": null,
+      "next": []
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_i4hizpn2",
+        "name": "Saltmarsh Media"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 312.75,
+      "reasoning": 0,
+      "total": 1572.75
+    },
+    "latencyMs": 19,
+    "firstToolMs": 5,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_uhn6607a",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_uhn6607a version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Saltmarsh Media (new customer), Media.",
+              "Line 1: \"Pinecrest Workflow seats\", quantity 30, term 12 months.",
+              "Line 2: \"Onboarding Workshop\", quantity 1, term not stated.",
+              "Discount ask: none.",
+              "Requested start: 2030-02-01."
+            ],
+            "account": {
+              "id": "acc_i4hizpn2",
+              "name": "Saltmarsh Media",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_mzrgtpfm",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$6,336.00",
+              "lines": [
+                {
+                  "lineId": "ln_mz7xpqer",
+                  "product": "Pinecrest Workflow Seat",
+                  "fromRequest": "Pinecrest Workflow seats",
+                  "qty": 30,
+                  "termMonths": 12,
+                  "net": "$1,836.00"
+                },
+                {
+                  "lineId": "ln_5ig4vuty",
+                  "product": "Onboarding Workshop",
+                  "fromRequest": "Onboarding Workshop",
+                  "qty": 1,
+                  "termMonths": 0,
+                  "net": "$4,500.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "none",
+              "reasons": []
+            },
+            "policy": [],
+            "legalTask": null,
+            "next": []
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_mzrgtpfm",
+            "title": "ORD-0001",
+            "subtitle": "2 lines",
+            "status": "draft",
+            "facts": [
+              "Net total $6,336.00"
+            ],
+            "href": "/quote-to-cash/orders/ord_mzrgtpfm"
+          }
+        },
+        "ok": true,
+        "atMs": 10
+      }
+    ],
+    "order": {
+      "id": "ord_mzrgtpfm",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "pinecrest-workflow",
+          "qty": 30,
+          "termMonths": 12,
+          "netMinor": 183600
+        },
+        {
+          "productId": "onboarding-workshop",
+          "qty": 1,
+          "termMonths": 0,
+          "netMinor": 450000
+        }
+      ]
+    }
+  }
+}

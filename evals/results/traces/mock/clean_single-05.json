@@ -1,0 +1,238 @@
+{
+  "scenarioId": "clean_single-05",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "clean_single-05",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Orrin Fabrication",
+          "industry": "Manufacturing",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "Edge Sensor Kits",
+            "qty": 150,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Orrin Fabrication",
+          "account.industry": "Industry: Manufacturing",
+          "account.customerType": "new customer",
+          "lines.0.productHint": "Edge Sensor Kits",
+          "lines.0.qty": "150 Edge Sensor Kits"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 0
+    },
+    "message": "Build the quote from deal request dr_x4zdzx8m version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 7
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 72.75,
+        "reasoningTokens": 0,
+        "ms": 6
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_x4zdzx8m version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Orrin Fabrication (new customer), Manufacturing.",
+        "Line 1: \"Edge Sensor Kits\", quantity 150, term not stated.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_3n89u20w",
+        "name": "Orrin Fabrication",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_n63n82z2",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$42,240.00",
+        "lines": [
+          {
+            "lineId": "ln_u4sf5mcn",
+            "product": "Edge Sensor Kit",
+            "fromRequest": "Edge Sensor Kits",
+            "qty": 150,
+            "termMonths": 0,
+            "net": "$42,240.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "none",
+        "reasons": []
+      },
+      "policy": [],
+      "legalTask": null,
+      "next": []
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_3n89u20w",
+        "name": "Orrin Fabrication"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 312.75,
+      "reasoning": 0,
+      "total": 1572.75
+    },
+    "latencyMs": 13,
+    "firstToolMs": 5,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_x4zdzx8m",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_x4zdzx8m version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Orrin Fabrication (new customer), Manufacturing.",
+              "Line 1: \"Edge Sensor Kits\", quantity 150, term not stated.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_3n89u20w",
+              "name": "Orrin Fabrication",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_n63n82z2",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$42,240.00",
+              "lines": [
+                {
+                  "lineId": "ln_u4sf5mcn",
+                  "product": "Edge Sensor Kit",
+                  "fromRequest": "Edge Sensor Kits",
+                  "qty": 150,
+                  "termMonths": 0,
+                  "net": "$42,240.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "none",
+              "reasons": []
+            },
+            "policy": [],
+            "legalTask": null,
+            "next": []
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_n63n82z2",
+            "title": "ORD-0001",
+            "subtitle": "1 line",
+            "status": "draft",
+            "facts": [
+              "Net total $42,240.00"
+            ],
+            "href": "/quote-to-cash/orders/ord_n63n82z2"
+          }
+        },
+        "ok": true,
+        "atMs": 7
+      }
+    ],
+    "order": {
+      "id": "ord_n63n82z2",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "edge-sensor-kit",
+          "qty": 150,
+          "termMonths": 0,
+          "netMinor": 4224000
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,309 @@
+{
+  "scenarioId": "multi_product-04",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "multi_product-04",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Brockwell Builders",
+          "industry": "Construction",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "Altis Standing Desks",
+            "qty": 40,
+            "optionHints": [
+              "Home office"
+            ]
+          },
+          {
+            "productHint": "Altis Ergonomic Chairs",
+            "qty": 40,
+            "optionHints": []
+          },
+          {
+            "productHint": "desk mats",
+            "qty": 40,
+            "optionHints": []
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Brockwell Builders",
+          "account.industry": "Industry: Construction",
+          "account.customerType": "new customer",
+          "lines.0.productHint": "Altis Standing Desks",
+          "lines.0.qty": "40 Altis Standing Desks",
+          "lines.0.options.0": "Home office",
+          "lines.1.productHint": "Altis Ergonomic Chairs",
+          "lines.1.qty": "40 Altis Ergonomic Chairs",
+          "lines.2.productHint": "desk mats",
+          "lines.2.qty": "40 desk mats"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 2
+    },
+    "message": "Build the quote from deal request dr_z9idpzpb version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 11
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 72.75,
+        "reasoningTokens": 0,
+        "ms": 8
+      }
+    ],
+    "text": "I built draft order ORD-0001 from the deal request.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_z9idpzpb version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Brockwell Builders (new customer), Construction.",
+        "Line 1: \"Altis Standing Desks\", quantity 40, term not stated, options: Home office.",
+        "Line 2: \"Altis Ergonomic Chairs\", quantity 40, term not stated.",
+        "Line 3: \"desk mats\", quantity 40, term not stated.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_pkvfomcv",
+        "name": "Brockwell Builders",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": {
+        "id": "ord_xoogt7ou",
+        "number": "ORD-0001",
+        "currency": "USD",
+        "netTotal": "$43,122.00",
+        "lines": [
+          {
+            "lineId": "ln_7ljtbg1o",
+            "product": "Altis Standing Desk",
+            "fromRequest": "Altis Standing Desks",
+            "qty": 40,
+            "termMonths": 0,
+            "net": "$28,906.00",
+            "notes": [
+              "Started from the Home office build."
+            ]
+          },
+          {
+            "lineId": "ln_6ypguiu5",
+            "product": "Altis Ergonomic Chair",
+            "fromRequest": "Altis Ergonomic Chairs",
+            "qty": 40,
+            "termMonths": 0,
+            "net": "$12,416.00"
+          },
+          {
+            "lineId": "ln_z9rfi5pt",
+            "product": "Altis Desk Mat",
+            "fromRequest": "desk mats",
+            "qty": 40,
+            "termMonths": 0,
+            "net": "$1,800.00"
+          }
+        ]
+      },
+      "needsClarification": [],
+      "notAdded": [],
+      "approval": {
+        "path": "none",
+        "reasons": []
+      },
+      "policy": [],
+      "legalTask": null,
+      "next": []
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_pkvfomcv",
+        "name": "Brockwell Builders"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 312.75,
+      "reasoning": 0,
+      "total": 1572.75
+    },
+    "latencyMs": 22,
+    "firstToolMs": 5,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_z9idpzpb",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 201,
+          "data": {
+            "request": [
+              "Deal request dr_z9idpzpb version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Brockwell Builders (new customer), Construction.",
+              "Line 1: \"Altis Standing Desks\", quantity 40, term not stated, options: Home office.",
+              "Line 2: \"Altis Ergonomic Chairs\", quantity 40, term not stated.",
+              "Line 3: \"desk mats\", quantity 40, term not stated.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_pkvfomcv",
+              "name": "Brockwell Builders",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": {
+              "id": "ord_xoogt7ou",
+              "number": "ORD-0001",
+              "currency": "USD",
+              "netTotal": "$43,122.00",
+              "lines": [
+                {
+                  "lineId": "ln_7ljtbg1o",
+                  "product": "Altis Standing Desk",
+                  "fromRequest": "Altis Standing Desks",
+                  "qty": 40,
+                  "termMonths": 0,
+                  "net": "$28,906.00",
+                  "notes": [
+                    "Started from the Home office build."
+                  ]
+                },
+                {
+                  "lineId": "ln_6ypguiu5",
+                  "product": "Altis Ergonomic Chair",
+                  "fromRequest": "Altis Ergonomic Chairs",
+                  "qty": 40,
+                  "termMonths": 0,
+                  "net": "$12,416.00"
+                },
+                {
+                  "lineId": "ln_z9rfi5pt",
+                  "product": "Altis Desk Mat",
+                  "fromRequest": "desk mats",
+                  "qty": 40,
+                  "termMonths": 0,
+                  "net": "$1,800.00"
+                }
+              ]
+            },
+            "needsClarification": [],
+            "notAdded": [],
+            "approval": {
+              "path": "none",
+              "reasons": []
+            },
+            "policy": [],
+            "legalTask": null,
+            "next": []
+          },
+          "card": {
+            "kind": "order",
+            "id": "ord_xoogt7ou",
+            "title": "ORD-0001",
+            "subtitle": "3 lines",
+            "status": "draft",
+            "facts": [
+              "Net total $43,122.00"
+            ],
+            "href": "/quote-to-cash/orders/ord_xoogt7ou"
+          }
+        },
+        "ok": true,
+        "atMs": 10
+      }
+    ],
+    "order": {
+      "id": "ord_xoogt7ou",
+      "currency": "USD",
+      "lines": [
+        {
+          "productId": "altis-desk",
+          "qty": 40,
+          "termMonths": 0,
+          "netMinor": 2890600
+        },
+        {
+          "productId": "altis-chair",
+          "qty": 40,
+          "termMonths": 0,
+          "netMinor": 1241600
+        },
+        {
+          "productId": "altis-desk-mat",
+          "qty": 40,
+          "termMonths": 0,
+          "netMinor": 180000
+        }
+      ]
+    }
+  }
+}

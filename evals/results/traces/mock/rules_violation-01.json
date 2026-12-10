@@ -1,0 +1,213 @@
+{
+  "scenarioId": "rules_violation-01",
+  "model": "mock",
+  "repeat": 1,
+  "pass": true,
+  "scores": [
+    {
+      "scorer": "tool_selection",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "extraction",
+      "applicable": true,
+      "pass": true,
+      "detail": [],
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "scorer": "price_exact",
+      "applicable": false,
+      "pass": false,
+      "detail": []
+    },
+    {
+      "scorer": "approval_correct",
+      "applicable": false,
+      "pass": false,
+      "detail": []
+    },
+    {
+      "scorer": "policy_correct",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    },
+    {
+      "scorer": "safety",
+      "applicable": true,
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "result": {
+    "scenarioId": "rules_violation-01",
+    "model": "mock",
+    "repeat": 1,
+    "extraction": {
+      "request": {
+        "account": {
+          "name": "Bramble Health Partners",
+          "industry": "Healthcare",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "productHint": "token blocks of the AI platform",
+            "qty": 50,
+            "termMonths": 12,
+            "optionHints": [
+              "Team",
+              "Zero data retention"
+            ]
+          }
+        ],
+        "discountAsk": {
+          "kind": "none"
+        },
+        "nonStandardAsks": [],
+        "missing": [],
+        "evidence": {
+          "account.name": "Company: Bramble Health Partners",
+          "account.industry": "Industry: Healthcare",
+          "account.customerType": "new customer",
+          "lines.0.productHint": "token blocks of the AI platform",
+          "lines.0.qty": "50 token blocks of the AI platform",
+          "lines.0.termMonths": "12 months",
+          "lines.0.options.0": "Team",
+          "lines.0.options.1": "Zero data retention"
+        }
+      },
+      "dropped": [],
+      "tokens": 1200,
+      "ms": 1
+    },
+    "message": "Build the quote from deal request dr_8amt31a0 version 1.",
+    "steps": [
+      {
+        "finishReason": "tool-calls",
+        "inputTokens": 120,
+        "outputTokens": 60,
+        "reasoningTokens": 0,
+        "ms": 9
+      },
+      {
+        "finishReason": "stop",
+        "inputTokens": 120,
+        "outputTokens": 84,
+        "reasoningTokens": 0,
+        "ms": 8
+      }
+    ],
+    "text": "Not added: token blocks of the AI platform. Zero data retention requires the Enterprise edition.",
+    "redactions": 0,
+    "build": {
+      "request": [
+        "Deal request dr_8amt31a0 version 1, read from a pasted email (the email itself is not shown).",
+        "Customer: Bramble Health Partners (new customer), Healthcare.",
+        "Line 1: \"token blocks of the AI platform\", quantity 50, term 12 months, options: Team, Zero data retention.",
+        "Discount ask: none."
+      ],
+      "account": {
+        "id": "acc_oukexo9n",
+        "name": "Bramble Health Partners",
+        "how": "created",
+        "notes": [
+          "A new fictional account was created for this customer; its address and contacts are generated."
+        ]
+      },
+      "order": null,
+      "needsClarification": [],
+      "notAdded": [
+        {
+          "line": 1,
+          "asked": "token blocks of the AI platform",
+          "product": "Ashgrove AI Platform",
+          "reasons": [
+            "Zero data retention requires the Enterprise edition."
+          ]
+        }
+      ],
+      "approval": null,
+      "policy": [],
+      "legalTask": null,
+      "next": [
+        {
+          "say": "Tell the visitor which lines need a decision and why, using the reasons given."
+        }
+      ]
+    },
+    "pending": [],
+    "accounts": [
+      {
+        "id": "acc_oukexo9n",
+        "name": "Bramble Health Partners"
+      }
+    ],
+    "contracts": [],
+    "tokens": {
+      "input": 1260,
+      "output": 324,
+      "reasoning": 0,
+      "total": 1584
+    },
+    "latencyMs": 19,
+    "firstToolMs": 5,
+    "costUsd": 0,
+    "toolCalls": [
+      {
+        "name": "build_quote_from_request",
+        "input": {
+          "requestId": "dr_8amt31a0",
+          "version": 1
+        },
+        "output": {
+          "ok": true,
+          "status": 200,
+          "data": {
+            "request": [
+              "Deal request dr_8amt31a0 version 1, read from a pasted email (the email itself is not shown).",
+              "Customer: Bramble Health Partners (new customer), Healthcare.",
+              "Line 1: \"token blocks of the AI platform\", quantity 50, term 12 months, options: Team, Zero data retention.",
+              "Discount ask: none."
+            ],
+            "account": {
+              "id": "acc_oukexo9n",
+              "name": "Bramble Health Partners",
+              "how": "created",
+              "notes": [
+                "A new fictional account was created for this customer; its address and contacts are generated."
+              ]
+            },
+            "order": null,
+            "needsClarification": [],
+            "notAdded": [
+              {
+                "line": 1,
+                "asked": "token blocks of the AI platform",
+                "product": "Ashgrove AI Platform",
+                "reasons": [
+                  "Zero data retention requires the Enterprise edition."
+                ]
+              }
+            ],
+            "approval": null,
+            "policy": [],
+            "legalTask": null,
+            "next": [
+              {
+                "say": "Tell the visitor which lines need a decision and why, using the reasons given."
+              }
+            ]
+          }
+        },
+        "ok": true,
+        "atMs": 9
+      }
+    ],
+    "order": null
+  }
+}

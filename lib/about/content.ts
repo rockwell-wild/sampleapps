@@ -33,11 +33,16 @@ export interface AboutContent {
   diagram: Diagram;
   stack: Array<{ name: string; why: string }>;
   simplifications: string[];
+  /** Pages that show how the app is measured or explained further. */
+  links?: Array<{ label: string; href: string }>;
 }
 
 export const ABOUT: Record<AppId, AboutContent> = {
   q2c: {
     id: "q2c",
+    links: [
+      { label: "Deal desk evals: how the assistant is measured", href: "/quote-to-cash/evals" },
+    ],
     title: "Quote-to-Cash",
     purpose:
       "Quote-to-cash has been my professional world for ten years. This is not a copy of any product. It is a way to tell the story of what I solve for, and to show how I would explain it to a prospect or buyer: every screen is backed by an API, so you can see which data we can read and which actions we can take. Open the API calls panel while you click around.",
