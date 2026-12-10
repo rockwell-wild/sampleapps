@@ -3,6 +3,7 @@ import type { ContractStatus } from "@/lib/contracts/types";
 import { orderStage, type OrderStage } from "@/lib/orders/stage";
 import type { Order } from "@/lib/orders/types";
 import { orderNet } from "@/lib/orders/totals";
+import { toMajor } from "@/lib/money";
 
 /**
  * Pure mappings from an order to the payloads a CRM and an ERP would want. The field names follow
@@ -10,7 +11,7 @@ import { orderNet } from "@/lib/orders/totals";
  * them: the demo only sends the result to its own signed webhook inbox.
  */
 
-const major = (minor: number, currency: string) => (currency === "JPY" ? minor : minor / 100);
+const major = toMajor;
 
 const SF_STAGE: Record<OrderStage, string> = {
   proposal: "Prospecting",

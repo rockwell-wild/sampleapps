@@ -87,6 +87,10 @@ export function formatMoney(minor: number, currency: Currency, locale = "en-US")
   return `${neg ? "-" : ""}${symbol}${intFmt}${fracStr}`;
 }
 
+/** Minor units as a plain major-unit number (cents to dollars, yen stay yen), for CSV and spreadsheets. */
+export const toMajor = (minor: number, currency: Currency): number =>
+  minor / 10 ** EXPONENT[currency];
+
 /** Short money for headline figures: $395K, $1.2M. Exact values belong in tables, not tiles. */
 export function formatMoneyCompact(minor: number, currency: Currency, locale = "en-US"): string {
   const major = minor / 10 ** EXPONENT[currency];

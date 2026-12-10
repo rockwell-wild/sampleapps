@@ -1,4 +1,5 @@
 import { toCsv } from "@/lib/csv";
+import { toMajor, type Currency } from "@/lib/money";
 import { groupOf, optionRows } from "@/lib/orders/groups";
 import { totalsOf } from "@/lib/orders/totals";
 import type { Order, OrderLine } from "@/lib/orders/types";
@@ -167,8 +168,8 @@ export function sheetSubtotals(lines: OrderLine[]): Subtotal[] {
   ];
 }
 
-/** The shown rows as CSV, in the order shown. Money is in major units. */
-export function sheetCsv(rows: Row[], cur: string): string {
+/** The shown rows as CSV, in the order shown. Money is in major units of the order currency. */
+export function sheetCsv(rows: Row[], cur: Currency): string {
   return toCsv(
     [
       "Line",
@@ -187,9 +188,9 @@ export function sheetCsv(rows: Row[], cur: string): string {
       l.productName,
       l.qty,
       l.termMonths,
-      listOf(l.pricing) / 100,
+      toMajor(listOf(l.pricing), cur),
       l.adjust?.periodDiscountBps?.some((b) => b > 0) ? discText(l) : discPct(l),
-      l.pricing.netTotalMinor / 100,
+      toMajor(l.pricing.netTotalMinor, cur),
       l.pricing.marginBps === null ? "" : l.pricing.marginBps / 100,
     ]),
   );
