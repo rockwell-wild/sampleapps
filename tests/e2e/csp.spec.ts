@@ -69,6 +69,39 @@ test.describe("enforced on every route", () => {
     });
   }
 
+  // Review finding P3-2: paths next to the app's own (unknown subpaths, a suffix, other letter case,
+  // the bare /api) are 404s or redirects, and each must still carry exactly one enforced policy.
+  const ODD_PATHS = [
+    "/no-such-page",
+    "/family-tree/x",
+    "/family-treeX",
+    "/FAMILY-TREE",
+    "/quote-to-cashX",
+    "/Quote-To-Cash",
+    "/quote-to-cash/no-such-page",
+    "/quote-to-cash/opengraph-image",
+    "/api-panel/x",
+    "/api-panelX",
+    "/API-PANEL",
+    "/api",
+    "/API/v1/session",
+    "/api/v1/no-such-endpoint",
+  ];
+  test("every route, and odd paths next to the app's own, carry exactly one policy", async ({
+    request,
+  }) => {
+    for (const path of [...PAGES, ...ODD_PATHS]) {
+      const res = await request.get(path, { maxRedirects: 0 });
+      const policies = res
+        .headersArray()
+        .filter((h) => h.name.toLowerCase() === "content-security-policy")
+        .flatMap((h) => h.value.split(/,(?=\s*default-src)/));
+      expect(policies.length, `${path} (${res.status()})`).toBe(1);
+      expect(policies[0], path).toMatch(/default-src '(self|none)'/);
+      expect(policies[0], path).toContain("frame-ancestors 'none'");
+    }
+  });
+
   test("API responses carry a policy too", async ({ request }) => {
     const res = await request.get("/api/v1/session");
     expect(res.headers()["content-security-policy"]).toContain("default-src 'none'");

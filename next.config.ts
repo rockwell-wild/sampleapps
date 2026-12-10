@@ -2,11 +2,14 @@ import type { NextConfig } from "next";
 import { apiCsp, cspHeaderName, familyTreeCsp, staticCsp } from "./lib/csp";
 
 /**
- * Content-Security-Policy is enforced on every route (policies in lib/csp.ts). Dynamic pages
- * (/quote-to-cash, /api-panel) get theirs from proxy.ts because it carries a per-request nonce; everything
- * else is set here. The sources below are disjoint, so no response ever carries two policies.
+ * Content-Security-Policy is enforced on every route (policies in lib/csp.ts). Every path starts with
+ * the static policy, and the rules after it replace it for their own paths: the API, the Family Tree,
+ * and the dynamic pages (/quote-to-cash, /api-panel), whose nonce policy proxy.ts sets per request and
+ * which replaces any policy set here. A baseline on every path, rather than an exclusion list, means a
+ * path next to the app's own (an unknown subpath, a suffix, other letter case) can never fall through
+ * with no policy: header rules here ignore letter case, the proxy matcher does not.
  */
-const STATIC_PAGES = "/((?!quote-to-cash|api-panel|api/|family-tree).*)";
+const ALL_PATHS = "/:path*";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -29,7 +32,7 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      { source: STATIC_PAGES, headers: [{ key: cspHeaderName(), value: staticCsp }] },
+      { source: ALL_PATHS, headers: [{ key: cspHeaderName(), value: staticCsp }] },
       { source: "/api/:path*", headers: [{ key: cspHeaderName(), value: apiCsp }] },
       {
         source: "/family-tree",
