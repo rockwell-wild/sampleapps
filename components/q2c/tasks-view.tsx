@@ -211,13 +211,13 @@ export function TasksView() {
           {t.source === "manual" ? (
             <input
               type="checkbox"
-              className="mt-1 size-4"
+              className="mt-0.5 size-5 shrink-0"
               checked={t.status === "done"}
               onChange={() => void toggle(t)}
               aria-label={`${t.status === "done" ? "Reopen" : "Mark done"}: ${t.title}`}
             />
           ) : (
-            <span className="mt-1 size-4 shrink-0" aria-hidden />
+            <span className="mt-0.5 size-5 shrink-0" aria-hidden />
           )}
           <span className={t.status === "done" ? "text-muted-foreground line-through" : undefined}>
             {t.source === "manual" ? (
