@@ -22,6 +22,15 @@ import { idPattern } from "@/lib/ids";
 import { SEQ, nextNumber } from "@/lib/data/sequence";
 import { paginate, pageParams } from "@/lib/data/page";
 import { orderSummary } from "@/lib/orders/summary";
+import {
+  linesAdded,
+  linesArranged,
+  linesEdited,
+  linesRemoved,
+  order as orderSchema,
+  orderSummaryPage,
+  pricePlan,
+} from "@/lib/api/responses/commerce";
 
 const now = () => new Date().toISOString();
 
@@ -29,6 +38,7 @@ export const listOrders = defineEndpoint({
   name: "orders.list",
   method: "GET",
   path: "/api/v1/orders",
+  output: orderSummaryPage,
   input: z.strictObject(pageParams),
   async run(ctx, input) {
     // Summaries: an order's lines can be hundreds of KB, so the list carries their count and net total
@@ -42,6 +52,7 @@ export const getOrder = defineEndpoint({
   name: "orders.get",
   method: "GET",
   path: "/api/v1/orders/:id",
+  output: orderSchema,
   async run(ctx) {
     const o = await getRecord<Order>(ctx, "order", ctx.params.id!);
     if (!o) throw notFound("Order");
@@ -53,6 +64,7 @@ export const createOrder = defineEndpoint({
   name: "orders.create",
   method: "POST",
   path: "/api/v1/orders",
+  output: orderSchema,
   input: z.strictObject({ accountId: z.string().regex(idPattern("acc")) }),
   async run(ctx, input) {
     const account = await getRecord<Account>(ctx, "account", input.accountId);
@@ -79,6 +91,7 @@ export const addOrderLine = defineEndpoint({
   name: "orders.addLine",
   method: "POST",
   path: "/api/v1/orders/:id/lines",
+  output: orderSchema,
   input: lineInputSchema,
   async run(ctx, input) {
     const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
@@ -105,6 +118,7 @@ export const adjustOrderLine = defineEndpoint({
   name: "orders.adjustLine",
   method: "PATCH",
   path: "/api/v1/orders/:id/lines/:lineId",
+  output: orderSchema,
   input: adjustSchema.extend({ rev: revField }),
   async run(ctx, { rev, ...input }) {
     const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
@@ -133,6 +147,7 @@ export const removeOrderLine = defineEndpoint({
   name: "orders.removeLine",
   method: "DELETE",
   path: "/api/v1/orders/:id/lines/:lineId",
+  output: orderSchema,
   async run(ctx) {
     const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
     if (!order) throw notFound("Order");
@@ -161,6 +176,7 @@ export const addOrderLinesBatch = defineEndpoint({
   name: "orders.addLinesBatch",
   method: "POST",
   path: "/api/v1/orders/:id/lines/batch",
+  output: linesAdded,
   input: z.strictObject({ lines: z.array(lineInputSchema).min(1).max(MAX_BATCH) }),
   async run(ctx, input) {
     const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
@@ -210,6 +226,7 @@ export const editOrderLinesBatch = defineEndpoint({
   name: "orders.editLinesBatch",
   method: "PATCH",
   path: "/api/v1/orders/:id/lines",
+  output: linesEdited,
   input: z.strictObject({
     edits: z.array(lineEdit).min(1).max(MAX_LINES_PER_ORDER),
     rev: revField,
@@ -256,6 +273,7 @@ export const removeOrderLinesBatch = defineEndpoint({
   name: "orders.removeLinesBatch",
   method: "POST",
   path: "/api/v1/orders/:id/lines/remove",
+  output: linesRemoved,
   input: z.strictObject({ lineIds: z.array(lineId).min(1).max(MAX_LINES_PER_ORDER) }),
   async run(ctx, input) {
     const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
@@ -282,6 +300,7 @@ export const arrangeOrderLines = defineEndpoint({
   name: "orders.arrange",
   method: "PATCH",
   path: "/api/v1/orders/:id/arrange",
+  output: linesArranged,
   input: z.strictObject({
     /** Every line id, in the new order. */
     order: z.array(lineId).min(1).max(MAX_LINES_PER_ORDER),
@@ -341,6 +360,7 @@ export const decideOrderApproval = defineEndpoint({
   name: "orders.approval",
   method: "POST",
   path: "/api/v1/orders/:id/approval",
+  output: orderSchema,
   input: z.strictObject({
     action: z.enum(["request", "approve", "reject"]),
     comment: z.string().trim().max(APPROVAL_COMMENT_MAX).optional(),
@@ -416,6 +436,7 @@ export const planOrderPricing = defineEndpoint({
   name: "orders.pricePlan",
   method: "POST",
   path: "/api/v1/orders/:id/price-plan",
+  output: pricePlan,
   input: planInput,
   async run(ctx, input) {
     const order = await getRecord<Order>(ctx, "order", ctx.params.id!);

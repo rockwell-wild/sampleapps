@@ -5,12 +5,17 @@ import { can } from "@/lib/access/enforce";
 import { markBlank } from "@/lib/seed/bootstrap";
 import { SESSION_TTL_SECONDS } from "@/lib/session/sign";
 import { markShared } from "@/lib/workspace";
+import { z } from "zod";
+import { ok } from "@/lib/api/responses/kit";
 
 /** GET /api/v1/session: confirms the anonymous session and reports its TTL. */
 export const getSession = defineEndpoint({
   name: "session.get",
   method: "GET",
   path: "/api/v1/session",
+  output: z.strictObject({
+    session: z.strictObject({ id: z.string(), ttlSeconds: z.number().int() }),
+  }),
   async run(ctx) {
     const meta = await ctx.store.hget(`s:${ctx.sid}:meta`, "createdAt");
     if (!meta) {
@@ -32,6 +37,7 @@ export const resetSession = defineEndpoint({
   name: "session.reset",
   method: "POST",
   path: "/api/v1/session/reset",
+  output: ok,
   async run(ctx) {
     // A shared workspace stays shared: the other devices see it go blank instead of losing the link.
     const shared = (await ctx.store.hget(`s:${ctx.sid}:meta`, "shared")) === "1";
