@@ -9,7 +9,7 @@ import { RecordForm } from "@/components/q2c/objects/record-form";
 import { useAccountNames } from "@/components/q2c/use-account-names";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { apiFetch } from "@/lib/api/client";
+import { apiFetch, apiFetchAll } from "@/lib/api/client";
 import {
   MAX_RECORDS_PER_OBJECT,
   displayValue,
@@ -30,7 +30,7 @@ export function ObjectList({ api }: { api: string }) {
       apiFetch<ObjectDef>(`/api/v1/objects/${api}`)
         .then((d) => {
           setDef(d);
-          return apiFetch<{ data: ObjectRecord[] }>(`/api/v1/objects/${d.id}/records`);
+          return apiFetchAll<ObjectRecord>(`/api/v1/objects/${d.id}/records`);
         })
         .then((r) => setRows(r.data))
         .catch((e: unknown) => setError(e instanceof Error ? e.message : "Could not load")),

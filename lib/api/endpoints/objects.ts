@@ -28,6 +28,7 @@ import {
   type ObjectDef,
   type ObjectRecord,
 } from "@/lib/objects/types";
+import { paginate, pageParams } from "@/lib/data/page";
 
 const now = () => new Date().toISOString();
 
@@ -245,14 +246,15 @@ export const listObjectRecords = defineEndpoint({
   name: "objects.records.list",
   method: "GET",
   path: "/api/v1/objects/:id/records",
-  async run(ctx) {
+  input: z.strictObject(pageParams),
+  async run(ctx, input) {
     const defs = await listRecords<ObjectDef>(ctx, "objdef");
     const def = defs.find((d) => d.id === ctx.params.id || d.api === ctx.params.id);
     if (!def) throw notFound("Object");
     const recs = (await listRecords<ObjectRecord>(ctx, "objrec")).filter(
       (r) => r.objectId === def.id,
     );
-    return json({ data: recs });
+    return json(paginate(recs, input));
   },
 });
 

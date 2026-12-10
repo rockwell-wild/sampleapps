@@ -50,7 +50,9 @@ describe("sample data", () => {
     const signed = orders.filter((o: any) => o.status === "active");
     expect(signed).toHaveLength(3);
     // JPY has no minor units: every amount is a whole number of yen and prices exactly
-    const jp = orders.find((o: any) => o.currency === "JPY");
+    const jpId = orders.find((o: any) => o.currency === "JPY").id;
+    const jp = (await call(ep.getOrder, "GET", `/api/v1/orders/${jpId}`, undefined, { id: jpId }))
+      .body;
     expect(jp.lines.every((l: any) => Number.isInteger(l.pricing.netTotalMinor))).toBe(true);
     const tasks = (await call(ep.listTasks, "GET", "/api/v1/tasks")).body.data;
     expect(tasks.some((t: any) => t.source === "manual" && t.title.includes("renewal"))).toBe(true);
@@ -78,7 +80,15 @@ describe("sample data", () => {
     const r = await call(ep.loadSample, "POST", "/api/v1/samples", { kind: "deals" });
     expect(r.status).toBe(201);
     const orders = (await call(ep.listOrders, "GET", "/api/v1/orders")).body.data;
-    const won = orders.filter((o: any) => o.status === "active");
+    const won = await Promise.all(
+      orders
+        .filter((o: any) => o.status === "active")
+        .map(
+          async (o: any) =>
+            (await call(ep.getOrder, "GET", `/api/v1/orders/${o.id}`, undefined, { id: o.id }))
+              .body,
+        ),
+    );
     expect(won).toHaveLength(6);
     // discounts are recorded on the won lines and grow with deal size
     const pinecrest = won

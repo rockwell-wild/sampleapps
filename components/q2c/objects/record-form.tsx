@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
-import { ApiClientError, apiFetch } from "@/lib/api/client";
+import { ApiClientError, apiFetch, apiFetchAll } from "@/lib/api/client";
 import type { Account } from "@/lib/accounts/schema";
 import type { FieldValue, ObjectDef, ObjectRecord } from "@/lib/objects/types";
 
@@ -30,7 +30,7 @@ export function RecordForm({
   useEffect(() => {
     if (!needsAccounts) return;
     let off = false;
-    apiFetch<{ data: Account[] }>("/api/v1/accounts")
+    apiFetchAll<Account>("/api/v1/accounts")
       .then((r) => !off && setAccounts(r.data))
       .catch(() => undefined);
     return () => {

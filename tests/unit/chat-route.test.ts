@@ -58,6 +58,10 @@ const send = async (
 };
 const turn = async (message: string, over = {}) => readChunks(await send(message, over));
 
+/** The full order (the list returns summaries without lines). */
+const fullOrder = async (id: string) =>
+  (await api(ep.getOrder, "GET", `/api/v1/orders/${id}`, undefined, { id })).body;
+
 async function api(
   endpoint: Parameters<typeof toRoute>[0],
   method: string,
@@ -214,7 +218,7 @@ describe("tools, streaming and server-held history", () => {
       status: 201,
       source: "chatbot",
     });
-    expect(log.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(log!.id).toMatch(/^[0-9a-f-]{36}$/);
     // transient: not stored in the conversation
     const hist = (await api(ep.chatHistory, "GET", "/api/v1/chat/history")).body.messages;
     expect(JSON.stringify(hist)).not.toContain("data-apilog");
@@ -481,8 +485,8 @@ describe("confirmation is enforced by the server, never by the model", () => {
     expect(ask.pending).toMatchObject({ kind: "adjust_pricing" });
     expect(ask.pending.facts.join(" ")).toContain("1 of 1 lines");
     const list = async () =>
-      (await api(ep.listOrders, "GET", "/api/v1/orders")).body.data[0].lines[0].pricing
-        .netTotalMinor as number;
+      (await fullOrder((await api(ep.listOrders, "GET", "/api/v1/orders")).body.data[0].id))
+        .lines[0].pricing.netTotalMinor as number;
     const before = await list();
     const r = await decide(ask.pending.actionId, "confirm");
     expect(r.body.action.status).toBe("confirmed");
@@ -501,7 +505,9 @@ describe("confirmation is enforced by the server, never by the model", () => {
     ]);
     expect(out.data.configuration).toMatch(/180 centimetre graphite top, navy frame/);
     expect(out.data.configuration).toMatch(/an office chair and a desk mat/);
-    const lines = (await api(ep.listOrders, "GET", "/api/v1/orders")).body.data[0].lines;
+    const lines = (
+      await fullOrder((await api(ep.listOrders, "GET", "/api/v1/orders")).body.data[0].id)
+    ).lines;
     expect(lines).toHaveLength(3);
     expect(lines.every((l: any) => l.adjust === undefined)).toBe(true);
     // The chair follows the desk frame.

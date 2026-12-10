@@ -1,5 +1,6 @@
 "use client";
 
+import type { OrderSummary } from "@/lib/orders/summary";
 import { LoadExamples } from "@/components/q2c/load-examples";
 import { userName } from "@/lib/access/model";
 import { useAccess } from "@/components/q2c/access/use-access";
@@ -13,12 +14,10 @@ import { DataList, type BulkAction, type Column } from "@/components/q2c/data-li
 import { currencyFirstKey } from "@/lib/accounts/order";
 import { Button } from "@/components/ui/button";
 import type { Account } from "@/lib/accounts/schema";
-import { ApiClientError, apiFetch } from "@/lib/api/client";
+import { ApiClientError, apiFetch, apiFetchAll } from "@/lib/api/client";
 import type { Contract } from "@/lib/contracts/types";
 import { formatMoney, toUsdMinor } from "@/lib/money";
-import type { Order } from "@/lib/orders/types";
 import { setStoredAccountId } from "@/lib/q2c/current-account";
-import { orderNet } from "@/lib/orders/totals";
 
 interface Row extends Account {
   orders: number;
@@ -36,9 +35,9 @@ export function AccountsList() {
   const load = useCallback(
     () =>
       Promise.all([
-        apiFetch<{ data: Account[] }>("/api/v1/accounts"),
-        apiFetch<{ data: Order[] }>("/api/v1/orders"),
-        apiFetch<{ data: Contract[] }>("/api/v1/contracts"),
+        apiFetchAll<Account>("/api/v1/accounts"),
+        apiFetchAll<OrderSummary>("/api/v1/orders"),
+        apiFetchAll<Contract>("/api/v1/contracts"),
       ])
         .then(([a, o, c]) =>
           setRows(
@@ -51,7 +50,7 @@ export function AccountsList() {
                   .length,
                 wonUsd: mine
                   .filter((x) => x.contractId)
-                  .reduce((s, x) => s + toUsdMinor(orderNet(x), x.currency), 0),
+                  .reduce((s, x) => s + toUsdMinor(x.netMinor, x.currency), 0),
               };
             }),
           ),

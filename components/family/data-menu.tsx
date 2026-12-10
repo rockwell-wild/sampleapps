@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { BookOpenCheck, Download, FileUp, Printer, RotateCcw, Undo2 } from "lucide-react";
+import { BookOpenCheck, Download, FileUp, Printer, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import {
@@ -29,8 +29,7 @@ export function DataMenu({
   const focusId = useFamily((s) => s.focusId);
   const mode = useFamily((s) => s.mode);
   const collapsed = useFamily((s) => s.collapsed);
-  const canUndo = useFamily((s) => s.history.length > 0);
-  const { undo, replaceTree, loadSample, startEmpty, setNotice } = useFamily.getState();
+  const { replaceTree, loadSample, startEmpty, setNotice } = useFamily.getState();
   const fileRef = useRef<HTMLInputElement>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
   const [busy, setBusy] = useState(false);
@@ -147,9 +146,6 @@ export function DataMenu({
       >
         <Printer className="size-4" aria-hidden="true" /> Print / PDF
       </Button>
-      <Button type="button" variant="outline" size="sm" disabled={!canUndo} onClick={undo}>
-        <Undo2 className="size-4" aria-hidden="true" /> Undo
-      </Button>
       <Button
         type="button"
         variant="outline"
@@ -209,7 +205,12 @@ export function DataMenu({
                 type="button"
                 data-testid="confirm-import"
                 onClick={() => {
-                  replaceTree(report.tree);
+                  const n = Object.keys(report.tree.people).length;
+                  replaceTree(
+                    report.tree,
+                    undefined,
+                    `Imported ${n} ${n === 1 ? "person" : "people"}`,
+                  );
                   setReport(null);
                 }}
               >

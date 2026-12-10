@@ -21,6 +21,7 @@ import {
   PRIORITIES,
   type Obligation,
 } from "@/lib/obligations/types";
+import { paginate, pageParams } from "@/lib/data/page";
 
 export const isoDate = z
   .string()
@@ -49,6 +50,7 @@ export const listObligations = defineEndpoint({
   input: z.strictObject({
     kind: z.enum(LINK_KINDS).optional(),
     id: z.string().regex(idPattern).optional(),
+    ...pageParams,
   }),
   async run(ctx, input) {
     const today = todayIso();
@@ -56,7 +58,12 @@ export const listObligations = defineEndpoint({
     let all = await listRecords<Obligation>(ctx, "obligation");
     if (input.kind && input.id)
       all = all.filter((o) => o.link?.kind === input.kind && o.link?.id === input.id);
-    return json({ data: await Promise.all(all.map((o) => obligationView(ctx, o, today))), today });
+    const page = paginate(all, input);
+    return json({
+      ...page,
+      data: await Promise.all(page.data.map((o) => obligationView(ctx, o, today))),
+      today,
+    });
   },
 });
 
