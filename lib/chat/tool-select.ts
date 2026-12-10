@@ -16,7 +16,7 @@ const GROUPS: Record<string, { words: RegExp; tools: string[] }> = {
   },
   order: {
     words:
-      /\b(orders?|lines?|quantit\w*|add|seats?|terms?|months?|years?|discount\w*|negotiat\w*)\b/i,
+      /\b(orders?|lines?|quantit\w*|add|seats?|terms?|months?|years?|discount\w*|negotiat\w*|group\w*|ungroup\w*|reorder\w*|rearrange\w*)\b/i,
     tools: [
       "get_order",
       "create_order",
@@ -24,6 +24,7 @@ const GROUPS: Record<string, { words: RegExp; tools: string[] }> = {
       "price_line",
       "search_catalog",
       "adjust_order_pricing",
+      "arrange_order_lines",
     ],
   },
   contract: {
@@ -97,6 +98,7 @@ export const KEYWORD_ONLY = [
   "create_custom_object",
   "add_object_record",
   "change_owner",
+  "arrange_order_lines",
 ];
 
 /** Always available and small. */
