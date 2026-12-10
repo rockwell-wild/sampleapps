@@ -1,5 +1,8 @@
 import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
+import { ownVisitor } from "./visitor";
+
+ownVisitor(test);
 
 async function axe(page: Page) {
   const r = await new AxeBuilder({ page })

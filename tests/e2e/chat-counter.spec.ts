@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ownVisitor } from "./visitor";
+
+ownVisitor(test);
 
 const left = async (p: Page) => {
   const t = (await p.getByTestId("chat-left").textContent()) ?? "";

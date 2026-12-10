@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ownVisitor } from "./visitor";
+
+ownVisitor(test);
 
 /** True when the element or one of its ancestors is inert. */
 const inert = (page: Page, selector: string) =>
