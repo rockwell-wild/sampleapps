@@ -33,7 +33,7 @@ if (args.help) {
 }
 const r = spawnSync(
   "npx",
-  ["vitest", "run", "--config", "vitest.evals.config.ts", "--reporter=dot", "--silent=false"],
+  ["vitest", "run", "--config", "vitest.dealdesk-evals.config.ts", "--reporter=dot", "--silent=false"],
   { stdio: "inherit", env: { ...process.env, EVAL_ARGS: JSON.stringify(args) } },
 );
 process.exit(r.status ?? 1);

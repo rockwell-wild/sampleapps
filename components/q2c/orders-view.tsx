@@ -1,5 +1,6 @@
 "use client";
 
+import type { OrderSummary } from "@/lib/orders/summary";
 import { LoadExamples } from "@/components/q2c/load-examples";
 import { userName } from "@/lib/access/model";
 import { useAccess } from "@/components/q2c/access/use-access";
@@ -10,10 +11,9 @@ import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { deleteMany } from "@/components/q2c/bulk-delete";
 import { DataList, type BulkAction, type Column } from "@/components/q2c/data-list";
 import { useAccountNames } from "@/components/q2c/use-account-names";
-import { apiFetch } from "@/lib/api/client";
+import { apiFetchAll } from "@/lib/api/client";
 import { formatMoney, toUsdMinor } from "@/lib/money";
 import type { Order } from "@/lib/orders/types";
-import { orderNet } from "@/lib/orders/totals";
 import { ListStatus } from "@/components/q2c/list-status";
 import { Button } from "@/components/ui/button";
 import { useChatUi } from "@/lib/chat/ui-store";
@@ -21,18 +21,18 @@ import { FileText } from "lucide-react";
 
 export function OrdersView() {
   const { can, access } = useAccess();
-  const [orders, setOrders] = useState<Order[] | null>(null);
+  const [orders, setOrders] = useState<OrderSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const names = useAccountNames();
   const load = () =>
-    apiFetch<{ data: Order[] }>("/api/v1/orders")
+    apiFetchAll<OrderSummary>("/api/v1/orders")
       .then((r) => setOrders(r.data))
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load orders"));
   useEffect(() => {
     void load();
   }, []);
 
-  const bulk: BulkAction<Order>[] = [
+  const bulk: BulkAction<OrderSummary>[] = [
     {
       id: "delete",
       label: "Delete drafts",
@@ -52,11 +52,11 @@ export function OrdersView() {
   const byCurrency = new Map<string, { count: number; net: number }>();
   for (const o of orders ?? []) {
     const e = byCurrency.get(o.currency) ?? { count: 0, net: 0 };
-    byCurrency.set(o.currency, { count: e.count + 1, net: e.net + orderNet(o) });
+    byCurrency.set(o.currency, { count: e.count + 1, net: e.net + o.netMinor });
   }
-  const usdEquivalent = (orders ?? []).reduce((a, o) => a + toUsdMinor(orderNet(o), o.currency), 0);
+  const usdEquivalent = (orders ?? []).reduce((a, o) => a + toUsdMinor(o.netMinor, o.currency), 0);
 
-  const columns: Column<Order>[] = [
+  const columns: Column<OrderSummary>[] = [
     {
       id: "number",
       header: "Order",
@@ -83,16 +83,16 @@ export function OrdersView() {
       id: "lines",
       header: "Lines",
       align: "right",
-      sort: (o) => o.lines.length,
-      cell: (o) => o.lines.length,
+      sort: (o) => o.lineCount,
+      cell: (o) => o.lineCount,
     },
     {
       id: "total",
       header: "Net total",
       align: "right",
-      sort: (o) => toUsdMinor(orderNet(o), o.currency),
-      text: (o) => formatMoney(orderNet(o), o.currency),
-      cell: (o) => formatMoney(orderNet(o), o.currency),
+      sort: (o) => toUsdMinor(o.netMinor, o.currency),
+      text: (o) => formatMoney(o.netMinor, o.currency),
+      cell: (o) => formatMoney(o.netMinor, o.currency),
     },
     {
       id: "currency",

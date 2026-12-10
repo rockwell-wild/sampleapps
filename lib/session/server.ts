@@ -3,6 +3,8 @@ import { sessionSecret } from "@/lib/env";
 import {
   DEVICE_COOKIE,
   DEVICE_ID_RE,
+  LEGACY_DEVICE_COOKIE,
+  LEGACY_SESSION_COOKIE,
   SESSION_COOKIE,
   SESSION_TTL_SECONDS,
   signSessionId,
@@ -45,11 +47,16 @@ export interface ResolvedSession {
 export async function resolveSession(req: Request): Promise<ResolvedSession | null> {
   const secret = sessionSecret();
   if (!secret) return null;
-  const fromCookie = await verifySessionCookie(
-    readCookie(req.headers.get("cookie"), SESSION_COOKIE),
-    secret,
-  );
-  const dc = readCookie(req.headers.get("cookie"), DEVICE_COOKIE);
+  const header = req.headers.get("cookie");
+  // The prefixed name first; the bare one only while browsers still carry it (the proxy replaces it).
+  const fromCookie =
+    (await verifySessionCookie(readCookie(header, SESSION_COOKIE), secret)) ??
+    (SESSION_COOKIE !== LEGACY_SESSION_COOKIE
+      ? await verifySessionCookie(readCookie(header, LEGACY_SESSION_COOKIE), secret)
+      : null);
+  const dc =
+    readCookie(header, DEVICE_COOKIE) ??
+    (DEVICE_COOKIE !== LEGACY_DEVICE_COOKIE ? readCookie(header, LEGACY_DEVICE_COOKIE) : undefined);
   const dm = req.headers.get("x-did-new");
   const did = dc && DEVICE_ID_RE.test(dc) ? dc : dm && DEVICE_ID_RE.test(dm) ? dm : "";
   if (fromCookie) return { sid: fromCookie, isNew: false, did };

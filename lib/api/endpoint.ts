@@ -3,15 +3,22 @@ import { z } from "zod";
 import { consume, type LimitResult } from "@/lib/rate-limit";
 import { BODY_LIMITS, type PolicyName } from "@/lib/rate-limit/policies";
 import { getStore, NotConfiguredError, type Store } from "@/lib/store";
-import { resolveSession } from "@/lib/session/server";
+import { resolveSession, sessionCookieHeader } from "@/lib/session/server";
 import { sessionSecret } from "@/lib/env";
 import { authorize } from "@/lib/access/enforce";
 import { ensureBootstrapped } from "@/lib/seed/bootstrap";
 import { markWrite } from "@/lib/workspace";
 import { ApiError } from "./errors";
+import { claimKey, readIdempotencyKey, settleKey } from "./idempotency";
 import { assertJsonContentType, assertSameOrigin } from "./request-guard";
 import { requestIdFrom } from "./request-id";
-import { HEADER_REQUEST_ID, type ApiErrorBody, type ApiLogEvent, type ApiSource } from "./types";
+import {
+  HEADER_IDEMPOTENT_REPLAYED,
+  HEADER_REQUEST_ID,
+  type ApiErrorBody,
+  type ApiLogEvent,
+  type ApiSource,
+} from "./types";
 
 export interface HandlerCtx {
   requestId: string;
@@ -42,8 +49,8 @@ export interface HandlerCtx {
 export interface HandlerResult<T = unknown> {
   status: number;
   body: T;
-  /** Raw Set-Cookie header values (used only when a device moves to another workspace). */
-  cookies?: string[];
+  /** The workspace this browser moves to (join, leave): the route sets its session cookie. */
+  moveTo?: string;
 }
 
 export const json = <T>(body: T, status = 200): HandlerResult<T> => ({ status, body });
@@ -151,6 +158,13 @@ export function tooMany(policy: PolicyName, r: LimitResult): ApiError {
 }
 
 /* ------------------------------ route adapter ----------------------------- */
+
+/** The session cookie that moves this browser to another workspace. */
+async function moveCookies(sid: string): Promise<string[]> {
+  const cookie = await sessionCookieHeader(sid);
+  if (!cookie) throw new NotConfiguredError("SESSION_SECRET");
+  return [cookie];
+}
 
 export type RouteCtx = { params?: Promise<Record<string, string | string[]>> };
 
@@ -273,10 +287,33 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
       };
       if (def.name !== "session.reset") await ensureBootstrapped(ctx);
       await authorize(ctx, def.name);
-      const result = await def.run(ctx, input as never);
+
+      // A retry that carries the key of a request that already succeeded gets that response back.
+      const idemKey = isWrite ? readIdempotencyKey(req.headers) : null;
+      const claimed = idemKey ? await claimKey(ctx, def.name, idemKey, { params, input }) : null;
+      if (claimed && "replay" in claimed) {
+        const cookies = claimed.moveTo ? await moveCookies(claimed.moveTo) : [];
+        return respond(
+          claimed.replay.status,
+          claimed.replay.body,
+          { [HEADER_IDEMPOTENT_REPLAYED]: "true" },
+          cookies,
+        );
+      }
+      const claim = claimed?.claim;
+
+      let result: HandlerResult<O>;
+      try {
+        result = await def.run(ctx, input as never);
+      } catch (err) {
+        if (claim) await settleKey(ctx, claim, null).catch(() => {});
+        throw err;
+      }
+      if (claim) await settleKey(ctx, claim, result);
       if (isWrite && result.status < 400 && !def.name.startsWith("workspace."))
         await markWrite(ctx).catch(() => {});
-      return respond(result.status, result.body, {}, result.cookies);
+      const cookies = result.moveTo ? await moveCookies(result.moveTo) : [];
+      return respond(result.status, result.body, {}, cookies);
     } catch (err) {
       if (err instanceof ApiError) {
         const body: ApiErrorBody = {
@@ -337,6 +374,12 @@ export async function invoke<S extends z.ZodType | undefined, O>(
     result = await def.run(full, input as never);
     if (def.method !== "GET" && result.status < 400) await markWrite(full).catch(() => {});
   } catch (err) {
+    if (!(err instanceof ApiError))
+      // Same rule as the HTTP path: the error class, message and request id, never the input.
+      console.error(`[api] ${def.name} failed (in-process)`, {
+        requestId: ctx.requestId,
+        error: err instanceof Error ? `${err.name}: ${err.message}` : "unknown",
+      });
     const e = err instanceof ApiError ? err : new ApiError(500, "internal_error", "Internal error");
     result = {
       status: e.status,

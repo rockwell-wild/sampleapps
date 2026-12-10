@@ -15,6 +15,7 @@ import { priceProductById } from "@/lib/pricing";
 import { fictionalAuditBlock } from "@/lib/signing/audit";
 import type { Selection } from "@/lib/rules";
 import type {} from "@/lib/tasks/types";
+import { SEQ, nextNumber } from "@/lib/data/sequence";
 
 export interface LineSpec {
   productId: string;
@@ -178,3 +179,8 @@ export async function seedSignedOrder(
 }
 
 export const pad = (n: number) => String(n).padStart(4, "0");
+
+/** The next order and contract numbers, for an example deal that is signed. */
+export async function dealNumbers(ctx: HandlerCtx): Promise<{ order: string; contract: string }> {
+  return { order: await nextNumber(ctx, SEQ.order), contract: await nextNumber(ctx, SEQ.contract) };
+}

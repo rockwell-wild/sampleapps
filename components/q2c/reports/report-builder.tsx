@@ -1,13 +1,10 @@
 "use client";
 
-import { LoadExamples } from "@/components/q2c/load-examples";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Download, LayoutDashboard, Plus, Save, SaveAll, Trash2, X } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
 import { SortableList } from "@/components/ui/sortable-list";
 import { apiFetch } from "@/lib/api/client";
@@ -15,248 +12,38 @@ import { downloadCsv } from "@/lib/download";
 import { DEFAULT_COLUMNS } from "@/lib/reports/catalog";
 import { drillFilters } from "@/lib/reports/engine";
 import { resultCsv, resultSheet } from "@/lib/reports/export";
-import { formatDateLike } from "@/lib/reports/format";
 import {
-  BUCKETS,
   CHARTS,
-  COMPONENT_TYPES,
-  DATE_OP_LABEL,
   FORMATS,
   FUNCS,
   MAX_COLUMNS,
   MAX_FILTERS,
   MAX_MEASURES,
-  NO_VALUE_OPS,
-  OPS,
   OPS_BY_KIND,
   RANGES,
   type Bucket,
   type Chart,
-  type ComponentType,
   type FieldMeta,
-  type Filter,
   type Format,
-  type GroupSpec,
   type Measure,
-  type Op,
   type Range,
   type ReportDef,
   type ReportResult,
-  type SourceMeta,
 } from "@/lib/reports/types";
 import { validateReport } from "@/lib/reports/validate";
 import { buildXlsx, XLSX_MIME } from "@/lib/xlsx";
-import { BarsChart, ChartFrame, FunnelBars, PlotChart } from "./report-chart";
-import { RowsTable, SummaryTable } from "./result-table";
-
-type Source = SourceMeta & { options: Record<string, string[]>; records: number };
-type Loaded = ReportDef & { id?: string; standard?: boolean };
-
-const DEF_KEYS: (keyof ReportDef)[] = [
-  "name",
-  "description",
-  "folder",
-  "source",
-  "format",
-  "columns",
-  "filters",
-  "logic",
-  "dateField",
-  "range",
-  "groups",
-  "colGroup",
-  "measures",
-  "detail",
-  "sort",
-  "limit",
-  "chart",
-];
-const toDef = (x: Loaded): ReportDef =>
-  Object.fromEntries(DEF_KEYS.map((k) => [k, x[k]])) as unknown as ReportDef;
-
-function blank(meta: Source): ReportDef {
-  return {
-    name: `New ${meta.label.toLowerCase()} report`,
-    description: "",
-    folder: "My reports",
-    source: meta.id,
-    format: "tabular",
-    columns: [],
-    filters: [],
-    logic: "all",
-    dateField: meta.dateField,
-    range: "all",
-    groups: [],
-    colGroup: null,
-    measures: [{ fn: "count" }],
-    detail: false,
-    sort: null,
-    limit: 50,
-    chart: { type: "bar", measure: 0 },
-  };
-}
-
-const groupable = (f: FieldMeta) => f.kind === "text" || f.kind === "date";
-const summable = (f: FieldMeta) =>
-  f.kind === "number" || f.kind === "money" || f.kind === "percent";
-const opLabel = (op: Op, kind: FieldMeta["kind"]) =>
-  (kind === "date" && DATE_OP_LABEL[op]) || OPS[op];
-
-function GroupPicker({
-  id,
-  label,
-  fields,
-  value,
-  onChange,
-  optional,
-}: {
-  id: string;
-  label: string;
-  fields: FieldMeta[];
-  value: GroupSpec | null;
-  onChange: (g: GroupSpec | null) => void;
-  optional?: boolean;
-}) {
-  const kind = fields.find((f) => f.id === value?.field)?.kind;
-  return (
-    <div className="grid grid-cols-[1fr_auto] gap-2">
-      <Field id={id} label={label}>
-        {(p) => (
-          <Select
-            {...p}
-            value={value?.field ?? ""}
-            onChange={(e) => {
-              const f = fields.find((x) => x.id === e.target.value);
-              onChange(f ? { field: f.id, bucket: f.kind === "date" ? "month" : undefined } : null);
-            }}
-          >
-            {optional ? <option value="">(none)</option> : <option value="">Choose a field</option>}
-            {fields.filter(groupable).map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.label}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
-      {kind === "date" && value ? (
-        <Field id={`${id}-bucket`} label="By">
-          {(p) => (
-            <Select
-              {...p}
-              value={value.bucket ?? "month"}
-              onChange={(e) => onChange({ ...value, bucket: e.target.value as Bucket })}
-            >
-              {Object.entries(BUCKETS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-      ) : null}
-    </div>
-  );
-}
-
-function FilterRow({
-  i,
-  f,
-  src,
-  onChange,
-  onRemove,
-}: {
-  i: number;
-  f: Filter;
-  src: Source;
-  onChange: (f: Filter) => void;
-  onRemove: () => void;
-}) {
-  const fld = src.fields.find((x) => x.id === f.field) ?? src.fields[0]!;
-  const ops = OPS_BY_KIND[fld.kind];
-  const choices = src.options[fld.id];
-  const n = i + 1;
-  const bare = NO_VALUE_OPS.includes(f.op);
-  const input = (value: string, set: (v: string) => void, label: string) =>
-    choices && (f.op === "eq" || f.op === "neq") ? (
-      <Select aria-label={label} value={value} onChange={(e) => set(e.target.value)}>
-        <option value="">Choose…</option>
-        {choices.map((c) => (
-          <option key={c} value={c}>
-            {c}
-          </option>
-        ))}
-      </Select>
-    ) : (
-      <Input
-        aria-label={label}
-        value={value}
-        type={fld.kind === "date" ? "date" : fld.kind === "text" ? "text" : "number"}
-        step="any"
-        maxLength={100}
-        onChange={(e) => set(e.target.value)}
-      />
-    );
-  return (
-    <li className="grid gap-2 rounded-xl border border-border p-2">
-      <div className="grid grid-cols-[1fr_auto] gap-2">
-        <Select
-          aria-label={`Filter ${n} field`}
-          value={fld.id}
-          onChange={(e) => {
-            const nf = src.fields.find((x) => x.id === e.target.value)!;
-            onChange({ field: nf.id, op: OPS_BY_KIND[nf.kind][0]!, value: "" });
-          }}
-        >
-          {src.fields.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.label}
-            </option>
-          ))}
-        </Select>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="px-2"
-          aria-label={`Remove filter ${n}`}
-          onClick={onRemove}
-        >
-          <X aria-hidden className="size-4" />
-        </Button>
-      </div>
-      <Select
-        aria-label={`Filter ${n} operator`}
-        value={f.op}
-        onChange={(e) => onChange({ ...f, op: e.target.value as Op, value2: undefined })}
-      >
-        {ops.map((o) => (
-          <option key={o} value={o}>
-            {opLabel(o, fld.kind)}
-          </option>
-        ))}
-      </Select>
-      {bare ? null : input(f.value, (v) => onChange({ ...f, value: v }), `Filter ${n} value`)}
-      {f.op === "between"
-        ? input(f.value2 ?? "", (v) => onChange({ ...f, value2: v }), `Filter ${n} upper value`)
-        : null}
-      {fld.kind === "money" || fld.kind === "percent" ? (
-        <p className="text-xs text-muted-foreground">
-          {fld.kind === "money" ? "In US dollars." : "In percent."}
-        </p>
-      ) : null}
-    </li>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="grid gap-3 border-b border-border pb-4 last:border-b-0">
-      <h2 className="text-sm font-semibold">{title}</h2>
-      {children}
-    </section>
-  );
-}
+import { SaveAsDialog, PinDialog } from "./report-dialogs";
+import {
+  blank,
+  fixBucket,
+  groupable,
+  summable,
+  toDef,
+  type Loaded,
+  type Source,
+} from "./report-draft";
+import { FilterRow, GroupPicker, Section } from "./report-fields";
+import { ResultsPane } from "./results-pane";
 
 export function ReportBuilder({
   id,
@@ -446,8 +233,6 @@ export function ReportBuilder({
     URL.revokeObjectURL(a.href);
   }
 
-  const chartType = def.chart.type;
-  const r = shown?.r;
   return (
     <>
       <Breadcrumbs
@@ -943,90 +728,20 @@ export function ReportBuilder({
           ) : null}
         </div>
 
-        <div
-          className="min-w-0 rounded-2xl border border-border bg-card p-4"
-          data-testid="report-preview"
-        >
-          {problem ? (
-            <p role="alert" className="text-sm text-danger" data-testid="report-problem">
-              {problem}
-            </p>
-          ) : runError ? (
-            <p role="alert" className="text-sm text-danger">
-              {runError}
-            </p>
-          ) : null}
-          {drillList.length ? (
-            <p className="mb-3 flex flex-wrap items-center gap-2 text-sm" data-testid="drill-chip">
-              <span className="rounded-full bg-muted px-3 py-1">
-                Showing {fieldLabel(def.groups[0]!.field)}:{" "}
-                {fields.find((f) => f.id === def.groups[0]!.field)?.kind === "date"
-                  ? formatDateLike(drillKey ?? "")
-                  : drillKey}
-              </span>
-              <Button size="sm" variant="ghost" onClick={() => setDrillKey(null)}>
-                Show all groups
-              </Button>
-            </p>
-          ) : null}
-          {!r && !problem && !runError ? (
-            <p role="status" className="text-muted-foreground">
-              Running…
-            </p>
-          ) : null}
-          {src?.fields.some((f) => f.id === "owner") ? (
-            <label className="mb-2 flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="size-4"
-                checked={mineOnly}
-                onChange={(e) => setMineOnly(e.target.checked)}
-                data-testid="mine-only"
-              />
-              Only my records
-            </label>
-          ) : null}
-          {r ? (
-            <>
-              <p className="mb-3 text-sm text-muted-foreground" data-testid="report-count">
-                <strong className="text-foreground">{r.matched.toLocaleString("en-US")}</strong>{" "}
-                record{r.matched === 1 ? "" : "s"}
-                {r.truncated ? `, showing the first ${def.limit}` : ""}
-                {shown
-                  ? `, as of ${new Date(shown.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`
-                  : ""}
-              </p>
-              {r.matched === 0 && def.filters.length === 0 && !mineOnly ? (
-                <div className="mb-3">
-                  <LoadExamples lead="This report type has no records yet." />
-                </div>
-              ) : null}
-              {grouped && chartType !== "none" && r.chart.categories.length ? (
-                <div className="mb-4" data-testid="report-chart">
-                  {chartType === "bar" ? (
-                    <BarsChart c={r.chart} />
-                  ) : chartType === "funnel" ? (
-                    <FunnelBars c={r.chart} />
-                  ) : (
-                    <ChartFrame title={def.name} c={r.chart}>
-                      <PlotChart type={chartType} c={r.chart} height={260} />
-                    </ChartFrame>
-                  )}
-                </div>
-              ) : null}
-              {r.format === "tabular" || (!r.groups.length && !r.matrix) ? (
-                <RowsTable cols={r.columns} rows={r.rows} caption={def.name} />
-              ) : (
-                <SummaryTable
-                  result={r}
-                  caption={def.name}
-                  onDrill={(k) => setDrillKey(k)}
-                  select={{ title: def.name, testId: "report-bulk", groupLabel }}
-                />
-              )}
-            </>
-          ) : null}
-        </div>
+        <ResultsPane
+          def={def}
+          fields={fields}
+          problem={problem}
+          runError={runError}
+          drilling={drillList.length > 0}
+          drillKey={drillKey}
+          onClearDrill={() => setDrillKey(null)}
+          onDrill={(k) => setDrillKey(k)}
+          shown={shown}
+          mineOnly={mineOnly}
+          onMineOnly={setMineOnly}
+          groupLabel={groupLabel}
+        />
       </div>
 
       <SaveAsDialog
@@ -1037,185 +752,5 @@ export function ReportBuilder({
       />
       <PinDialog open={dialog === "pin"} reportId={id} def={def} onClose={() => setDialog(null)} />
     </>
-  );
-}
-
-const fixBucket = (g: GroupSpec, fields: FieldMeta[]): GroupSpec => ({
-  field: g.field,
-  bucket: fields.find((f) => f.id === g.field)?.kind === "date" ? (g.bucket ?? "month") : undefined,
-});
-
-function SaveAsDialog({
-  open,
-  initial,
-  onClose,
-  onSave,
-}: {
-  open: boolean;
-  initial: string;
-  onClose: () => void;
-  onSave: (name: string) => void;
-}) {
-  const [name, setName] = useState(initial);
-  return (
-    <Dialog open={open} onClose={onClose} title="Save report as">
-      <Field id="sa-name" label="Report name">
-        {(p) => (
-          <Input {...p} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
-        )}
-      </Field>
-      <div className="flex justify-end gap-2">
-        <Button variant="outline" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button disabled={!name.trim()} onClick={() => onSave(name.trim())}>
-          Save report
-        </Button>
-      </div>
-    </Dialog>
-  );
-}
-
-interface DashItem {
-  id: string;
-  standard: boolean;
-  name: string;
-}
-
-function PinDialog({
-  open,
-  reportId,
-  def,
-  onClose,
-}: {
-  open: boolean;
-  reportId: string;
-  def: ReportDef;
-  onClose: () => void;
-}) {
-  const [dashes, setDashes] = useState<DashItem[]>([]);
-  const [target, setTarget] = useState("new");
-  const grouped = def.format !== "tabular" && def.groups.length > 0;
-  const [type, setType] = useState<ComponentType>(
-    grouped ? (def.chart.type === "none" ? "bar" : (def.chart.type as ComponentType)) : "metric",
-  );
-  const [measure, setMeasure] = useState(0);
-  const [msg, setMsg] = useState<{ id: string; text: string } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    let off = false;
-    apiFetch<{ data: DashItem[] }>("/api/v1/dashboards")
-      .then((r) => !off && setDashes(r.data.filter((d) => !d.standard)))
-      .catch(() => undefined);
-    return () => {
-      off = true;
-    };
-  }, [open]);
-
-  async function pin() {
-    setErr(null);
-    const comp = {
-      id: `c${Date.now().toString(36)}`,
-      title: def.name.slice(0, 60),
-      reportId,
-      type,
-      measure,
-      width: (type === "metric" || type === "gauge" ? 1 : 2) as 1 | 2,
-      goal: type === "gauge" ? 100 : null,
-    };
-    try {
-      if (target === "new") {
-        const made = await apiFetch<{ id: string }>("/api/v1/dashboards", {
-          method: "POST",
-          body: {
-            name: "My dashboard",
-            description: "",
-            filters: ["industry"],
-            components: [comp],
-          },
-        });
-        setMsg({ id: made.id, text: "Added to a new dashboard." });
-      } else {
-        const cur = await apiFetch<{ components: unknown[] }>(`/api/v1/dashboards/${target}`);
-        await apiFetch(`/api/v1/dashboards/${target}`, {
-          method: "PATCH",
-          body: { components: [...cur.components, comp] },
-        });
-        setMsg({ id: target, text: "Added to the dashboard." });
-      }
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "Could not add it");
-    }
-  }
-  const types: ComponentType[] = grouped
-    ? ["metric", "gauge", "bar", "column", "line", "donut", "funnel", "table"]
-    : ["metric", "gauge", "table"];
-  return (
-    <Dialog open={open} onClose={onClose} title="Add to dashboard">
-      {msg ? (
-        <p role="status">
-          {msg.text}{" "}
-          <Link className="text-link underline" href={`/quote-to-cash?d=${msg.id}`}>
-            Open the dashboard
-          </Link>
-        </p>
-      ) : (
-        <div className="grid gap-3">
-          <Field id="pin-dash" label="Dashboard">
-            {(p) => (
-              <Select {...p} value={target} onChange={(e) => setTarget(e.target.value)}>
-                <option value="new">A new dashboard</option>
-                {dashes.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field id="pin-type" label="Show as">
-            {(p) => (
-              <Select
-                {...p}
-                value={type}
-                onChange={(e) => setType(e.target.value as ComponentType)}
-              >
-                {types.map((t) => (
-                  <option key={t} value={t}>
-                    {COMPONENT_TYPES[t]}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          {def.measures.length > 1 ? (
-            <Field id="pin-measure" label="Measure">
-              {(p) => (
-                <Select {...p} value={measure} onChange={(e) => setMeasure(Number(e.target.value))}>
-                  {def.measures.map((_, i) => (
-                    <option key={i} value={i}>
-                      Measure {i + 1}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-          ) : null}
-          {err ? (
-            <p role="alert" className="text-sm text-danger">
-              {err}
-            </p>
-          ) : null}
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button onClick={() => void pin()}>Add component</Button>
-          </div>
-        </div>
-      )}
-    </Dialog>
   );
 }

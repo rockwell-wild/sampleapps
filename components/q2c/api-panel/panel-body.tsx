@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { FileJson, Trash2 } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { applyFilters, type StatusFilter } from "@/lib/api/log-format";
 import { useApiLog } from "@/lib/api/log-store";
@@ -77,6 +77,17 @@ export function PanelBody({ controls, empty }: { controls?: ReactNode; empty?: s
         <Button variant="outline" size="sm" onClick={clear} disabled={events.length === 0}>
           <Trash2 aria-hidden className="size-3.5" /> Clear
         </Button>
+        {/* The OpenAPI 3.1 description of every endpoint, generated from their schemas. */}
+        <a
+          href="/openapi.json"
+          target="_blank"
+          rel="noopener"
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+          data-testid="api-openapi"
+        >
+          <FileJson aria-hidden className="size-3.5" /> OpenAPI
+          <span className="sr-only"> description (opens in a new tab)</span>
+        </a>
         <span className="ml-auto flex flex-wrap items-center gap-1">{controls}</span>
       </div>
       <p

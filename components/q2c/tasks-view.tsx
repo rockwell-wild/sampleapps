@@ -9,7 +9,7 @@ import { DataList, type BulkAction, type Column } from "@/components/q2c/data-li
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
-import { apiFetch } from "@/lib/api/client";
+import { apiFetch, apiFetchAll } from "@/lib/api/client";
 import { TaskDetail } from "@/components/q2c/task-detail";
 import { useToasts } from "@/lib/q2c/toasts";
 import type { TaskItem } from "@/lib/tasks/types";
@@ -65,8 +65,8 @@ export function TasksView() {
     if (options.length === 0) {
       try {
         const [o, c] = await Promise.all([
-          apiFetch<{ data: Array<{ id: string; number: string }> }>("/api/v1/orders"),
-          apiFetch<{ data: Array<{ id: string; number: string }> }>("/api/v1/contracts"),
+          apiFetchAll<{ id: string; number: string }>("/api/v1/orders"),
+          apiFetchAll<{ id: string; number: string }>("/api/v1/contracts"),
         ]);
         setOptions([
           ...o.data.map((r) => ({ kind: "order" as const, id: r.id, label: r.number })),
