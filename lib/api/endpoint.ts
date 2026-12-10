@@ -4,6 +4,7 @@ import { consume, type LimitResult } from "@/lib/rate-limit";
 import { BODY_LIMITS, type PolicyName } from "@/lib/rate-limit/policies";
 import { getStore, NotConfiguredError, type Store } from "@/lib/store";
 import { resolveSession } from "@/lib/session/server";
+import { sessionSecret } from "@/lib/env";
 import { authorize } from "@/lib/access/enforce";
 import { ensureBootstrapped } from "@/lib/seed/bootstrap";
 import { markWrite } from "@/lib/workspace";
@@ -118,6 +119,11 @@ export async function readBodyLimited(req: Request, max: number): Promise<string
   return new TextDecoder().decode(buf);
 }
 
+/** The budget with the fewest requests left, so the headers tell a client when it will be refused. */
+function tighter(a: LimitResult | null, b: LimitResult): LimitResult {
+  return !a || b.remaining < a.remaining ? b : a;
+}
+
 function rateHeaders(r: LimitResult | null): Record<string, string> {
   if (!r) return {};
   return {
@@ -127,7 +133,7 @@ function rateHeaders(r: LimitResult | null): Record<string, string> {
   };
 }
 
-function tooMany(policy: PolicyName, r: LimitResult): ApiError {
+export function tooMany(policy: PolicyName, r: LimitResult): ApiError {
   const retry = Math.max(1, Math.ceil((r.resetAt - Date.now()) / 1000));
   return new ApiError(
     429,
@@ -183,7 +189,11 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
       assertSameOrigin(req);
 
       const session = await resolveSession(req);
-      if (!session) throw new ApiError(401, "no_session", "No valid session");
+      if (!session) {
+        // Without a secret no session can exist: that is the server's fault, not the caller's.
+        if (!sessionSecret()) throw new NotConfiguredError("SESSION_SECRET");
+        throw new ApiError(401, "no_session", "No valid session");
+      }
 
       if (session.isNew) {
         const created = await consume("sessionCreateIp", ip);
@@ -195,9 +205,11 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
         ? await consume("workspacePoll", `${session.sid}:${session.did}`)
         : await consume("apiSession", session.sid);
       if (!sLimit.ok) throw tooMany(polling ? "workspacePoll" : "apiSession", sLimit);
+      rl = tighter(rl, sLimit);
       if (isWrite) {
         const wLimit = await consume("apiWriteSession", session.sid);
         if (!wLimit.ok) throw tooMany("apiWriteSession", wLimit);
+        rl = tighter(rl, wLimit);
       }
 
       let raw: unknown = undefined;
@@ -227,8 +239,16 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
           );
         }
         input = parsed.data;
-      } else if (raw !== undefined && def.method !== "GET") {
+      } else if (def.method !== "GET" && raw !== undefined) {
         throw new ApiError(422, "validation_failed", "This endpoint takes no body");
+      } else if (def.method === "GET" && url.searchParams.size > 0) {
+        // Same rule as a schema's unknown keys: a typo in a filter must not silently return everything.
+        throw new ApiError(422, "validation_failed", "This endpoint takes no query parameters", {
+          formErrors: [],
+          fieldErrors: Object.fromEntries(
+            [...url.searchParams.keys()].map((k) => [k, ["Unrecognized parameter"]]),
+          ),
+        });
       }
 
       const params: Record<string, string> = {};
