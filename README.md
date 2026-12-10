@@ -33,8 +33,8 @@ Everything is fictional and each visitor gets their own session, so click freely
 Regenerate these with `npm run media` (Playwright plus ffmpeg).
 
 1. **A price trace.** Open **Catalog** (`/quote-to-cash/catalog`), open the flagship **Altis Standing Desk**, start from a pre-built configuration (Starter, Home office, Studio, Executive) and change it: monitors, cable tray, built-in power, drawer, a backboard and its light (switch it on and off in the 3D view), colors. Then change the quantity and read the trace under the price, and take the recommended chair and desk mat as a bundle. _Proves:_ pricing is a pure, deterministic engine in exact integer math where every step (list, tier, promotion, rebate, discount) is shown as applied or skipped with the reason, and the rules engine explains why an option is unavailable.
-2. **Redline, then sign.** On an order with a line choose **Generate contract**, edit a clause so it appears as a tracked change, **Send for review**, approve, then **Sign contract** (draw or type). _Proves:_ a server-enforced state machine (Draft, In Review, Approved, Signed), reviewer links under their own names, and a signature that stores the hash of exactly what the signer saw and refuses if the document changed.
-3. **An amendment with proration.** Open a signed contract from **Contracts** (`/quote-to-cash/contracts`), choose **Start amendment**, change a quantity or upgrade an item, and read the prorated delta before signing. _Proves:_ mid-term changes are priced for the remaining term in the order's own currency, signing updates the assets, and the revision history is kept.
+2. **Redline, then sign.** On an order with a line choose **Generate contract**, edit a clause so it appears as a tracked change, **Send for review**, approve, then **Sign** and **Sign contract** in the dialog (draw or type). _Proves:_ a server-enforced state machine (Draft, In Review, Approved, Signed), reviewer links under their own names, and a signature that stores the hash of exactly what the signer saw and refuses if the document changed.
+3. **An amendment with proration.** Open a signed contract from **Contracts** (`/quote-to-cash/contracts`), choose **Amend**, then **Start amendment**, change a quantity or upgrade an item, and read the prorated delta before signing. _Proves:_ mid-term changes are priced for the remaining term in the order's own currency, signing updates the assets, and the revision history is kept.
 
 The flow is order first: **Account**, start an order (a proposal, nothing configured yet), **Configure** products for that order, back to the order to **Price**, then generate a proposal (printable quote) or a contract (master agreement with order form, which creates the contract record). A contract needs approval before signing when it is $100,000 or more, any line is discounted 10% or more, a discount was approved on the order, or it is an amendment. Otherwise it can go to review or straight to signature. The one recommended next action is highlighted; turn that off under Settings, Guided path.
 
@@ -67,12 +67,17 @@ Local dev and tests use an in-memory store and rate limiter (`ALLOW_MEMORY_STORE
 
 ## Scripts
 
-| Script              | Purpose                                                         |
-| ------------------- | --------------------------------------------------------------- |
-| `npm run typecheck` | `tsc --noEmit`, strict                                          |
-| `npm run lint`      | ESLint                                                          |
-| `npm test`          | Vitest unit tests                                               |
-| `npm run e2e`       | Builds, starts the app, runs Playwright (incl. axe a11y checks) |
+| Script              | Purpose                                                              |
+| ------------------- | -------------------------------------------------------------------- |
+| `npm run dev`       | Next dev server on port 3000                                         |
+| `npm run build`     | Production build                                                     |
+| `npm start`         | Serves the production build                                          |
+| `npm run typecheck` | `next typegen` (route types), then `tsc --noEmit`, strict            |
+| `npm run lint`      | ESLint                                                               |
+| `npm run format`    | Prettier, writes in place                                            |
+| `npm test`          | Vitest unit tests                                                    |
+| `npm run e2e`       | Builds, starts the app, runs Playwright (incl. axe a11y checks)      |
+| `npm run media`     | Recaptures the README screenshots and clips (Playwright plus ffmpeg) |
 
 ## Environment variables
 
@@ -84,6 +89,6 @@ See `.env.example`. Secrets are server-only and never logged. `GROQ_API_KEY` is 
 
 ### At a glance
 
-One Next.js App Router project on Vercel. `proxy.ts` mints a signed anonymous session cookie for `/api/*` and `/quote-to-cash/*` only. Every `/api/v1/*` route is an `defineEndpoint` handler (`lib/api/endpoint.ts`) that applies per-IP and per-session rate limits, a body size limit and strict zod validation, then runs against a Redis or in-memory store. The assistant calls the same handlers in-process. The Family Tree has no server component at all (see its section). `lib/about/content.ts` holds the About content and diagrams; `lib/about/tour.ts` the tour steps.
+One Next.js App Router project on Vercel. `proxy.ts` mints a signed anonymous session cookie for `/api/*` and `/quote-to-cash/*` only. Every `/api/v1/*` route is an `defineEndpoint` handler (`lib/api/endpoint.ts`) that applies per-IP and per-session rate limits, a body size limit and strict zod validation, then runs against a Redis or in-memory store. The assistant calls the same handlers in-process. The Family Tree has no server data or API: its pages are static and everything else runs in the browser (see its section). `lib/about/content.ts` holds the About content and diagrams; `lib/about/tour.ts` the tour steps.
 
 Not affiliated with any employer or vendor. All names, domains and addresses are fictional (`.example` and the RFC 5737 documentation ranges).

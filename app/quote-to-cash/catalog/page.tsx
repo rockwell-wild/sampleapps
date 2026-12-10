@@ -1,6 +1,7 @@
 import { CatalogView } from "@/components/q2c/catalog-view";
 import { searchProducts } from "@/lib/catalog";
 import { shareMeta } from "@/lib/site";
+import { isId } from "@/lib/ids";
 
 // The catalog is the same for every visitor, so it keeps its own canonical URL.
 export const metadata = {
@@ -15,7 +16,7 @@ export const metadata = {
 
 export default async function Page({ searchParams }: PageProps<"/quote-to-cash/catalog">) {
   const q = (await searchParams).order;
-  const orderId = typeof q === "string" && /^ord_[a-z0-9]{1,20}$/.test(q) ? q : undefined;
+  const orderId = isId("ord", q) ? q : undefined;
   const products = searchProducts("").map((p) => ({
     id: p.id,
     sku: p.sku,

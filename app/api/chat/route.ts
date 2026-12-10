@@ -8,6 +8,7 @@ import {
   toUIMessageStream,
 } from "ai";
 import { KEYWORD_ONLY, selectTools } from "@/lib/chat/tool-select";
+import { requestIdFrom } from "@/lib/api/request-id";
 import { countMessage, messagesLeft } from "@/lib/api/endpoints/chat";
 import { CHAT, chatProviderOptions, modelId } from "@/lib/chat/config";
 import { contextLine } from "@/lib/chat/context";
@@ -56,7 +57,7 @@ const friendly = (e: unknown): string => {
 const stepTokens = (s: { usage?: { totalTokens?: number } }) => s.usage?.totalTokens ?? 0;
 
 export async function POST(req: Request): Promise<Response> {
-  const requestId = req.headers.get("x-request-id") ?? crypto.randomUUID();
+  const requestId = requestIdFrom(req.headers);
   let admitted: Awaited<ReturnType<typeof admit>>;
   try {
     admitted = await admit(req, requestId);

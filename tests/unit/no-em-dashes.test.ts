@@ -31,7 +31,7 @@ describe("no em dashes", () => {
     expect(SYSTEM_PROMPT).toMatch(/Never use em dashes/);
   });
 
-  it("keeps the repo free of them (generated AGENTS.md excepted)", () => {
+  it("keeps the repo free of em and en dashes (generated AGENTS.md excepted)", () => {
     const files = execFileSync("git", ["ls-files"], { encoding: "utf8" })
       .split("\n")
       .filter(
@@ -42,7 +42,10 @@ describe("no em dashes", () => {
       );
     const bad = files.filter((f) => {
       try {
-        return execFileSync("grep", ["-lI", "\u2014", f], { encoding: "utf8" }).length > 0;
+        return (
+          execFileSync("grep", ["-lI", "-e", "\u2014", "-e", "\u2013", f], { encoding: "utf8" })
+            .length > 0
+        );
       } catch {
         return false;
       }

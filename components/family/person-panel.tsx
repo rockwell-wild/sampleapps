@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useMemo, useRef, useState } from "react";
-import { Crosshair, Trash2, Unlink, UserPlus } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Crosshair, Plus, Trash2, Unlink, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -19,11 +19,25 @@ import {
   type Tier,
 } from "@/lib/family/types";
 import { lifeLabel } from "@/lib/family/dates";
+import {
+  candidatesFor,
+  datesIssue,
+  formIssue,
+  relationIssue,
+  type RelationKind,
+} from "@/lib/family/eligibility";
 import { ResearchFields } from "@/components/family/research-fields";
 
 const textarea =
   "min-h-24 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground";
 const SEX_LABEL: Record<Sex, string> = { M: "Male", F: "Female", U: "Unknown / not specified" };
+type Kind = RelationKind;
+const KIND_LABEL: Record<Kind, string> = {
+  parent: "Parent",
+  partner: "Partner",
+  child: "Child",
+  sibling: "Sibling",
+};
 const PEDIGREE_LABEL: Record<Pedigree, string> = {
   birth: "Birth",
   adopted: "Adopted",
@@ -50,6 +64,12 @@ function PersonEditor({ person }: { person: Person }) {
   const [saved, setSaved] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [addKind, setAddKind] = useState<Kind>("child");
+  const [addSignal, setAddSignal] = useState(0);
+  const openAdd = (k: Kind) => {
+    setAddKind(k);
+    setAddSignal((n) => n + 1);
+  };
   const fileRef = useRef<HTMLInputElement>(null);
   const dirty = JSON.stringify(draft) !== JSON.stringify(person);
   const set = <K extends keyof Person>(k: K, v: Person[K]) => {
@@ -57,13 +77,12 @@ function PersonEditor({ person }: { person: Person }) {
     setDraft((d) => ({ ...d, [k]: v }));
   };
   const name = (id: string) => displayName(tree.people[id]!);
+  const me = displayName(person);
 
   const parents = graph.parents.get(person.id) ?? [];
   const partners = graph.partners.get(person.id) ?? [];
   const children = graph.children.get(person.id) ?? [];
-  const sibIds = new Set<string>();
-  for (const p of parents)
-    for (const c of graph.children.get(p.id) ?? []) if (c.id !== person.id) sibIds.add(c.id);
+  const siblings = ops.siblingsOf(tree, person.id);
 
   async function onPhoto(file: File | undefined) {
     if (!file) return;
@@ -84,7 +103,12 @@ function PersonEditor({ person }: { person: Person }) {
           e.preventDefault();
           const patch: Partial<Person> = { ...draft };
           delete patch.id;
-          if (apply((t) => ops.updatePerson(t, person.id, patch))) setSaved(true);
+          if (
+            apply((t) => ops.updatePerson(t, person.id, patch), {
+              label: `Updated ${displayName(draft)}`,
+            })
+          )
+            setSaved(true);
         }}
         aria-label={`Details for ${displayName(person)}`}
       >
@@ -329,76 +353,98 @@ function PersonEditor({ person }: { person: Person }) {
         </Button>
       </div>
 
-      <section aria-labelledby={`${uid}-rel`} className="flex flex-col gap-3">
-        <h3 id={`${uid}-rel`} className="text-base font-semibold">
-          Relationships
-        </h3>
+      <section aria-labelledby={`${uid}-rel`} className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <h3 id={`${uid}-rel`} className="text-base font-semibold">
+            Relationships
+          </h3>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Add a relative">
+            {(["parent", "partner", "child", "sibling"] as const).map((k) => (
+              <Button
+                key={k}
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={`Add a ${KIND_LABEL[k].toLowerCase()} of ${me}`}
+                onClick={() => openAdd(k)}
+              >
+                <Plus className="size-4" aria-hidden="true" /> {KIND_LABEL[k]}
+              </Button>
+            ))}
+          </div>
+        </div>
         <RelList title="Parents" empty="No parents recorded.">
           {parents.map((p) => (
             <RelRow
               key={`${p.familyId}-${p.id}`}
-              label={`${name(p.id)} (${PEDIGREE_LABEL[p.pedigree].toLowerCase()})`}
-              onSelect={() => useFamily.getState().select(p.id)}
-              unlinkLabel={`Remove ${name(p.id)} as a parent`}
-              onUnlink={() => apply((t) => ops.removePartnerLink(t, p.familyId, p.id))}
+              id={p.id}
+              tag={p.pedigree === "birth" ? null : PEDIGREE_LABEL[p.pedigree]}
+              removeLabel={`Remove ${name(p.id)} as a parent of ${me}`}
+              onRemove={() =>
+                apply((t) => ops.removeParentLink(t, p.familyId, person.id, p.id), {
+                  label: `Removed ${name(p.id)} as a parent of ${me}`,
+                })
+              }
             />
           ))}
         </RelList>
         <RelList title="Partners" empty="No partners recorded.">
           {partners.map((p) => (
-            <li key={p.familyId} className="flex flex-wrap items-center gap-2 text-sm">
-              <button
-                type="button"
-                className="text-link underline underline-offset-2"
-                onClick={() => useFamily.getState().select(p.id)}
-              >
-                {name(p.id)}
-              </button>
-              <label className="flex items-center gap-1.5 text-muted-foreground">
+            <RelRow
+              key={p.familyId}
+              id={p.id}
+              tag={p.ended ? "Ended" : p.kind === "married" ? "Married" : null}
+              removeLabel={`Remove the partnership of ${me} and ${name(p.id)}`}
+              onRemove={() =>
+                apply((t) => ops.removePartnership(t, p.familyId, person.id), {
+                  label: `Removed the partnership of ${me} and ${name(p.id)}`,
+                })
+              }
+            >
+              <label className="flex min-h-6 items-center gap-1.5 text-sm text-muted-foreground">
                 <input
                   type="checkbox"
+                  className="size-4"
                   checked={p.ended}
                   onChange={(e) =>
-                    apply((t) => ops.updateFamily(t, p.familyId, { ended: e.target.checked }))
+                    apply((t) => ops.updateFamily(t, p.familyId, { ended: e.target.checked }), {
+                      label: e.target.checked
+                        ? `Marked the partnership of ${me} and ${name(p.id)} as ended`
+                        : `Marked the partnership of ${me} and ${name(p.id)} as current`,
+                    })
                   }
                 />
                 Partnership ended
               </label>
               <MarriageEditor familyId={p.familyId} />
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-label={`Remove partnership with ${name(p.id)}`}
-                onClick={() => apply((t) => ops.removePartnerLink(t, p.familyId, person.id))}
-              >
-                <Unlink className="size-4" aria-hidden="true" />
-              </Button>
-            </li>
+            </RelRow>
           ))}
         </RelList>
         <RelList title="Children" empty="No children recorded.">
           {children.map((c) => (
-            <li key={`${c.familyId}-${c.id}`} className="flex flex-wrap items-center gap-2 text-sm">
-              <button
-                type="button"
-                className="text-link underline underline-offset-2"
-                onClick={() => useFamily.getState().select(c.id)}
-              >
-                {name(c.id)}
-              </button>
+            <RelRow
+              key={`${c.familyId}-${c.id}`}
+              id={c.id}
+              removeLabel={`Remove ${name(c.id)} as a child of ${me}`}
+              onRemove={() =>
+                apply((t) => ops.removeParentLink(t, c.familyId, c.id, person.id), {
+                  label: `Removed ${name(c.id)} as a child of ${me}`,
+                })
+              }
+            >
               <label className="sr-only" htmlFor={`${uid}-ped-${c.familyId}-${c.id}`}>
-                Relationship of {name(c.id)} to {displayName(person)}
+                Relationship of {name(c.id)} to {me}
               </label>
               <Select
                 id={`${uid}-ped-${c.familyId}-${c.id}`}
                 className="h-8 w-auto text-xs"
                 value={c.pedigree}
-                onChange={(e) =>
-                  apply((t) =>
-                    ops.setChildPedigree(t, c.familyId, c.id, e.target.value as Pedigree),
-                  )
-                }
+                onChange={(e) => {
+                  const ped = e.target.value as Pedigree;
+                  apply((t) => ops.setChildPedigree(t, c.familyId, c.id, ped), {
+                    label: `Changed ${name(c.id)} to a ${PEDIGREE_LABEL[ped].toLowerCase()} child`,
+                  });
+                }}
               >
                 {PEDIGREES.map((p) => (
                   <option key={p} value={p}>
@@ -406,35 +452,40 @@ function PersonEditor({ person }: { person: Person }) {
                   </option>
                 ))}
               </Select>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-label={`Remove ${name(c.id)} as a child`}
-                onClick={() => apply((t) => ops.removeChildLink(t, c.familyId, c.id))}
-              >
-                <Unlink className="size-4" aria-hidden="true" />
-              </Button>
-            </li>
+            </RelRow>
           ))}
         </RelList>
         <RelList title="Siblings" empty="No siblings recorded.">
-          {[...sibIds].map((id) => (
-            <li key={id} className="text-sm">
-              <button
-                type="button"
-                className="text-link underline underline-offset-2"
-                onClick={() => useFamily.getState().select(id)}
-              >
-                {name(id)}
-              </button>{" "}
-              <span className="text-muted-foreground">{lifeLabel(tree.people[id]!)}</span>
-            </li>
+          {siblings.map(({ id, half }) => (
+            <RelRow
+              key={id}
+              id={id}
+              tag={half ? "Half" : null}
+              removeLabel={`Remove ${name(id)} as a sibling of ${me}`}
+              onRemove={
+                ops.siblingRemovable(tree, person.id, id)
+                  ? () =>
+                      apply((t) => ops.removeSibling(t, person.id, id), {
+                        label: `Removed ${name(id)} as a sibling of ${me}`,
+                      })
+                  : null
+              }
+              note={
+                ops.siblingRemovable(tree, person.id, id)
+                  ? null
+                  : "Shares a recorded parent. Remove a parent link to separate them."
+              }
+            />
           ))}
         </RelList>
       </section>
 
-      <AddRelative personId={person.id} />
+      <AddRelative
+        personId={person.id}
+        kind={addKind}
+        onKind={setAddKind}
+        focusSignal={addSignal}
+      />
 
       <Dialog
         open={confirmDelete}
@@ -452,7 +503,7 @@ function PersonEditor({ person }: { person: Person }) {
             type="button"
             onClick={() => {
               setConfirmDelete(false);
-              apply((t) => ops.deletePerson(t, person.id));
+              apply((t) => ops.deletePerson(t, person.id), { label: `Deleted ${me}` });
             }}
           >
             Delete person
@@ -518,7 +569,11 @@ function MarriageEditor({ familyId }: { familyId: string }) {
               type="button"
               size="sm"
               disabled={!dirty}
-              onClick={() => apply((t) => ops.updateFamily(t, familyId, { marriage: draft }))}
+              onClick={() =>
+                apply((t) => ops.updateFamily(t, familyId, { marriage: draft }), {
+                  label: "Updated marriage details",
+                })
+              }
             >
               Save marriage details
             </Button>
@@ -634,7 +689,9 @@ function RelList({
     <div>
       <h4 className="text-sm font-medium">{title}</h4>
       {items ? (
-        <ul className="mt-1 flex flex-col gap-1">{children}</ul>
+        <ul className="mt-1 flex flex-col divide-y divide-border rounded-md border border-border">
+          {children}
+        </ul>
       ) : (
         <p className="text-sm text-muted-foreground">{empty}</p>
       )}
@@ -642,102 +699,211 @@ function RelList({
   );
 }
 
+/** One relative: name (opens them), life span, an optional tag, extra controls, and Remove. */
 function RelRow({
-  label,
-  onSelect,
-  unlinkLabel,
-  onUnlink,
+  id,
+  tag,
+  removeLabel,
+  onRemove,
+  note,
+  children,
 }: {
-  label: string;
-  onSelect: () => void;
-  unlinkLabel: string;
-  onUnlink: () => void;
+  id: string;
+  tag?: string | null;
+  removeLabel: string;
+  onRemove: (() => void) | null;
+  note?: string | null;
+  children?: React.ReactNode;
 }) {
+  const p = useFamily((s) => s.tree.people[id]);
+  if (!p) return null;
+  const life = lifeLabel(p);
   return (
-    <li className="flex items-center gap-2 text-sm">
-      <button type="button" className="text-link underline underline-offset-2" onClick={onSelect}>
-        {label}
-      </button>
-      <Button type="button" variant="ghost" size="sm" aria-label={unlinkLabel} onClick={onUnlink}>
-        <Unlink className="size-4" aria-hidden="true" />
-      </Button>
+    <li className="flex flex-col gap-1.5 px-3 py-2 text-sm" data-testid="relative">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <button
+          type="button"
+          className="inline-flex min-h-6 items-center font-medium text-link underline underline-offset-2"
+          onClick={() => useFamily.getState().select(id)}
+        >
+          {displayName(p)}
+        </button>
+        {life ? <span className="text-muted-foreground">{life}</span> : null}
+        {tag ? (
+          <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+            {tag}
+          </span>
+        ) : null}
+        <span className="flex-1" />
+        {onRemove ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={removeLabel}
+            title={removeLabel}
+            onClick={onRemove}
+          >
+            <Unlink className="size-4" aria-hidden="true" /> Remove
+          </Button>
+        ) : null}
+      </div>
+      {children ? <div className="flex flex-wrap items-center gap-3">{children}</div> : null}
+      {note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
     </li>
   );
 }
 
-type Kind = "child" | "parent" | "partner" | "sibling";
+const PHRASE: Record<Kind, string> = {
+  parent: "a parent",
+  child: "a child",
+  partner: "a partner",
+  sibling: "a sibling",
+};
 
-function AddRelative({ personId }: { personId: string }) {
+function AddRelative({
+  personId,
+  kind,
+  onKind,
+  focusSignal,
+}: {
+  personId: string;
+  kind: Kind;
+  onKind: (k: Kind) => void;
+  /** Changes when a quick-add button asks for the form: scroll to it and focus the first field. */
+  focusSignal: number;
+}) {
   const uid = useId();
   const tree = useFamily((s) => s.tree);
   const apply = useFamily((s) => s.apply);
   const graph = useMemo(() => buildGraph(tree), [tree]);
-  const [kind, setKind] = useState<Kind>("child");
+  const person = tree.people[personId]!;
+  const me = displayName(person);
   const [source, setSource] = useState<"new" | "existing">("new");
   const [given, setGiven] = useState("");
   const [surname, setSurname] = useState("");
   const [sex, setSex] = useState<Sex>("U");
+  const [born, setBorn] = useState("");
   const [existing, setExisting] = useState("");
   const [otherParent, setOtherParent] = useState("");
   const [pedigree, setPedigree] = useState<Pedigree>("birth");
   const [partnerKind, setPartnerKind] = useState<"married" | "partner">("married");
   const [ended, setEnded] = useState(false);
   const [msg, setMsg] = useState("");
+  const sectionRef = useRef<HTMLElement>(null);
+  const kindRef = useRef<HTMLSelectElement>(null);
 
-  const others = Object.values(tree.people)
-    .filter((p) => p.id !== personId)
-    .sort((a, b) => displayName(a).localeCompare(displayName(b)));
+  useEffect(() => {
+    if (!focusSignal) return;
+    sectionRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    kindRef.current?.focus();
+  }, [focusSignal]);
+
+  const ped = kind === "child" || kind === "parent" ? pedigree : "birth";
   const partnerOptions = (graph.partners.get(personId) ?? []).map((p) => p.id);
+  const other = kind === "child" && otherParent ? otherParent : undefined;
+  const candidates = useMemo(
+    () => candidatesFor(tree, personId, kind, { pedigree: ped, otherParentId: other }),
+    [tree, personId, kind, ped, other],
+  );
+  const blocked = formIssue(tree, personId, kind, ped);
+  const newDates = { birth: { date: born, place: "" }, death: { date: "", place: "" } };
+  const newIssue =
+    source === "new" && born.trim()
+      ? (datesIssue(person, newDates, kind, ped) ??
+        (other ? datesIssue(tree.people[other]!, newDates, "child", ped) : null))
+      : null;
+  const pickedIssue =
+    source === "existing" && existing
+      ? relationIssue(tree, personId, existing, kind, { pedigree: ped, otherParentId: other })
+      : null;
+  const issue = blocked ?? newIssue ?? pickedIssue;
+  const subject =
+    source === "new"
+      ? displayName({ given, surname })
+      : existing
+        ? displayName(tree.people[existing]!)
+        : "";
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (issue) return;
     if (source === "existing" && !existing) return setMsg("Choose a person first.");
-    const label =
-      source === "new" ? displayName({ given, surname }) : displayName(tree.people[existing]!);
-    const ok = apply((t) => {
-      let target = existing;
-      let cur = t;
-      if (source === "new") {
-        const r = ops.addPerson(t, { given: given.trim(), surname: surname.trim(), sex });
-        cur = r.tree;
-        target = r.id;
-      }
-      switch (kind) {
-        case "child":
-          return ops.addChild(cur, personId, target, {
-            otherParentId: otherParent || undefined,
-            pedigree,
+    const label = `Added ${subject} as ${PHRASE[kind]} of ${me}`;
+    const ok = apply(
+      (t) => {
+        let target = existing;
+        let cur = t;
+        if (source === "new") {
+          const r = ops.addPerson(t, {
+            given: given.trim(),
+            surname: surname.trim(),
+            sex,
+            birth: { date: born.trim(), place: "" },
           });
-        case "parent":
-          return ops.addParent(cur, personId, target, pedigree);
-        case "partner":
-          return ops.addPartner(cur, personId, target, { kind: partnerKind, ended });
-        case "sibling":
-          return ops.addSibling(cur, personId, target);
-      }
-    });
+          cur = r.tree;
+          target = r.id;
+        }
+        switch (kind) {
+          case "child":
+            return ops.addChild(cur, personId, target, { otherParentId: other, pedigree });
+          case "parent":
+            return ops.addParent(cur, personId, target, pedigree);
+          case "partner":
+            return ops.addPartner(cur, personId, target, { kind: partnerKind, ended });
+          case "sibling":
+            return ops.addSibling(cur, personId, target);
+        }
+      },
+      { label },
+    );
+    setMsg("");
     if (ok) {
-      setMsg(
-        `Added ${label} as ${kind === "partner" ? "a partner" : kind === "sibling" ? "a sibling" : `a ${kind}`}.`,
-      );
       setGiven("");
       setSurname("");
+      setBorn("");
       setExisting("");
-    } else setMsg("");
+    }
   }
+
+  const option = (c: (typeof candidates)[number]) => {
+    const p = tree.people[c.id]!;
+    const life = lifeLabel(p);
+    return (
+      <option key={c.id} value={c.id} disabled={Boolean(c.issue)}>
+        {displayName(p)}
+        {life ? ` (${life})` : ""}
+        {c.issue ? `: ${c.issue}` : ""}
+      </option>
+    );
+  };
+  const suggested = candidates.filter((c) => c.suggested);
+  const open = candidates.filter((c) => !c.issue && !c.suggested);
+  const unavailable = candidates.filter((c) => c.issue);
 
   return (
     <section
+      ref={sectionRef}
       aria-labelledby={`${uid}-h`}
-      className="flex flex-col gap-3 rounded-lg border border-border p-3"
+      className="flex scroll-mt-24 flex-col gap-3 rounded-lg border border-border p-3"
+      data-testid="add-relative"
     >
       <h3 id={`${uid}-h`} className="flex items-center gap-2 text-base font-semibold">
-        <UserPlus className="size-4" aria-hidden="true" /> Add a relative
+        <UserPlus className="size-4" aria-hidden="true" /> Add a relative of {me}
       </h3>
-      <form onSubmit={submit} className="flex flex-col gap-3">
+      <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
         <Field id={`${uid}-kind`} label="Relationship to this person">
           {(a) => (
-            <Select {...a} value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+            <Select
+              {...a}
+              ref={kindRef}
+              value={kind}
+              onChange={(e) => {
+                onKind(e.target.value as Kind);
+                setExisting("");
+                setMsg("");
+              }}
+            >
               <option value="child">Child</option>
               <option value="parent">Parent</option>
               <option value="partner">Spouse or partner</option>
@@ -747,7 +913,7 @@ function AddRelative({ personId }: { personId: string }) {
         </Field>
         <fieldset className="flex gap-4">
           <legend className="sr-only">Who to add</legend>
-          <label className="flex items-center gap-1.5 text-sm">
+          <label className="flex min-h-6 items-center gap-1.5 text-sm">
             <input
               type="radio"
               name={`${uid}-src`}
@@ -756,14 +922,14 @@ function AddRelative({ personId }: { personId: string }) {
             />{" "}
             New person
           </label>
-          <label className="flex items-center gap-1.5 text-sm">
+          <label className="flex min-h-6 items-center gap-1.5 text-sm">
             <input
               type="radio"
               name={`${uid}-src`}
               checked={source === "existing"}
               onChange={() => setSource("existing")}
             />{" "}
-            Existing person
+            Someone already in the tree
           </label>
         </fieldset>
         {source === "new" ? (
@@ -790,7 +956,7 @@ function AddRelative({ personId }: { personId: string }) {
                 />
               )}
             </Field>
-            <Field id={`${uid}-sx`} label="Sex" className="col-span-2">
+            <Field id={`${uid}-sx`} label="Sex">
               {(a) => (
                 <Select {...a} value={sex} onChange={(e) => setSex(e.target.value as Sex)}>
                   {(Object.keys(SEX_LABEL) as Sex[]).map((s) => (
@@ -801,21 +967,56 @@ function AddRelative({ personId }: { personId: string }) {
                 </Select>
               )}
             </Field>
+            <Field id={`${uid}-b`} label="Born (optional)">
+              {(a) => (
+                <Input
+                  {...a}
+                  value={born}
+                  maxLength={LIMITS.date}
+                  placeholder="e.g. 1950 or about 1950"
+                  onChange={(e) => setBorn(e.target.value)}
+                  aria-invalid={Boolean(newIssue)}
+                  aria-describedby={newIssue ? `${uid}-issue` : undefined}
+                  autoComplete="off"
+                />
+              )}
+            </Field>
           </div>
         ) : (
           <Field id={`${uid}-ex`} label="Person">
             {(a) => (
-              <Select {...a} value={existing} onChange={(e) => setExisting(e.target.value)}>
+              <Select
+                {...a}
+                value={existing}
+                onChange={(e) => {
+                  setExisting(e.target.value);
+                  setMsg("");
+                }}
+                aria-invalid={Boolean(pickedIssue)}
+                aria-describedby={pickedIssue ? `${uid}-issue` : `${uid}-exhint`}
+              >
                 <option value="">Choose a person</option>
-                {others.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {displayName(p)} {lifeLabel(p) ? `(${lifeLabel(p)})` : ""}
-                  </option>
-                ))}
+                {suggested.length ? (
+                  <optgroup label="Suggested">{suggested.map(option)}</optgroup>
+                ) : null}
+                {open.length ? (
+                  <optgroup label={suggested.length ? "Everyone else" : "Can be added"}>
+                    {open.map(option)}
+                  </optgroup>
+                ) : null}
+                {unavailable.length ? (
+                  <optgroup label="Not possible">{unavailable.map(option)}</optgroup>
+                ) : null}
               </Select>
             )}
           </Field>
         )}
+        {source === "existing" ? (
+          <p id={`${uid}-exhint`} className="-mt-2 text-xs text-muted-foreground">
+            {open.length + suggested.length} of {candidates.length} can be added as {PHRASE[kind]}.
+            The others are listed with the reason.
+          </p>
+        ) : null}
         {kind === "child" && partnerOptions.length ? (
           <Field id={`${uid}-op`} label="Other parent (optional)">
             {(a) => (
@@ -859,14 +1060,24 @@ function AddRelative({ personId }: { personId: string }) {
                 </Select>
               )}
             </Field>
-            <label className="flex items-center gap-1.5 pb-2 text-sm">
+            <label className="flex min-h-6 items-center gap-1.5 pb-2 text-sm">
               <input type="checkbox" checked={ended} onChange={(e) => setEnded(e.target.checked)} />{" "}
               Ended (divorced or separated)
             </label>
           </div>
         ) : null}
+        {issue ? (
+          <div id={`${uid}-issue`} className="text-sm text-[var(--danger)]" data-testid="add-issue">
+            {blocked ? <p>{blocked}</p> : null}
+            {(newIssue ?? pickedIssue) ? (
+              <p>{`Not possible: ${subject || "this person"} ${newIssue ?? pickedIssue}.`}</p>
+            ) : null}
+          </div>
+        ) : null}
         <div className="flex items-center gap-3">
-          <Button type="submit">Add</Button>
+          <Button type="submit" disabled={Boolean(issue)}>
+            Add {PHRASE[kind].replace(/^an? /, "")}
+          </Button>
           <span role="status" className="text-sm text-muted-foreground">
             {msg}
           </span>

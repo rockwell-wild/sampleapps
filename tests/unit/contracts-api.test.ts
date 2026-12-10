@@ -454,6 +454,27 @@ describe("state machine", () => {
   });
 });
 
+describe("audit and status history stay bounded (review finding P3-7)", () => {
+  it("draft and in_review alternating 80 times caps both lists and keeps the creation event", async () => {
+    const { MAX_AUDIT, MAX_STATUS_HISTORY } = await import("@/lib/contracts/trail");
+    const { order } = await orderWithLines();
+    const c = (await newContract(order.id)).body;
+    let last: any;
+    for (let i = 0; i < 80; i++) {
+      __resetMemoryLimiter();
+      expect((await transition(c.id, "in_review")).status).toBe(200);
+      last = await transition(c.id, "draft");
+      expect(last.status).toBe(200);
+    }
+    expect(last.body.audit.length).toBe(MAX_AUDIT);
+    expect(last.body.history.length).toBe(MAX_STATUS_HISTORY);
+    expect(last.body.audit[0].type).toBe("created");
+    expect(last.body.history[0].from).toBeNull();
+    // the newest entries are the ones kept
+    expect(last.body.history.at(-1)).toMatchObject({ from: "in_review", to: "draft" });
+  });
+});
+
 describe("server-side tracked edits (the chatbot path)", () => {
   it("attributes UI edits to You and chatbot edits to Assistant, with a version each", async () => {
     const { order } = await orderWithLines();
@@ -468,19 +489,35 @@ describe("server-side tracked edits (the chatbot path)", () => {
       authorKind: "user",
     });
 
-    const bot = await suggest(
+    // A browser cannot claim to be the assistant (review finding P3-6): the header is ignored.
+    const spoof = await suggest(
       c.id,
-      { find: "Each party will protect", replace: "Each party shall protect" },
+      { find: "in a professional manner", replace: "in a workmanlike manner" },
       { "x-api-source": "chatbot" },
     );
-    expect(bot.body.contract.changeMeta[bot.body.changeId]).toMatchObject({
+    expect(spoof.status).toBe(201);
+    expect(spoof.body.contract.changeMeta[spoof.body.changeId]).toMatchObject({
+      author: "You",
+      authorKind: "user",
+    });
+    // The assistant's own path runs in process, through invoke.
+    const { invoke } = await import("@/lib/api/endpoint");
+    const { getStore } = await import("@/lib/store");
+    const sid = cookie.slice(4).split(".")[0]!;
+    const bot = (
+      await invoke(
+        ep.suggestEdit,
+        { requestId: "r-bot", sid, ip: "203.0.113.5", store: getStore(), params: { id: c.id } },
+        { find: "Each party will protect", replace: "Each party shall protect" },
+      )
+    ).result.body as any;
+    expect(bot.contract.changeMeta[bot.changeId]).toMatchObject({
       author: "Assistant",
       authorKind: "assistant",
     });
-    expect(bot.body.contract.version).toBe(3);
 
-    const after = parseDoc(bot.body.contract.doc);
-    expect(listChanges(after)).toHaveLength(2);
+    const after = parseDoc(bot.contract.doc);
+    expect(listChanges(after)).toHaveLength(3);
     expect(docText(after, "final")).toContain("Fees are cancellable");
     expect(docText(after, "original")).toContain("Fees are non-cancellable");
   });

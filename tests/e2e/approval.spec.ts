@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test } from "@playwright/test";
 
 test("a discount over 20% blocks the contract until requested and approved", async ({ page }) => {
@@ -22,7 +22,9 @@ test("a discount over 20% blocks the contract until requested and approved", asy
   await expect(card).toContainText("Approval required");
   const generate = page.getByRole("button", { name: "Generate contract" });
   await expect(generate).toBeDisabled();
-  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const axe = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
 
   await card.getByLabel("Comment (optional)").fill("Switching vendors");

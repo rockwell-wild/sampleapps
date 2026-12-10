@@ -1,6 +1,6 @@
+import "server-only";
 import { transferOwner } from "@/lib/api/endpoints/transfer";
 import { userName } from "@/lib/access/model";
-import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
 import { OPTIONAL_TERMS, TERM_IDS, recommendedTermIds } from "@/lib/contracts/optional-terms";
@@ -131,6 +131,7 @@ import {
 import type { ChatCard, PendingCard, ToolOutput } from "./types";
 import { newId } from "@/lib/data/records";
 import { orderNet } from "@/lib/orders/totals";
+import { idPattern } from "@/lib/ids";
 
 const id = (prefix: string) =>
   z.string().regex(new RegExp(`^${prefix}_[a-z0-9]{8}$`), `Expected an id like ${prefix}_xxxxxxxx`);
@@ -619,7 +620,7 @@ export function buildTools(rc: RunCtx, counter: Counter) {
       description:
         "Change an obligation's status (open, in_progress, blocked, done, waived), owner or due date. Flows may react to a status change.",
       inputSchema: z.strictObject({
-        obligationId: z.string().regex(/^obl_[a-z0-9]{8}$/),
+        obligationId: z.string().regex(idPattern("obl")),
         status: z.enum(OBLIGATION_STATUSES).optional(),
         owner: z.enum(OWNERS).optional(),
         dueDate: z
@@ -928,7 +929,8 @@ export function buildTools(rc: RunCtx, counter: Counter) {
           }
           return call<{ rev: number; order: string[]; groups: Record<string, string> }>(
             arrangeOrderLines,
-            { order: plan.order, groups: plan.groups },
+            // The plan is built from this read: if the order moves on first, refuse rather than undo.
+            { order: plan.order, groups: plan.groups, rev: o.rev },
             { id: o.id },
             (r) => {
               const byId = new Map(o.lines.map((l) => [l.id, l]));
@@ -1329,10 +1331,7 @@ export function buildTools(rc: RunCtx, counter: Counter) {
         type: z.enum(Object.keys(COMPONENT_TYPES) as [ComponentType, ...ComponentType[]]),
         title: z.string().trim().min(1).max(60).optional(),
         measure: z.number().int().min(0).max(3).optional(),
-        dashboardId: z
-          .string()
-          .regex(/^dsh_[a-z0-9]{8}$/)
-          .optional(),
+        dashboardId: z.string().regex(idPattern("dsh")).optional(),
       }),
       execute: guarded(
         async (i: {
@@ -1581,5 +1580,3 @@ export function buildTools(rc: RunCtx, counter: Counter) {
     };
   }
 }
-
-export type ChatTools = ReturnType<typeof buildTools>;

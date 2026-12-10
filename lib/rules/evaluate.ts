@@ -117,6 +117,19 @@ function applyIncludes(
 
 function check(model: ConfigModel, selected: ReadonlySet<OptionRef>, qty: number): Violation[] {
   const out: Violation[] = [];
+  // Checked again after `includes`: a rule can grant an option in a single-choice attribute that
+  // already holds the visitor's pick. No catalog product does this today (a catalog test forbids it).
+  for (const attr of model.attributes) {
+    if (attr.type !== "single") continue;
+    const held = attr.options.map((o) => ref(attr.id, o.id)).filter((r) => selected.has(r));
+    if (held.length > 1)
+      out.push({
+        ruleId: `single:${attr.id}`,
+        kind: "single_only",
+        message: `${attr.label} allows only one choice`,
+        options: held,
+      });
+  }
   for (const attr of model.attributes) {
     if (!attr.required) continue;
     const any = attr.options.some((o) => selected.has(ref(attr.id, o.id)));
@@ -194,7 +207,7 @@ function check(model: ConfigModel, selected: ReadonlySet<OptionRef>, qty: number
 }
 
 const violationKey = (v: Violation) => `${v.ruleId}|${[...v.options].sort().join(",")}`;
-const BLOCKING_KINDS = new Set(["requires", "excludes", "group_max"]);
+const BLOCKING_KINDS = new Set(["requires", "excludes", "group_max", "single_only"]);
 
 export function evaluate(model: ConfigModel, selection: Selection, qty: number): EvalResult {
   const { refs, violations: parseViolations } = toRefs(model, selection);

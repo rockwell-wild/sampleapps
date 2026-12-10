@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Amendment } from "@/lib/amendments/types";
 import type { Asset } from "@/lib/assets/types";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
-import { need } from "@/lib/access/enforce";
+import { loadAccess, need } from "@/lib/access/enforce";
 import { notFound } from "@/lib/api/errors";
 import type { Contract } from "@/lib/contracts/types";
 import { getRecord, listRecords } from "@/lib/data/records";
@@ -44,6 +44,9 @@ export const activityEndpoint = defineEndpoint({
     await need(ctx, `${kind}:read`);
     const rec = await getRecord<Base & Record<string, unknown>>(ctx, kind, id);
     if (!rec) throw notFound("Record");
+    // Events about other records appear only to a profile that can read that kind of record.
+    const { permissions } = await loadAccess(ctx);
+    const reads = (k: string) => permissions.has(`${k}:read`);
 
     const [orders, contracts, assets, amendments, tasks, notes] = await Promise.all([
       listRecords<Order>(ctx, "order"),
@@ -67,7 +70,7 @@ export const activityEndpoint = defineEndpoint({
             detail: a.actor,
           });
       if (!c.audit?.length) ev.push(...edited(rec));
-      for (const am of amendments.filter((x) => x.contractId === id))
+      for (const am of reads("amendment") ? amendments.filter((x) => x.contractId === id) : [])
         ev.push(
           child(
             am.createdAt,
@@ -91,13 +94,13 @@ export const activityEndpoint = defineEndpoint({
                 : "Discounts rejected",
           detail: [a.actor, a.comment].filter(Boolean).join(": "),
         });
-      for (const c of contracts.filter((x) => x.orderId === id))
+      for (const c of reads("contract") ? contracts.filter((x) => x.orderId === id) : [])
         ev.push(
           child(c.createdAt, `Contract ${c.number} generated`, `/quote-to-cash/contracts/${c.id}`),
         );
     }
     if (kind === "account") {
-      for (const o of orders.filter((x) => x.accountId === id))
+      for (const o of reads("order") ? orders.filter((x) => x.accountId === id) : [])
         ev.push(child(o.createdAt, `Order ${o.number} created`, `/quote-to-cash/orders/${o.id}`));
     }
     if (kind === "obligation") {
@@ -125,7 +128,7 @@ export const activityEndpoint = defineEndpoint({
       const a = rec as unknown as Asset;
       if (a.status === "removed") ev.push({ at: a.updatedAt, type: "status", title: "Removed" });
       const ref = assets.find((x) => x.id === id);
-      if (ref?.contractId)
+      if (ref?.contractId && reads("contract"))
         ev.push(
           child(
             ref.createdAt,
@@ -139,7 +142,9 @@ export const activityEndpoint = defineEndpoint({
       if (a.appliedAt)
         ev.push({ at: a.appliedAt, type: "applied", title: "Applied to the contract" });
     }
-    for (const t of tasks.filter((x) => x.link?.kind === kind && x.link.id === id && x.completedAt))
+    const doneHere = (x: ManualTask) =>
+      x.link?.kind === kind && x.link.id === id && !!x.completedAt;
+    for (const t of reads("task") ? tasks.filter(doneHere) : [])
       ev.push({ at: t.completedAt!, type: "task_done", title: `Task done: ${t.title}` });
     for (const n of notes.filter((x) => x.kind === kind && x.recordId === id))
       ev.push({ at: n.createdAt, type: "note", title: "Note", detail: n.body, noteId: n.id });
