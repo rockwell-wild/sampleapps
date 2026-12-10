@@ -39,8 +39,8 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
+      // Escape fires "cancel" and then "close", so listening to close alone calls onClose once.
       onClose={onClose}
-      onCancel={onClose}
       className={cn(
         "m-auto w-[min(92vw,34rem)] rounded-lg border border-border bg-card p-0 text-foreground backdrop:bg-black/50",
         className,

@@ -26,7 +26,9 @@ test("pricing sheet: hundreds of lines, in-place edits, bulk discount, filters, 
   // virtualised: far fewer rows in the DOM than lines
   const rendered = await page.getByRole("row").count();
   expect(rendered).toBeLessThan(60);
-  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const axe = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(
     axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`),
   ).toEqual([]);

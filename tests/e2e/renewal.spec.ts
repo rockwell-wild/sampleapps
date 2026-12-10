@@ -14,7 +14,7 @@ test("an active contract can start a renewal quote that links back to it", async
   await expect(dialog).toBeVisible();
   const r = await new AxeBuilder({ page })
     .include("dialog")
-    .withTags(["wcag2a", "wcag2aa"])
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
   expect(r.violations.map((v) => v.id)).toEqual([]);
 

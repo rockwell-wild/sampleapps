@@ -12,7 +12,7 @@ test("landing page renders cards, disclaimer, and passes axe", async ({ page }) 
     page.getByText("Sample app with fictional data. Not affiliated with any employer or vendor."),
   ).toBeVisible();
   const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
   expect(results.violations).toEqual([]);
 });

@@ -27,7 +27,9 @@ test("printable quote: customer, lines, totals, draft note until discounts are a
   await expect(doc).toContainText("Net total");
   await expect(doc).not.toContainText("Margin");
   await expect(page.getByTestId("quote-draft-note")).toContainText("not approved yet");
-  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const axe = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
 
   await page.request.post(`/api/v1/orders/${order.id}/approval`, { data: { action: "request" } });

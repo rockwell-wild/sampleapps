@@ -18,7 +18,9 @@ test("field history lists what changed on an account and an order, with old and 
   await expect(row).toContainText(original);
   await expect(row).toContainText("Brightwater Holdings");
   await expect(row).toContainText("You");
-  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const axe = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
 
   // an order: add a line and discount it, then see both

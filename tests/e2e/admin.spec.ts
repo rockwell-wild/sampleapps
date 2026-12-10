@@ -5,7 +5,9 @@ const nav = (page: Page) => page.getByRole("navigation", { name: "Quote-to-Cash"
 const navLabels = (page: Page) => nav(page).getByRole("link").allTextContents();
 
 async function axe(page: Page, label: string) {
-  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const r = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(
     r.violations.map(
       (v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`,

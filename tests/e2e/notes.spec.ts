@@ -18,7 +18,9 @@ test("notes can be added and deleted on a record, and the timeline updates", asy
   await expect(panel.getByText("Customer asked for a 12 month term")).toBeVisible();
   await expect(panel.getByLabel("Add a note")).toHaveValue("");
 
-  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const r = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(r.violations.map((v) => v.id)).toEqual([]);
 
   await panel.getByRole("button", { name: "Delete note" }).click();

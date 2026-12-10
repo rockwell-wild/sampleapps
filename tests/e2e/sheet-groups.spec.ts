@@ -45,7 +45,9 @@ test("sheet: options show under a line, groups fold, lines reorder by drag and b
   await grid.getByTestId("line-options-toggle").first().click();
   await expect(page.getByTestId("line-options")).toHaveCount(1);
   await expect(page.getByTestId("line-options")).toContainText(/Size|Top|Frame/i);
-  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const axe = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(
     axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`),
   ).toEqual([]);

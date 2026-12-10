@@ -235,6 +235,12 @@ export function LinePricingDialog({
             {error}
           </p>
         ) : null}
+        {/* Always in the page, so a screen reader hears the new total each time the preview updates. */}
+        <p role="status" aria-live="polite" className="sr-only" data-testid="pricing-announce">
+          {preview && !bad
+            ? `New net total ${formatMoney(preview.netTotalMinor, order.currency)}`
+            : ""}
+        </p>
         {preview && !bad ? (
           <div data-testid="pricing-preview" className="rounded-2xl bg-muted p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">

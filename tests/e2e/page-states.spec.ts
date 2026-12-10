@@ -49,7 +49,9 @@ test("an unknown product is a 404 inside the app, with a way back", async ({ pag
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Catalog" }).last()).toBeVisible();
   await expect(page.getByTestId("run-as")).toBeVisible(); // the shell is still there
-  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const r = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(r.violations.map((v) => v.id)).toEqual([]);
 });
 

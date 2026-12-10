@@ -3,7 +3,9 @@ import { expect, test } from "@playwright/test";
 
 test("example data: the multi-currency portfolio and the 240 line order", async ({ page }) => {
   await page.goto("/quote-to-cash/settings");
-  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const axe = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
 
   await page.getByRole("button", { name: "Load multi-currency portfolio" }).click();

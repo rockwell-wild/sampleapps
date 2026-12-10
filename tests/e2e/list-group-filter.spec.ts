@@ -53,7 +53,9 @@ test("assets: filter to active, group by account, collapse a group, and the view
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByTestId("group-by")).toHaveValue(/account/);
 
-  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const r = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(r.violations.map((v) => v.id)).toEqual([]);
 });
 
