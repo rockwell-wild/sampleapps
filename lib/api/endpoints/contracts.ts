@@ -6,12 +6,7 @@ import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
 import { assertOwner, need } from "@/lib/access/enforce";
 import { appendAudit, appendStatus } from "@/lib/contracts/trail";
-import {
-  auditEvent,
-  contractCount,
-  createContractRecord,
-  signContract,
-} from "@/lib/contracts/service";
+import { auditEvent, createContractRecord, signContract } from "@/lib/contracts/service";
 import { fireContractSigned } from "@/lib/obligations/engine";
 import { signatureMarkSchema } from "@/lib/contracts/signature-mark";
 import { MAX_LINES_PER_ORDER } from "@/lib/orders/types";
@@ -48,6 +43,7 @@ import {
 } from "@/lib/editor/changes";
 import type { Order } from "@/lib/orders/types";
 import { idPattern } from "@/lib/ids";
+import { SEQ, nextNumber } from "@/lib/data/sequence";
 
 const now = () => new Date().toISOString();
 const idRe = /^[a-z0-9_]{1,60}$/;
@@ -201,12 +197,12 @@ export const createContract = defineEndpoint({
       const account = await getRecord<Account>(ctx, "account", order.accountId);
       if (!account) throw notFound("Account");
 
-      const n = (await contractCount(ctx)) + 1;
+      const number = await nextNumber(ctx, SEQ.contract);
       // A renewal takes effect when the term it renews ends; anything else from today.
       const effectiveDate = order.startsOn ?? todayIso();
       const contract = await createContractRecord(ctx, {
         kind: "master",
-        number: `CTR-${String(n).padStart(4, "0")}`,
+        number,
         // The deal's owner keeps it, whoever generated the contract.
         ...(order.ownerId ? { ownerId: order.ownerId } : {}),
         orderId: order.id,
@@ -418,7 +414,7 @@ export const startRenewal = defineEndpoint({
       const startsOn = [todayIso(), ...ends].sort().at(-1)!;
       let order: Order = {
         id: newId("ord"),
-        number: `ORD-${String(orders.length + 1).padStart(4, "0")}`,
+        number: await nextNumber(ctx, SEQ.order),
         accountId: account.id,
         currency: contractAssets[0]!.currency,
         status: "draft",

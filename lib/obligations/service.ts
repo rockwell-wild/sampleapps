@@ -11,6 +11,7 @@ import {
   type ObligationItem,
   type ObligationLink,
 } from "@/lib/obligations/types";
+import { SEQ, nextNumber } from "@/lib/data/sequence";
 
 const now = () => new Date().toISOString();
 
@@ -51,12 +52,10 @@ export async function createObligation(
       "limit_reached",
       `At most ${MAX_OBLIGATIONS} obligations per demo session`,
     );
-  const next =
-    existing.reduce((m, o) => Math.max(m, Number(o.number.replace(/\D/g, "")) || 0), 0) + 1;
   const t = now();
   const ob: Obligation = {
     id: newId("obl"),
-    number: `OBL-${String(next).padStart(4, "0")}`,
+    number: await nextNumber(ctx, SEQ.obligation),
     description: "",
     type: "other",
     status: "open",
