@@ -929,7 +929,8 @@ export function buildTools(rc: RunCtx, counter: Counter) {
           }
           return call<{ rev: number; order: string[]; groups: Record<string, string> }>(
             arrangeOrderLines,
-            { order: plan.order, groups: plan.groups },
+            // The plan is built from this read: if the order moves on first, refuse rather than undo.
+            { order: plan.order, groups: plan.groups, rev: o.rev },
             { id: o.id },
             (r) => {
               const byId = new Map(o.lines.map((l) => [l.id, l]));

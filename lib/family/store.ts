@@ -56,7 +56,16 @@ export const useFamily = create<FamilyState>((set, get) => ({
 
   init: async () => {
     if (get().status === "ready") return;
+    const before = get().tree;
     const { tree, persistent } = await loadTree();
+    if (get().tree !== before) {
+      // The visitor changed the tree while it loaded (Start empty, a sample, an import): keep their
+      // change rather than replacing it with the stored tree, and save it now, since nothing is saved
+      // while loading.
+      set({ status: "ready", persistent });
+      schedulePersist();
+      return;
+    }
     const t = tree ?? sampleTree();
     set({
       status: "ready",
@@ -167,16 +176,20 @@ let persistTimer: ReturnType<typeof setTimeout> | undefined;
 let suspendPersist = false;
 let lastSaved: TreeData | null = null;
 
+function schedulePersist(): void {
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(async () => {
+    const tree = useFamily.getState().tree;
+    const ok = await saveTree(tree);
+    lastSaved = tree;
+    if (!ok && useFamily.getState().persistent) useFamily.setState({ persistent: false });
+  }, 300);
+}
+
 if (typeof window !== "undefined") {
   useFamily.subscribe((s, prev) => {
     if (s.status !== "ready" || suspendPersist) return;
     if (s.tree === prev.tree || s.tree === lastSaved) return;
-    if (persistTimer) clearTimeout(persistTimer);
-    persistTimer = setTimeout(async () => {
-      const tree = useFamily.getState().tree;
-      const ok = await saveTree(tree);
-      lastSaved = tree;
-      if (!ok && useFamily.getState().persistent) useFamily.setState({ persistent: false });
-    }, 300);
+    schedulePersist();
   });
 }

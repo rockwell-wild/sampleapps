@@ -56,6 +56,19 @@ describe("toRoute", () => {
     expect(res.headers.get("cache-control")).toBe("no-store");
   });
 
+  it("replaces a request id that is too long or not plain (review finding P3-6)", async () => {
+    for (const bad of ["x".repeat(65), "a b", "id;x", "<script>", "a".repeat(8000)]) {
+      const res = await toRoute(ping)(
+        new Request("http://localhost/api/v1/ping", {
+          headers: { cookie: await cookieFor(), "x-request-id": bad },
+        }),
+      );
+      const echoed = res.headers.get("x-request-id")!;
+      expect(echoed).not.toBe(bad);
+      expect(echoed).toMatch(/^[0-9a-f-]{36}$/);
+    }
+  });
+
   it("rejects a forged cookie", async () => {
     const res = await toRoute(ping)(
       new Request("http://localhost/api/v1/ping", {
@@ -173,5 +186,31 @@ describe("RATE_LIMIT_MULTIPLIER (test servers only)", () => {
     vi.stubEnv("RATE_LIMIT_MULTIPLIER", "nope");
     expect(effectivePolicy("apiIp").limit).toBe(120);
     vi.stubEnv("RATE_LIMIT_MULTIPLIER", "");
+  });
+});
+
+describe("clientIp (review finding P3-6)", async () => {
+  const { clientIp } = await import("@/lib/api/endpoint");
+  const req = (headers: Record<string, string>) => new Request("http://localhost/", { headers });
+
+  it("reads the platform header first, then the usual forwarding headers off the platform", () => {
+    expect(clientIp(req({ "x-vercel-forwarded-for": "198.51.100.1, 10.0.0.1" }))).toBe(
+      "198.51.100.1",
+    );
+    expect(clientIp(req({ "x-real-ip": "198.51.100.2" }))).toBe("198.51.100.2");
+    expect(clientIp(req({ "x-forwarded-for": "198.51.100.3, 10.0.0.1" }))).toBe("198.51.100.3");
+  });
+
+  it("on Vercel, ignores headers a client can set itself", () => {
+    const before = process.env.VERCEL;
+    process.env.VERCEL = "1";
+    try {
+      expect(clientIp(req({ "x-forwarded-for": "198.51.100.3" }))).toBe("unknown");
+      expect(clientIp(req({ "x-real-ip": "198.51.100.2" }))).toBe("unknown");
+      expect(clientIp(req({ "x-vercel-forwarded-for": "198.51.100.1" }))).toBe("198.51.100.1");
+    } finally {
+      if (before === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = before;
+    }
   });
 });

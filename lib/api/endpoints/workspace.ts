@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { ApiError } from "@/lib/api/errors";
-import { defineEndpoint, json } from "@/lib/api/endpoint";
+import { defineEndpoint, json, tooMany } from "@/lib/api/endpoint";
 import { loadAccess } from "@/lib/access/enforce";
 import { userName } from "@/lib/access/model";
 import { consume } from "@/lib/rate-limit";
@@ -55,8 +55,16 @@ export const workspaceJoin = defineEndpoint({
   }),
   async run(ctx, input) {
     const limit = await consume("workspaceJoin", ctx.ip);
-    if (!limit.ok)
-      throw new ApiError(429, "rate_limited", "Too many tries. Wait a few minutes and try again.");
+    if (!limit.ok) {
+      const e = tooMany("workspaceJoin", limit);
+      throw new ApiError(
+        429,
+        "rate_limited",
+        "Too many tries. Wait a few minutes and try again.",
+        e.details,
+        e.headers,
+      );
+    }
     const sid = await redeemJoinCode(ctx.store, input.code);
     if (!sid) throw new ApiError(404, "not_found", "That code is not valid or has expired.");
     const cookie = await sessionCookieHeader(sid);

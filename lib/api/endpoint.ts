@@ -4,18 +4,14 @@ import { consume, type LimitResult } from "@/lib/rate-limit";
 import { BODY_LIMITS, type PolicyName } from "@/lib/rate-limit/policies";
 import { getStore, NotConfiguredError, type Store } from "@/lib/store";
 import { resolveSession } from "@/lib/session/server";
+import { sessionSecret } from "@/lib/env";
 import { authorize } from "@/lib/access/enforce";
 import { ensureBootstrapped } from "@/lib/seed/bootstrap";
 import { markWrite } from "@/lib/workspace";
 import { ApiError } from "./errors";
 import { assertJsonContentType, assertSameOrigin } from "./request-guard";
-import {
-  HEADER_REQUEST_ID,
-  HEADER_SOURCE,
-  type ApiErrorBody,
-  type ApiLogEvent,
-  type ApiSource,
-} from "./types";
+import { requestIdFrom } from "./request-id";
+import { HEADER_REQUEST_ID, type ApiErrorBody, type ApiLogEvent, type ApiSource } from "./types";
 
 export interface HandlerCtx {
   requestId: string;
@@ -30,6 +26,8 @@ export interface HandlerCtx {
   userId?: string;
   /** Set while example data is seeded, so records are spread across owners instead of all going to one. */
   seed?: boolean;
+  /** While seeding: how many records of each kind have been given an owner, to deal owners in turn. */
+  seedTurns?: Record<string, number>;
   store: Store;
   params: Record<string, string>;
   /**
@@ -72,10 +70,16 @@ export function defineEndpoint<S extends z.ZodType | undefined, O>(
 
 /* ----------------------------- request helpers ---------------------------- */
 
+/**
+ * The visitor's IP, for rate limits. On Vercel only the platform's own header counts. Elsewhere (local
+ * runs, tests, a host behind its own proxy) the usual forwarding headers are read, which is only safe
+ * behind a proxy that overwrites them.
+ */
 export function clientIp(req: Request): string {
   const h = req.headers;
   const vercel = h.get("x-vercel-forwarded-for");
   if (vercel) return vercel.split(",")[0]!.trim();
+  if (process.env.VERCEL) return "unknown";
   const real = h.get("x-real-ip");
   if (real) return real.trim();
   const xff = h.get("x-forwarded-for");
@@ -118,6 +122,11 @@ export async function readBodyLimited(req: Request, max: number): Promise<string
   return new TextDecoder().decode(buf);
 }
 
+/** The budget with the fewest requests left, so the headers tell a client when it will be refused. */
+function tighter(a: LimitResult | null, b: LimitResult): LimitResult {
+  return !a || b.remaining < a.remaining ? b : a;
+}
+
 function rateHeaders(r: LimitResult | null): Record<string, string> {
   if (!r) return {};
   return {
@@ -127,7 +136,7 @@ function rateHeaders(r: LimitResult | null): Record<string, string> {
   };
 }
 
-function tooMany(policy: PolicyName, r: LimitResult): ApiError {
+export function tooMany(policy: PolicyName, r: LimitResult): ApiError {
   const retry = Math.max(1, Math.ceil((r.resetAt - Date.now()) / 1000));
   return new ApiError(
     429,
@@ -151,9 +160,11 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
 
   return async function route(req: Request, routeCtx?: RouteCtx): Promise<Response> {
     const started = Date.now();
-    const requestId = req.headers.get(HEADER_REQUEST_ID) ?? crypto.randomUUID();
+    const requestId = requestIdFrom(req.headers);
     const url = new URL(req.url);
-    const source: ApiSource = req.headers.get(HEADER_SOURCE) === "chatbot" ? "chatbot" : "ui";
+    // Over HTTP the caller is always the UI (or a script): only `invoke` below, which the assistant
+    // calls in process, attributes a change to the assistant. A browser header cannot claim it.
+    const source: ApiSource = "ui";
     let rl: LimitResult | null = null;
 
     const respond = (
@@ -183,7 +194,11 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
       assertSameOrigin(req);
 
       const session = await resolveSession(req);
-      if (!session) throw new ApiError(401, "no_session", "No valid session");
+      if (!session) {
+        // Without a secret no session can exist: that is the server's fault, not the caller's.
+        if (!sessionSecret()) throw new NotConfiguredError("SESSION_SECRET");
+        throw new ApiError(401, "no_session", "No valid session");
+      }
 
       if (session.isNew) {
         const created = await consume("sessionCreateIp", ip);
@@ -195,9 +210,11 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
         ? await consume("workspacePoll", `${session.sid}:${session.did}`)
         : await consume("apiSession", session.sid);
       if (!sLimit.ok) throw tooMany(polling ? "workspacePoll" : "apiSession", sLimit);
+      rl = tighter(rl, sLimit);
       if (isWrite) {
         const wLimit = await consume("apiWriteSession", session.sid);
         if (!wLimit.ok) throw tooMany("apiWriteSession", wLimit);
+        rl = tighter(rl, wLimit);
       }
 
       let raw: unknown = undefined;
@@ -227,8 +244,16 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
           );
         }
         input = parsed.data;
-      } else if (raw !== undefined && def.method !== "GET") {
+      } else if (def.method !== "GET" && raw !== undefined) {
         throw new ApiError(422, "validation_failed", "This endpoint takes no body");
+      } else if (def.method === "GET" && url.searchParams.size > 0) {
+        // Same rule as a schema's unknown keys: a typo in a filter must not silently return everything.
+        throw new ApiError(422, "validation_failed", "This endpoint takes no query parameters", {
+          formErrors: [],
+          fieldErrors: Object.fromEntries(
+            [...url.searchParams.keys()].map((k) => [k, ["Unrecognized parameter"]]),
+          ),
+        });
       }
 
       const params: Record<string, string> = {};
