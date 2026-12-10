@@ -5,7 +5,6 @@ import { defineEndpoint, json, tooMany } from "@/lib/api/endpoint";
 import { loadAccess } from "@/lib/access/enforce";
 import { userName } from "@/lib/access/model";
 import { consume } from "@/lib/rate-limit";
-import { sessionCookieHeader } from "@/lib/session/server";
 import { newSessionId } from "@/lib/session/sign";
 import {
   JOIN_CODE_RE,
@@ -67,9 +66,7 @@ export const workspaceJoin = defineEndpoint({
     }
     const sid = await redeemJoinCode(ctx.store, input.code);
     if (!sid) throw new ApiError(404, "not_found", "That code is not valid or has expired.");
-    const cookie = await sessionCookieHeader(sid);
-    if (!cookie) throw new ApiError(503, "not_configured", "Service temporarily unavailable");
-    return { status: 200, body: { joined: true }, cookies: [cookie] };
+    return { status: 200, body: { joined: true }, moveTo: sid };
   },
 });
 
@@ -79,8 +76,6 @@ export const workspaceLeave = defineEndpoint({
   method: "POST",
   path: "/api/v1/workspace/leave",
   async run() {
-    const cookie = await sessionCookieHeader(newSessionId());
-    if (!cookie) throw new ApiError(503, "not_configured", "Service temporarily unavailable");
-    return { status: 200, body: { left: true }, cookies: [cookie] };
+    return { status: 200, body: { left: true }, moveTo: newSessionId() };
   },
 });

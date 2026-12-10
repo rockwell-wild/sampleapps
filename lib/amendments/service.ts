@@ -11,6 +11,7 @@ import { getProduct } from "@/lib/catalog";
 import { assertRoomFor, getRecord, listRecords, putRecord } from "@/lib/data/records";
 import { computeDelta } from "./engine";
 import type { Amendment } from "./types";
+import { SEQ, reserveNumbers } from "@/lib/data/sequence";
 
 const now = () => new Date().toISOString();
 
@@ -54,15 +55,15 @@ export async function applyAmendment(
       "Signing this amendment",
     );
     const byId = new Map(assets.map((a) => [a.id, a]));
-    let numberHint = (await listRecords<Asset>(ctx, "asset")).length;
+    const adds = result.plans.filter((p) => p?.kind === "add").length;
+    let nextAsset = adds > 0 ? await reserveNumbers(ctx, SEQ.asset, adds) : 0;
     for (let i = 0; i < amendment.ops.length; i++) {
       const plan = result.plans[i];
       const op = amendment.ops[i]!;
       if (!plan) continue;
       if (plan.kind === "add") {
-        numberHint += 1;
         const asset = buildAsset({
-          number: `AST-${String(numberHint).padStart(4, "0")}`,
+          number: SEQ.asset.format(nextAsset++),
           order: {
             id: amendment.orderId,
             accountId: amendment.accountId,

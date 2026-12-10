@@ -19,6 +19,7 @@ import { userName } from "@/lib/access/model";
 import { adjustSchema, groupName, lineInputSchema } from "./schemas";
 import { orderNet } from "@/lib/orders/totals";
 import { idPattern } from "@/lib/ids";
+import { SEQ, nextNumber } from "@/lib/data/sequence";
 
 const now = () => new Date().toISOString();
 
@@ -50,11 +51,10 @@ export const createOrder = defineEndpoint({
   async run(ctx, input) {
     const account = await getRecord<Account>(ctx, "account", input.accountId);
     if (!account) throw notFound("Account");
-    const existing = await listRecords<Order>(ctx, "order");
     const t = now();
     const order: Order = {
       id: newId("ord"),
-      number: `ORD-${String(existing.length + 1).padStart(4, "0")}`,
+      number: await nextNumber(ctx, SEQ.order),
       accountId: account.id,
       currency: account.currency,
       status: "draft",
