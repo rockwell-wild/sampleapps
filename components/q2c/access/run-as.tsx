@@ -28,7 +28,9 @@ export function usePhone(): boolean {
 export function RunAs({ access }: { access: AccessView | null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!access) return null;
+  // Fixed width beside the other top-bar buttons, with a same-size slot while the access state loads, so the bar
+  // wraps (or not) the same way before and after it arrives.
+  if (!access) return <div aria-hidden className="hidden h-8 sm:block sm:w-80" />;
   const elevated = access.user === DEFAULT_ACCESS.user;
 
   async function change(user: string) {
@@ -56,7 +58,7 @@ export function RunAs({ access }: { access: AccessView | null }) {
       ) : null}
       <label
         className={cn(
-          "inline-flex h-8 items-center gap-1.5 rounded-full border bg-card pl-3 pr-1 text-sm",
+          "inline-flex h-8 items-center gap-1.5 rounded-full border bg-card pl-3 pr-1 text-sm sm:w-80",
           elevated ? "border-border" : "border-[var(--warning)]",
         )}
       >
@@ -68,7 +70,7 @@ export function RunAs({ access }: { access: AccessView | null }) {
           value={access.user}
           disabled={busy}
           onChange={(e) => void change(e.target.value)}
-          className="h-7 max-w-[14rem] rounded-full bg-transparent pr-1 text-sm font-medium focus-visible:outline-2"
+          className="h-7 min-w-0 max-w-[14rem] rounded-full bg-transparent pr-1 text-sm font-medium focus-visible:outline-2 sm:max-w-none sm:flex-1"
         >
           {access.users.map((u) => (
             <option key={u.id} value={u.id}>
