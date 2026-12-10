@@ -1,5 +1,8 @@
 import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
+import { ownVisitor } from "./visitor";
+
+ownVisitor(test);
 
 /** Paste mode, end to end: a pasted email becomes a reviewed request, then a draft quote in the chat. */
 
