@@ -33,6 +33,7 @@ import {
 import {
   createOrder,
   addOrderLine,
+  arrangeOrderLines,
   addOrderLinesBatch,
   getOrder,
   listOrders,
@@ -42,6 +43,7 @@ import { currentOutcome, whatIf, type Outcome } from "@/lib/orders/deal-health";
 import { formatBps } from "@/lib/money";
 import { describePlan, planDiscount } from "@/lib/orders/discount-plan";
 import { assertDraft } from "@/lib/orders/lines";
+import { groupLines, moveLine, ungroupLines, type Arrangement } from "@/lib/orders/groups";
 import {
   createObligationEndpoint,
   listObligations,
@@ -843,6 +845,106 @@ export function buildTools(rc: RunCtx, counter: Counter) {
               reason: i.reason,
             },
           });
+        },
+      ),
+    }),
+
+    arrange_order_lines: tool({
+      description:
+        "Group, ungroup or reorder the lines of a DRAFT order. Presentation only: prices, totals and approvals do not change. Name lines by lineId, or by a product name or SKU fragment that matches exactly the lines meant. action group: put `lines` together under `group`. ungroup: take `lines` out of their groups. move: put the one line in `lines` at `to` top, bottom, or before/after the line named in `relativeTo`.",
+      inputSchema: z.strictObject({
+        orderId: asId.order,
+        action: z.enum(["group", "ungroup", "move"]),
+        lines: z.array(z.string().trim().min(1).max(60)).min(1).max(50),
+        group: z.string().trim().min(1).max(40).optional(),
+        to: z.enum(["top", "bottom", "before", "after"]).optional(),
+        relativeTo: z.string().trim().min(1).max(60).optional(),
+      }),
+      execute: guarded(
+        async (i: {
+          orderId: string;
+          action: "group" | "ungroup" | "move";
+          lines: string[];
+          group?: string;
+          to?: "top" | "bottom" | "before" | "after";
+          relativeTo?: string;
+        }) => {
+          const o = await readAs<Order>(rc, "order", i.orderId);
+          if (!o) return err(404, "not_found", "Order not found");
+          const refused = await refusedFor(["orders.arrange"], o.id);
+          if (refused) return refused;
+          try {
+            await assertDraft(hc(), o);
+          } catch {
+            return err(
+              409,
+              "order_locked",
+              "Lines cannot be rearranged once the order has a contract.",
+            );
+          }
+          const find = (ref: string): { ids: string[] } => {
+            const q = ref.toLowerCase();
+            const exact = o.lines.filter((l) => l.id === ref);
+            if (exact.length) return { ids: exact.map((l) => l.id) };
+            return {
+              ids: o.lines
+                .filter((l) => `${l.productName} ${l.sku}`.toLowerCase().includes(q))
+                .map((l) => l.id),
+            };
+          };
+          const picked = new Set<string>();
+          for (const ref of i.lines) {
+            const m = find(ref);
+            if (!m.ids.length)
+              return err(404, "no_lines", `No line on that order matches "${ref}".`);
+            m.ids.forEach((id) => picked.add(id));
+          }
+          let plan: Arrangement;
+          if (i.action === "group") {
+            if (!i.group) return err(422, "invalid_arrangement", "group needs a group name.");
+            plan = groupLines(o.lines, picked, clean(i.group));
+          } else if (i.action === "ungroup") {
+            plan = ungroupLines(o.lines, picked);
+          } else {
+            if (picked.size !== 1)
+              return err(422, "invalid_arrangement", "move takes exactly one line.");
+            const id = [...picked][0]!;
+            if (i.to === "top") plan = moveLine(o.lines, id, o.lines[0]!.id, "before");
+            else if (i.to === "bottom") plan = moveLine(o.lines, id, null, "after");
+            else if (i.to === "before" || i.to === "after") {
+              if (!i.relativeTo)
+                return err(422, "invalid_arrangement", "before and after need relativeTo.");
+              const t = find(i.relativeTo).ids;
+              if (t.length !== 1)
+                return err(
+                  422,
+                  "invalid_arrangement",
+                  `relativeTo must match exactly one line ("${i.relativeTo}" matches ${t.length}).`,
+                );
+              if (t[0] === id)
+                return err(422, "invalid_arrangement", "A line cannot move relative to itself.");
+              plan = moveLine(o.lines, id, t[0]!, i.to);
+            } else return err(422, "invalid_arrangement", "move needs `to`.");
+          }
+          return call<{ rev: number; order: string[]; groups: Record<string, string> }>(
+            arrangeOrderLines,
+            { order: plan.order, groups: plan.groups },
+            { id: o.id },
+            (r) => {
+              const byId = new Map(o.lines.map((l) => [l.id, l]));
+              return {
+                data: {
+                  orderId: o.id,
+                  lines: r.order.map((id) => ({
+                    lineId: id,
+                    product: byId.get(id)?.productName,
+                    group: r.groups[id] ?? null,
+                  })),
+                  note: "Order and groups only; no prices changed.",
+                },
+              };
+            },
+          );
         },
       ),
     }),

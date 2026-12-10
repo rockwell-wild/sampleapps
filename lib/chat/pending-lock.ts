@@ -78,6 +78,7 @@ export const LOCKED_TOOLS: Record<string, (input: Input) => LockTarget | null> =
   build_desk_setup: order,
   generate_contract: order,
   adjust_order_pricing: order,
+  arrange_order_lines: order,
   suggest_contract_edit: contract,
   resolve_change: contract,
   send_for_signature: contract,
