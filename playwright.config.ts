@@ -31,6 +31,8 @@ export default defineConfig({
           RATE_LIMIT_MULTIPLIER: "100",
           // Every test starts from a blank session; production preloads example data.
           DEMO_PRELOAD: "0",
+          // Every success body is checked against its documented schema (lib/api/responses).
+          API_CHECK_RESPONSES: "1",
           // Scripted assistant model and no bot check: test server only (both are ignored on Vercel).
           ALLOW_CHAT_MOCK: "1",
           CHAT_BOTID: "off",
