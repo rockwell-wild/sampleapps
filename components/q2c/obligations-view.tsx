@@ -25,6 +25,7 @@ import {
   type ObligationStatus,
 } from "@/lib/obligations/types";
 import { useToasts } from "@/lib/q2c/toasts";
+import { ListStatus } from "@/components/q2c/list-status";
 
 const STATUS_TONE: Record<ObligationStatus, Tone> = {
   open: "neutral",
@@ -382,11 +383,15 @@ export function ObligationsView() {
           </Button>
         </div>
       </div>
-      {error ? (
-        <p role="alert" className="mt-4 text-danger">
-          {error}
-        </p>
-      ) : null}
+      <ListStatus
+        loading={items === null}
+        error={error}
+        noun="obligations"
+        onRetry={() => {
+          setError(null);
+          void load();
+        }}
+      />
       {items ? (
         <p className="mt-4 text-sm" data-testid="obligation-summary">
           <strong>{live.length}</strong> open

@@ -218,3 +218,100 @@ describe("every tool", () => {
     expect(untested).toEqual([]);
   });
 });
+
+describe("arrange_order_lines", () => {
+  async function threeLines() {
+    const { orderId } = await draftOrder();
+    for (const productId of ["tidewell-growth", "pinecrest-workflow"]) {
+      const r = await call(
+        ep.addOrderLine,
+        "POST",
+        `/api/v1/orders/${orderId}/lines`,
+        productId === "tidewell-growth"
+          ? { productId, qty: 25, termMonths: 36 }
+          : { productId, qty: 5, termMonths: 12 },
+        { id: orderId },
+      );
+      expect(r.status, JSON.stringify(r.body.error)).toBe(201);
+    }
+    const o = await call(ep.getOrder, "GET", `/api/v1/orders/${orderId}`, undefined, {
+      id: orderId,
+    });
+    return { orderId, lines: o.body.lines as Array<{ id: string; productName: string }> };
+  }
+
+  it("groups, moves and ungroups by name without changing prices; Read Only is refused; bad input never runs", async () => {
+    const { orderId, lines } = await threeLines();
+    const before = (
+      await call(ep.getOrder, "GET", `/api/v1/orders/${orderId}`, undefined, { id: orderId })
+    ).body;
+    expect(lines.length).toBeGreaterThanOrEqual(3);
+
+    const grouped = await tool("arrange_order_lines", {
+      orderId,
+      action: "group",
+      lines: [lines[0]!.id, lines[2]!.id],
+      group: "Core",
+    });
+    expect(grouped).toMatchObject({ ok: true });
+    expect(grouped.data.lines.filter((l: any) => l.group === "Core")).toHaveLength(2);
+
+    const top = await tool("arrange_order_lines", {
+      orderId,
+      action: "move",
+      lines: [lines[1]!.id],
+      to: "top",
+    });
+    expect(top.data.lines[0].lineId).toBe(lines[1]!.id);
+
+    const un = await tool("arrange_order_lines", {
+      orderId,
+      action: "ungroup",
+      lines: [lines[0]!.id],
+    });
+    expect(un.data.lines.find((l: any) => l.lineId === lines[0]!.id).group).toBeNull();
+
+    const after = (
+      await call(ep.getOrder, "GET", `/api/v1/orders/${orderId}`, undefined, { id: orderId })
+    ).body;
+    expect(after.lines.map((l: any) => l.pricing.netTotalMinor).sort()).toEqual(
+      before.lines.map((l: any) => l.pricing.netTotalMinor).sort(),
+    );
+
+    expect(
+      await tool("arrange_order_lines", { orderId, action: "group", lines: [lines[0]!.id] }),
+    ).toMatchObject({ ok: false, status: 422 });
+    expect(
+      await tool("arrange_order_lines", { orderId, action: "ungroup", lines: ["nope-nothing"] }),
+    ).toMatchObject({ ok: false, status: 404 });
+    expect(
+      await tool("arrange_order_lines", {
+        orderId,
+        action: "move",
+        lines: [lines[0]!.id, lines[1]!.id],
+        to: "top",
+      }),
+    ).toMatchObject({ ok: false, status: 422 });
+    expect(accepts("arrange_order_lines", { orderId, action: "sort", lines: ["a"] })).toBe(false);
+    expect(accepts("arrange_order_lines", { orderId, action: "ungroup", lines: [] })).toBe(false);
+
+    await as("u_ro");
+    const refused = await tool("arrange_order_lines", {
+      orderId,
+      action: "ungroup",
+      lines: [lines[0]!.id],
+    });
+    expect(refused).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it("is refused once the order has a contract", async () => {
+    const { orderId, lines } = await threeLines();
+    await call(ep.createContract, "POST", "/api/v1/contracts", { orderId });
+    const out = await tool("arrange_order_lines", {
+      orderId,
+      action: "ungroup",
+      lines: [lines[0]!.id],
+    });
+    expect(out).toMatchObject({ ok: false, status: 409 });
+  });
+});

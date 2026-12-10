@@ -9,6 +9,7 @@ import { useAccountNames } from "@/components/q2c/use-account-names";
 import { apiFetch } from "@/lib/api/client";
 import type { Amendment } from "@/lib/amendments/types";
 import { formatMoney, toUsdMinor } from "@/lib/money";
+import { ListStatus } from "@/components/q2c/list-status";
 
 export function AmendmentsList() {
   const [rows, setRows] = useState<Amendment[] | null>(null);
@@ -95,11 +96,15 @@ export function AmendmentsList() {
     <>
       <Breadcrumbs items={[{ label: "Quote-to-Cash" }, { label: "Amendments" }]} />
       <h1 className="text-2xl font-semibold tracking-tight">Amendments</h1>
-      {error ? (
-        <p role="alert" className="mt-4 text-danger">
-          {error}
-        </p>
-      ) : null}
+      <ListStatus
+        loading={rows === null}
+        error={error}
+        noun="amendments"
+        onRetry={() => {
+          setError(null);
+          void load();
+        }}
+      />
       {rows && rows.length === 0 ? (
         <div className="mt-6 max-w-xl rounded-2xl border border-border bg-card p-6">
           <h2 className="text-base font-semibold">No amendments yet</h2>

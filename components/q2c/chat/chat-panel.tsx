@@ -1,5 +1,8 @@
 "use client";
 
+// The AI SDK builds zod schemas in the browser. zod no longer loads on every page, so turn off its
+// eval probe here too, before the SDK's modules run (see lib/zod-config.ts).
+import "@/lib/zod-config";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { usePathname } from "next/navigation";

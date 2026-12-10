@@ -6,12 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
 import type { Contract } from "@/lib/contracts/types";
-import { parseDoc } from "@/lib/editor/changes";
 import { hashDocument } from "@/lib/hash";
 import { fictionalAuditBlock } from "@/lib/signing/audit";
 import { formatWhen } from "./bubbles";
 import { SignaturePad } from "./signature-pad";
-import type { Strokes } from "@/lib/contracts/signature-mark";
+import type { Strokes } from "@/lib/contracts/signature-geometry";
 
 interface Props {
   contract: Contract;
@@ -37,7 +36,10 @@ export function SignDialog({ contract, onClose, onSigned }: Props) {
     const d = ref.current;
     if (d && !d.open) d.showModal();
     let cancelled = false;
-    hashDocument(parseDoc(contract.doc).toJSON()).then((h) => !cancelled && setHash(h));
+    // ProseMirror loads with the dialog, not with every contract page (the editor itself is lazy too).
+    void import("@/lib/editor/changes")
+      .then(({ parseDoc }) => hashDocument(parseDoc(contract.doc).toJSON()))
+      .then((h) => !cancelled && setHash(h));
     return () => {
       cancelled = true;
     };

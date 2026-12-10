@@ -2,7 +2,14 @@ import "server-only";
 import { z } from "zod";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
-import { deleteRecord, getRecord, listRecords, todayIso } from "@/lib/data/records";
+import {
+  deleteRecord,
+  getRecord,
+  listRecords,
+  todayIso,
+  expectRev,
+  revField,
+} from "@/lib/data/records";
 import type { Note } from "@/lib/notes/types";
 import { createWithFlows, runTick, updateWithFlows } from "@/lib/obligations/engine";
 import { linkView, obligationView } from "@/lib/obligations/service";
@@ -89,12 +96,14 @@ export const patchObligation = defineEndpoint({
       owner: fields.owner.optional(),
       dueDate: fields.dueDate.optional(),
       completionNote: fields.completionNote.optional(),
+      rev: revField,
     })
-    .refine((v) => Object.keys(v).length > 0, "Provide at least one field to change"),
-  async run(ctx, input) {
+    .refine((v) => Object.keys(v).some((k) => k !== "rev"), "Provide at least one field to change"),
+  async run(ctx, { rev, ...patch }) {
     const ob = await getRecord<Obligation>(ctx, "obligation", ctx.params.id!);
     if (!ob) throw notFound("Obligation");
-    return json(await obligationView(ctx, await updateWithFlows(ctx, ob, input)));
+    expectRev(ctx, "obligation", ob, rev);
+    return json(await obligationView(ctx, await updateWithFlows(ctx, ob, patch)));
   },
 });
 

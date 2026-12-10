@@ -5,6 +5,10 @@ import type { Store } from "./types";
 const DEL_IF_EQUALS =
   'if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1]) else return 0 end';
 
+/** Compare-and-set on one hash field, atomic on the server. */
+const HSET_IF_EQUALS =
+  'if redis.call("HGET", KEYS[1], ARGV[1]) == ARGV[2] then redis.call("HSET", KEYS[1], ARGV[1], ARGV[3]) return 1 else return 0 end';
+
 export function createUpstashStore(redis: Redis): Store {
   return {
     async hget(key, field) {
@@ -53,6 +57,9 @@ export function createUpstashStore(redis: Redis): Store {
     },
     async setNx(key, value, ttlSeconds) {
       return (await redis.set(key, value, { nx: true, ex: ttlSeconds })) === "OK";
+    },
+    async hsetIfEquals(key, field, expected, value) {
+      return Number(await redis.eval(HSET_IF_EQUALS, [key], [field, expected, value])) === 1;
     },
     async delIfEquals(key, value) {
       await redis.eval(DEL_IF_EQUALS, [key], [value]);

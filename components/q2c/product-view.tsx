@@ -27,7 +27,8 @@ import { useQtcUi } from "@/lib/q2c/store";
 import { cn } from "@/lib/utils";
 import { OrderRail } from "@/components/q2c/order-rail";
 import { useGuideProps } from "@/components/q2c/guide-cue";
-import { evaluate, type Selection } from "@/lib/rules";
+import { evaluate } from "@/lib/rules/evaluate";
+import type { Selection } from "@/lib/rules";
 import { listOf } from "@/lib/pricing/list";
 
 const WaterfallChart = dynamic(

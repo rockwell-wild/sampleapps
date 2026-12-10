@@ -133,10 +133,13 @@ export const isOwnedKind = (k: string): k is OwnedKind =>
 
 /** Example data is spread across the people who sell, so My records and Owner reports have something to show. */
 const SELLERS = ["u_mgr", "u_rep1", "u_rep2"];
-export function seedOwner(recordId: string): string {
-  let h = 0;
-  for (const ch of recordId) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return SELLERS[h % SELLERS.length]!;
+/**
+ * The owner of the n-th example record of a kind: the sellers in turn, so each always owns some. (A
+ * hash of the random record id left a seller with none of the sample deals about one time in eight,
+ * and "My orders" then showed nothing.)
+ */
+export function seedOwner(n: number): string {
+  return SELLERS[n % SELLERS.length]!;
 }
 export const profileById = (id: string) => PROFILES.find((p) => p.id === id);
 

@@ -30,8 +30,17 @@ export interface HandlerCtx {
   userId?: string;
   /** Set while example data is seeded, so records are spread across owners instead of all going to one. */
   seed?: boolean;
+  /** While seeding: how many records of each kind have been given an owner, to deal owners in turn. */
+  seedTurns?: Record<string, number>;
   store: Store;
   params: Record<string, string>;
+  /**
+   * The stored value of each record this request has read, by `kind:id`. An update is written only
+   * if the record still holds what was read, so a write based on a stale read is refused (409).
+   */
+  reads?: Map<string, string>;
+  /** Set when the request carried `rev`: the first write to that record must find that rev stored. */
+  expect?: { kind: string; id: string; rev: number; checked: boolean };
 }
 
 export interface HandlerResult<T = unknown> {
@@ -237,6 +246,7 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
         source,
         store: getStore(),
         params,
+        reads: new Map(),
       };
       if (def.name !== "session.reset") await ensureBootstrapped(ctx);
       await authorize(ctx, def.name);

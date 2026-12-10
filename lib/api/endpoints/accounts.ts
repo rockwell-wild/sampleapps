@@ -2,9 +2,9 @@ import "server-only";
 import { z } from "zod";
 import { accountDomain, generateAccountFields } from "@/lib/accounts/generate";
 import { accountPatchSchema, type Account } from "@/lib/accounts/schema";
-import { conflict, notFound, ApiError } from "@/lib/api/errors";
+import { notFound, ApiError } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
-import { getRecord, listRecords, newId, putRecord } from "@/lib/data/records";
+import { getRecord, listRecords, newId, putRecord, expectRev } from "@/lib/data/records";
 import { seedSampleHistory } from "@/lib/seed";
 
 const MAX_ACCOUNTS = 20;
@@ -69,9 +69,7 @@ export const patchAccount = defineEndpoint({
   async run(ctx, input) {
     const a = await getRecord<Account>(ctx, "account", ctx.params.id!);
     if (!a) throw notFound("Account");
-    if (input.rev !== undefined && input.rev !== a.rev) {
-      throw conflict("This account was changed elsewhere. Reload and try again.");
-    }
+    expectRev(ctx, "account", a, input.rev);
     const { rev: _rev, address, billingContact, ...rest } = input;
     void _rev;
     const updated: Account = {

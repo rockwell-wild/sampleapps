@@ -25,6 +25,8 @@ Everything is fictional and each visitor gets their own session, so click freely
 <img src="docs/media/admin-workflows.png" alt="The admin workflow builder" width="49%">
 <img src="docs/media/access.png" alt="Admin page for profiles, people and permission sets" width="49%">
 <img src="docs/media/my-orders.png" alt="Orders list run as a sales rep, showing the Owner column, My orders and the Run as banner" width="49%">
+<img src="docs/media/pricing-sheet.png" alt="The pricing sheet with a bundle group and the desk's options open under the line" width="49%">
+<img src="docs/media/devices.png" alt="Settings, Devices: a one-time join code and QR for a second device" width="49%">
 <img src="docs/media/overview-mobile.png" alt="The Overview dashboard on a phone" width="24%">
 </p>
 

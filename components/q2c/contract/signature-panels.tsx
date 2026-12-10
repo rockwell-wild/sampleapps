@@ -1,6 +1,6 @@
 import { ShieldCheck } from "lucide-react";
 import type { Contract } from "@/lib/contracts/types";
-import { PAD_H, PAD_W, strokesToPath } from "@/lib/contracts/signature-mark";
+import { PAD_H, PAD_W, strokesToPath } from "@/lib/contracts/signature-geometry";
 import { formatWhen } from "./bubbles";
 
 export function SignaturePanel({ contract }: { contract: Contract }) {

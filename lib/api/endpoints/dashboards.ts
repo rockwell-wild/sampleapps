@@ -2,7 +2,15 @@ import "server-only";
 import { z } from "zod";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
-import { deleteRecord, getRecord, listRecords, newId, putRecord } from "@/lib/data/records";
+import {
+  deleteRecord,
+  getRecord,
+  listRecords,
+  newId,
+  putRecord,
+  expectRev,
+  revField,
+} from "@/lib/data/records";
 import { loadAccess } from "@/lib/access/enforce";
 import { sourceResource } from "@/lib/access/model";
 import { buildRows, sourceMeta } from "@/lib/reports/catalog";
@@ -123,8 +131,9 @@ export const patchDashboard = defineEndpoint({
     description: body.description.optional(),
     filters: body.filters.optional(),
     components: body.components.optional(),
+    rev: revField,
   }),
-  async run(ctx, input) {
+  async run(ctx, { rev, ...input }) {
     const id = ctx.params.id!;
     if (isStandardId(id))
       throw new ApiError(
@@ -134,6 +143,7 @@ export const patchDashboard = defineEndpoint({
       );
     const cur = await getRecord<StoredDashboard>(ctx, "dashboard", id);
     if (!cur) throw notFound("Dashboard");
+    expectRev(ctx, "dashboard", cur, rev);
     const next = { ...cur, ...input, updatedAt: now() };
     await checkDashboard(ctx, next);
     await putRecord(ctx, "dashboard", next, false);

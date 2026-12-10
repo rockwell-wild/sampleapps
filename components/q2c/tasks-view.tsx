@@ -13,6 +13,7 @@ import { apiFetch } from "@/lib/api/client";
 import { TaskDetail } from "@/components/q2c/task-detail";
 import { useToasts } from "@/lib/q2c/toasts";
 import type { TaskItem } from "@/lib/tasks/types";
+import { ListStatus } from "@/components/q2c/list-status";
 
 interface Option {
   kind: "order" | "contract";
@@ -334,11 +335,15 @@ export function TasksView() {
           <Plus aria-hidden className="size-4" /> New task
         </Button>
       </div>
-      {error ? (
-        <p role="alert" className="mt-4 text-danger">
-          {error}
-        </p>
-      ) : null}
+      <ListStatus
+        loading={tasks === null}
+        error={error}
+        noun="tasks"
+        onRetry={() => {
+          setError(null);
+          void load();
+        }}
+      />
       {tasks ? (
         <p className="mt-4 text-sm" data-testid="task-summary">
           <strong>{open.length}</strong> open

@@ -36,6 +36,7 @@ import { PRODUCTS, getProduct } from "@/lib/catalog";
 import { toCsv } from "@/lib/csv";
 import { formatBps, formatMoney } from "@/lib/money";
 import type { Order, OrderLine } from "@/lib/orders/types";
+import { applyArranged, arrangeRequest } from "@/lib/orders/arrange-client";
 import { sampleLines } from "@/lib/orders/sample-lines";
 import {
   groupLines,
@@ -445,22 +446,8 @@ export function PricingSheet({ orderId }: { orderId: string }) {
     setBusy(true);
     setError(null);
     try {
-      const r = await apiFetch<{ rev: number; order: string[]; groups: Record<string, string> }>(
-        `/api/v1/orders/${orderId}/arrange`,
-        { method: "PATCH", body: a },
-      );
-      setOrder((o) => {
-        if (!o) return o;
-        const by = new Map(o.lines.map((l) => [l.id, l]));
-        const lines = r.order.flatMap((id) => {
-          const l = by.get(id);
-          if (!l) return [];
-          const { group: _g, ...rest } = l;
-          void _g;
-          return [r.groups[id] ? { ...rest, group: r.groups[id]! } : rest];
-        });
-        return { ...o, rev: r.rev, lines };
-      });
+      const r = await arrangeRequest(orderId, a);
+      setOrder((o) => (o ? applyArranged(o, r) : o));
       return true;
     } catch (e) {
       setError(explain(e));
@@ -1046,8 +1033,8 @@ export function PricingSheet({ orderId }: { orderId: string }) {
               <Button
                 size="sm"
                 variant="outline"
-                disabled={busy || !canArrange}
-                title={canArrange ? undefined : "Clear the sort and filters to reorder"}
+                disabled={busy}
+                blockedReason={canArrange ? undefined : "Clear the sort and filters to reorder"}
                 onClick={() => void shiftSelected(-1)}
               >
                 <ArrowUp aria-hidden className="size-4" /> Move up
@@ -1055,8 +1042,8 @@ export function PricingSheet({ orderId }: { orderId: string }) {
               <Button
                 size="sm"
                 variant="outline"
-                disabled={busy || !canArrange}
-                title={canArrange ? undefined : "Clear the sort and filters to reorder"}
+                disabled={busy}
+                blockedReason={canArrange ? undefined : "Clear the sort and filters to reorder"}
                 onClick={() => void shiftSelected(1)}
               >
                 <ArrowDown aria-hidden className="size-4" /> Move down

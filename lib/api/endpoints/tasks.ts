@@ -12,6 +12,8 @@ import {
   newId,
   putRecord,
   todayIso,
+  expectRev,
+  revField,
   type Kind,
 } from "@/lib/data/records";
 import type { Order } from "@/lib/orders/types";
@@ -86,6 +88,7 @@ async function view(ctx: HandlerCtx, t: ManualTask): Promise<TaskItem> {
     assignee: a ? { name: a.name, role: a.role, email: a.email } : null,
     events: t.events ?? [],
     accountId: await accountOf(ctx, t.link),
+    rev: t.rev ?? 1,
   };
 }
 
@@ -169,11 +172,13 @@ export const patchTask = defineEndpoint({
       dueDate: taskFields.dueDate.optional(),
       status: z.enum(["open", "done"]).optional(),
       assignee: taskFields.assignee.optional(),
+      rev: revField,
     })
-    .refine((v) => Object.keys(v).length > 0, "Provide at least one field to change"),
+    .refine((v) => Object.keys(v).some((k) => k !== "rev"), "Provide at least one field to change"),
   async run(ctx, input) {
     const task = await getRecord<ManualTask>(ctx, "task", ctx.params.id!);
     if (!task) throw notFound("Task");
+    expectRev(ctx, "task", task, input.rev);
     const t = now();
     const next: ManualTask = {
       ...task,
