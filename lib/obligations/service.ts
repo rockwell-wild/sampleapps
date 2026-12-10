@@ -40,6 +40,15 @@ export async function obligationView(
   return { ...rest, ...dueInfo(o, today), link: await linkView(ctx, link) };
 }
 
+/**
+ * The fields a caller actually set. The assistant's tools pass every option they leave out as
+ * undefined, and spreading that would store an obligation with no type or owner, or wipe the owner
+ * and due date of one whose status changed.
+ */
+function given<T extends object>(fields: T): T {
+  return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as T;
+}
+
 /** Writes a new obligation. No flows run here: use the engine's wrapper to route it. */
 export async function createObligation(
   ctx: HandlerCtx,
@@ -68,7 +77,7 @@ export async function createObligation(
     createdAt: t,
     updatedAt: t,
     completedAt: null,
-    ...input,
+    ...given(input),
   };
   await putRecord(ctx, "obligation", ob, true);
   return ob;
@@ -98,7 +107,7 @@ export async function patchObligationRecord(
   const status = patch.status ?? ob.status;
   const next: Obligation = {
     ...ob,
-    ...patch,
+    ...given(patch),
     completedAt: isClosed(status) ? (isClosed(ob.status) ? ob.completedAt : t) : null,
     updatedAt: t,
   };
