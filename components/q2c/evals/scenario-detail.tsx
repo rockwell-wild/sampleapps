@@ -54,7 +54,7 @@ export function ScenarioDetail({
       </p>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        <Card className="p-6">
+        <Card className="min-w-0 p-6">
           <h2 className="text-lg font-semibold">The email</h2>
           <pre
             className="mt-3 max-h-[32rem] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-3 font-sans text-sm"
@@ -66,7 +66,7 @@ export function ScenarioDetail({
           </pre>
         </Card>
 
-        <Card className="p-6" data-testid="scenario-expected">
+        <Card className="min-w-0 p-6" data-testid="scenario-expected">
           <h2 className="text-lg font-semibold">Expected outcome</h2>
           {e.quote && truth ? (
             <>

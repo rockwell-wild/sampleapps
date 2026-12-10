@@ -386,7 +386,7 @@ export function EvalsView({ r }: { r: EvalResults | null }) {
       </dl>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        <Card className="p-6">
+        <Card className="min-w-0 p-6">
           <h2 className="text-sm font-medium text-muted-foreground">
             Pass rate, {harness ? "harness check, scripted model" : modelTitle(primary)}
           </h2>
@@ -408,7 +408,7 @@ export function EvalsView({ r }: { r: EvalResults | null }) {
             ) : null}
           </div>
         </Card>
-        <Card className="p-6">
+        <Card className="min-w-0 p-6">
           <h2 className="text-sm font-medium text-muted-foreground">
             Pass rate by scorer, {modelTitle(primary)}
           </h2>

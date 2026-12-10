@@ -40,14 +40,14 @@ test("the evals page shows the run, the scorers, the models and every scenario",
   await expect(page.getByTestId("evals-categories")).toContainText("Prompt injection");
   await expect(page.getByTestId("evals-recommendation")).toContainText("needs a live run");
   const table = page.getByTestId("evals-scenarios");
-  await expect(table.getByRole("link", { name: "messy_thread-01" })).toBeVisible();
+  await expect(table.getByRole("link", { name: "messy_thread-01", exact: true })).toBeVisible();
   await expect(page.getByText("60 records")).toBeVisible();
   await axe(page, "evals");
   expect(api).toEqual([]);
 
   await page.getByRole("button", { name: "Target total", exact: true }).click();
-  await expect(page.getByText("3 records")).toBeVisible();
-  await table.getByRole("link", { name: "target_total-01" }).click();
+  await expect(page.getByText("3 of 60 records")).toBeVisible();
+  await table.getByRole("link", { name: "target_total-01", exact: true }).click();
   await expect(page).toHaveURL(/\/evals\/scenarios\/target_total-01$/);
   await expect(page.getByTestId("scenario-email")).toContainText("or less");
   await expect(page.getByTestId("scenario-email")).not.toContainText("{{");
