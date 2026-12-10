@@ -88,7 +88,7 @@ test.describe("Family Tree Builder", () => {
     await expect(page.getByText("Saved.")).toBeVisible();
     await page.getByRole("tab", { name: "People" }).click();
     await page.getByRole("searchbox", { name: "Search people" }).fill(MARKER);
-    await expect(page.getByRole("button", { name: new RegExp(MARKER) })).toBeVisible();
+    await expect(page.getByRole("button", { name: MARKER, exact: true })).toBeVisible();
     // Wait for the debounced IndexedDB write to land: the stored tree holds what was typed.
     await expect
       .poll(async () =>
@@ -130,7 +130,7 @@ test.describe("Family Tree Builder", () => {
     await expect(page.getByTestId("tree-svg")).toHaveAttribute("data-people", /^[1-9]/);
     await page.getByRole("tab", { name: "People" }).click();
     await page.getByRole("searchbox", { name: "Search people" }).fill(MARKER);
-    await expect(page.getByRole("button", { name: new RegExp(MARKER) })).toBeVisible();
+    await expect(page.getByRole("button", { name: MARKER, exact: true })).toBeVisible();
   });
 
   test("Clear all my data deletes the database and the next load starts from the sample", async ({
@@ -487,7 +487,9 @@ test.describe("Family Tree Builder", () => {
     await expect(summary(page)).toContainText("Centered on");
   });
 
-  test("add a person and relatives; implausible links only warn", async ({ page }) => {
+  test("add a person and relatives; impossible choices are refused with the reason", async ({
+    page,
+  }) => {
     await open(page);
     await page.getByRole("button", { name: "Start empty" }).click();
     await expect(summary(page)).toContainText("0 people");
@@ -502,48 +504,158 @@ test.describe("Family Tree Builder", () => {
       ),
     ).toBeVisible();
 
-    // Add a parent who is younger than the child: allowed, with a warning.
-    await page.getByLabel("Relationship to this person").selectOption("parent");
-    await page
-      .getByRole("region", { name: "Add a relative" })
-      .getByLabel("Given name(s)")
-      .fill("Bo");
-    await page.getByRole("button", { name: "Add", exact: true }).click();
-    await expect(page.getByText("Added Bo as a parent.")).toBeVisible();
+    // The quick button opens the form for a parent. A parent born after Ada is refused.
+    await page.getByRole("button", { name: "Add a parent of Ada Testwell" }).click();
+    await expect(page.getByLabel("Relationship to this person")).toBeFocused();
+    await expect(page.getByLabel("Relationship to this person")).toHaveValue("parent");
+    const form = page.getByRole("region", { name: "Add a relative" });
+    await form.getByLabel("Given name(s)").fill("Bo");
+    await form.getByLabel("Born (optional)").fill("2005");
+    await expect(form.getByTestId("add-issue")).toHaveText(
+      "Not possible: Bo was born after Ada Testwell.",
+    );
+    await expect(form.getByRole("button", { name: "Add parent" })).toBeDisabled();
+    await form.getByLabel("Born (optional)").fill("about 1962");
+    await expect(form.getByTestId("add-issue")).toHaveCount(0);
+    await form.getByRole("button", { name: "Add parent" }).click();
+    await expect(page.getByTestId("change-toast")).toContainText(
+      "Added Bo as a parent of Ada Testwell.",
+    );
     await expect(page.getByTestId("tree-svg")).toHaveAttribute("data-people", "2");
-    // Give Bo a later birth year than Ada.
-    await page.getByRole("button", { name: /Bo \(birth\)/ }).click();
+
+    // A date edited later can still make a link implausible: that is reported, not blocked.
+    await page.getByRole("button", { name: "Bo", exact: true }).click();
     await page.getByLabel("Date").first().fill("2005");
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByRole("tab", { name: /^Checks/ }).click();
     await expect(page.getByTestId("warning-list")).toContainText("is not younger than parent");
-    await page.getByRole("button", { name: "Undo" }).click();
-    await expect(page.getByTestId("notice")).toContainText("Undid");
+
+    // Undo names what it reverses, and Redo puts it back.
+    await expect(page.getByTestId("undo")).toHaveAccessibleName("Undo: Updated Bo");
+    await page.getByTestId("change-toast").getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByTestId("change-toast")).toContainText("Undid: Updated Bo.");
+    await expect(page.getByTestId("warning-list")).toHaveCount(0);
+    await page.getByTestId("change-toast").getByRole("button", { name: "Redo" }).click();
+    await expect(page.getByTestId("warning-list")).toContainText("is not younger than parent");
+    // Keyboard: Ctrl+Z undoes when focus is not in a text field.
+    await page.getByRole("tab", { name: /^Checks/ }).focus();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(page.getByTestId("change-toast")).toContainText("Undid: Updated Bo.");
   });
 
-  test("a parent loop is reported and the page keeps working", async ({ page }) => {
+  test("removing a relationship changes only that link, and siblings can be removed", async ({
+    page,
+  }) => {
+    await open(page);
+    await page.getByRole("button", { name: "Start empty" }).click();
+    await page.getByRole("button", { name: "Add person" }).click();
+    await page.getByLabel("Given name(s)").first().fill("Rae");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    const form = page.getByRole("region", { name: "Add a relative" });
+    for (const [kind, given] of [
+      ["parent", "Mum"],
+      ["parent", "Dad"],
+      ["sibling", "Sid"],
+    ] as const) {
+      await page.getByRole("button", { name: `Add a ${kind} of Rae` }).click();
+      await form.getByLabel("Given name(s)").fill(given);
+      await form.getByRole("button", { name: `Add ${kind}` }).click();
+      await expect(page.getByTestId("change-toast")).toContainText(`Added ${given} as a ${kind}`);
+    }
+    // Sid was added through Rae's parents, so Sid shares them and cannot be removed on their own.
+    const rows = page.getByTestId("relative");
+    await expect(rows.filter({ hasText: "Sid" })).toContainText("Shares a recorded parent");
+
+    // Removing Dad as Rae's parent keeps Dad as Sid's parent and Mum as Rae's.
+    await page.getByRole("button", { name: "Remove Dad as a parent of Rae" }).click();
+    await expect(rows.filter({ hasText: "Mum" })).toBeVisible();
+    await expect(rows.filter({ hasText: "Dad" })).toHaveCount(0);
+    await expect(rows.filter({ hasText: "Sid" })).toContainText("Half");
+    await rows.getByRole("button", { name: "Sid", exact: true }).click();
+    await expect(rows.filter({ hasText: "Dad" })).toBeVisible();
+    await page.getByTestId("undo").click();
+
+    // A sibling with no recorded parents can be removed.
+    await page.getByRole("button", { name: "Start empty" }).click();
+    await page.getByTestId("confirm-replace").click();
+    await page.getByRole("button", { name: "Add person" }).click();
+    await page.getByLabel("Given name(s)").first().fill("Ivy");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.getByRole("button", { name: "Add a sibling of Ivy" }).click();
+    await form.getByLabel("Given name(s)").fill("Oak");
+    await form.getByRole("button", { name: "Add sibling" }).click();
+    await expect(rows.filter({ hasText: "Oak" })).toBeVisible();
+    await page.getByRole("button", { name: "Remove Oak as a sibling of Ivy" }).click();
+    await expect(page.getByText("No siblings recorded.")).toBeVisible();
+    await page.getByTestId("change-toast").getByRole("button", { name: "Undo" }).click();
+    await expect(rows.filter({ hasText: "Oak" })).toBeVisible();
+  });
+
+  test("the editor refuses a loop; a loop from an imported file is reported and the page keeps working", async ({
+    page,
+  }) => {
     await open(page);
     await page.getByRole("button", { name: "Start empty" }).click();
     await page.getByRole("button", { name: "Add person" }).click();
     await page.getByLabel("Given name(s)").first().fill("Loop A");
     await page.getByRole("button", { name: "Save changes" }).click();
-    await page
-      .getByRole("region", { name: "Add a relative" })
-      .getByLabel("Given name(s)")
-      .fill("Loop B");
-    await page.getByRole("button", { name: "Add", exact: true }).click(); // child of A
-    await expect(page.getByText("Added Loop B as a child.")).toBeVisible();
-    await page
-      .getByRole("button", { name: /^Loop B/ })
-      .first()
-      .click();
+    const form = page.getByRole("region", { name: "Add a relative" });
+    await form.getByLabel("Given name(s)").fill("Loop B");
+    await form.getByRole("button", { name: "Add child" }).click(); // child of A
+    await expect(page.getByTestId("change-toast")).toContainText("Added Loop B as a child");
+    await page.getByTestId("relative").getByRole("button", { name: "Loop B", exact: true }).click();
     await page.getByLabel("Relationship to this person").selectOption("child");
-    await page.getByLabel("Existing person").check();
-    await page
-      .getByRole("region", { name: "Add a relative" })
+    await form.getByLabel("Someone already in the tree").check();
+    const option = form
       .getByLabel("Person", { exact: true })
-      .selectOption({ index: 1 });
-    await page.getByRole("button", { name: "Add", exact: true }).click();
+      .locator("option", { hasText: "Loop A" });
+    await expect(option).toBeDisabled();
+    await expect(option).toHaveText("Loop A: is an ancestor of Loop B, so this would make a loop");
+
+    // A file can still hold a loop: it is reported and the page keeps working.
+    const tree = {
+      version: 1,
+      sample: false,
+      sources: {},
+      people: Object.fromEntries(
+        ["p_a", "p_b"].map((id, i) => [
+          id,
+          {
+            id,
+            given: `Loop ${"AB"[i]}`,
+            surname: "",
+            sex: "U",
+            birth: { date: "", place: "" },
+            death: { date: "", place: "" },
+            notes: "",
+          },
+        ]),
+      ),
+      families: {
+        f_1: {
+          id: "f_1",
+          partners: ["p_a"],
+          kind: "unknown",
+          ended: false,
+          marriage: { date: "", place: "" },
+          children: [{ personId: "p_b", pedigree: "birth" }],
+        },
+        f_2: {
+          id: "f_2",
+          partners: ["p_b"],
+          kind: "unknown",
+          ended: false,
+          marriage: { date: "", place: "" },
+          children: [{ personId: "p_a", pedigree: "birth" }],
+        },
+      },
+    };
+    await page.getByTestId("import-input").setInputFiles({
+      name: "loop.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(tree)),
+    });
+    await page.getByRole("dialog", { name: "Import file?" }).getByTestId("confirm-import").click();
     await page.getByRole("tab", { name: /^Checks/ }).click();
     await expect(page.getByTestId("warning-list")).toContainText("would be their own ancestor");
     await expect(page.getByTestId("tree-svg")).toHaveAttribute("data-people", "2");
@@ -594,7 +706,8 @@ test.describe("Family Tree Builder", () => {
     await expect(page.getByTestId("sample-badge")).toHaveCount(0);
     await expect(summary(page)).toContainText("of 26 people");
     // Importing is undoable.
-    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByTestId("change-toast")).toContainText("Imported 26 people");
+    await page.getByTestId("undo").click();
     await expect(page.getByTestId("sample-badge")).toBeVisible();
   });
 
