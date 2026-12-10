@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test } from "@playwright/test";
 
 test("assets: filter to active, group by account, collapse a group, and the view persists", async ({

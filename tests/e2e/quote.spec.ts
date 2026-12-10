@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test } from "@playwright/test";
 
 test("printable quote: customer, lines, totals, draft note until discounts are approved", async ({

@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test } from "@playwright/test";
 
 test("example data: the multi-currency portfolio and the 240 line order", async ({ page }) => {

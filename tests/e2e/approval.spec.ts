@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test } from "@playwright/test";
 
 test("a discount over 20% blocks the contract until requested and approved", async ({ page }) => {

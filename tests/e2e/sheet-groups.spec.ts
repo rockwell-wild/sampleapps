@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
 
 /** An order with a desk (options), a bundle of two lines and one plain line, then its sheet. */

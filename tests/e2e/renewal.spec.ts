@@ -1,5 +1,5 @@
 import { drawSignature } from "../helpers/contract-ui";
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test } from "@playwright/test";
 
 test("an active contract can start a renewal quote that links back to it", async ({ page }) => {

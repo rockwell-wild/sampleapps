@@ -1,5 +1,5 @@
 import { drawSignature, sendForReview } from "../helpers/contract-ui";
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
 
 async function axe(page: Page) {

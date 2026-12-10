@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test } from "@playwright/test";
 
 /** Review finding P2-16: list pages say they are loading, a failed load can be retried, and a missing page is a 404. */

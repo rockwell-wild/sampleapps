@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
 
 const nav = (page: Page) => page.getByRole("navigation", { name: "Quote-to-Cash" });
