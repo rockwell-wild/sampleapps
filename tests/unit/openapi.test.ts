@@ -104,8 +104,11 @@ describe("OpenAPI description (public/openapi.json)", () => {
     const orders = spec.paths["/api/v1/orders"]!.get;
     expect(orders.parameters.map((p: { name: string }) => p.name)).toEqual(["limit", "cursor"]);
     expect(orders.responses["2XX"].content["application/json"].schema).toEqual({
-      $ref: "#/components/schemas/Page",
+      $ref: "#/components/schemas/OrdersListResponse",
     });
+    const page = (spec as any).components.schemas.OrdersListResponse;
+    expect(page.required).toEqual(["data", "nextCursor"]);
+    expect(page.properties.data.items).toEqual({ $ref: "#/components/schemas/OrderSummary" });
     expect(orders["x-permission"]).toBe("order:read");
   });
 });

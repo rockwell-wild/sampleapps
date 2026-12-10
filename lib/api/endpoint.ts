@@ -63,6 +63,12 @@ export interface EndpointDef<S extends z.ZodType | undefined, O> {
   /** Input schema (strict). For GET it validates the query string. */
   input?: S;
   maxBodyBytes?: number;
+  /**
+   * The success body, as a strict schema: the response schema in `public/openapi.json`. Typed so that
+   * what it parses to must be what `run` returns (a field `run` returns that the schema lacks is a
+   * compile error); a schema field `run` never returns fails the response check in tests.
+   */
+  output?: z.ZodType<NoInfer<O>>;
   run: (
     ctx: HandlerCtx,
     input: S extends z.ZodType ? z.output<S> : undefined,
@@ -73,6 +79,23 @@ export function defineEndpoint<S extends z.ZodType | undefined, O>(
   def: EndpointDef<S, O>,
 ): EndpointDef<S, O> {
   return def;
+}
+
+/**
+ * Tests and the e2e server set `API_CHECK_RESPONSES=1`, so every success body any test produces is
+ * checked against the endpoint's documented schema. Off in production: a check there would cost time
+ * on every response and could only turn a working answer into an error. Only paths and issue codes go
+ * into the error, never values.
+ */
+export function checkOutput(def: { name: string; output?: z.ZodType }, result: HandlerResult) {
+  if (!def.output || result.status >= 400 || process.env.API_CHECK_RESPONSES !== "1") return;
+  const parsed = def.output.safeParse(result.body);
+  if (parsed.success) return;
+  const where = parsed.error.issues
+    .slice(0, 5)
+    .map((i) => `${i.path.join(".") || "(root)"}: ${i.code}`)
+    .join("; ");
+  throw new Error(`Response of ${def.name} does not match its schema: ${where}`);
 }
 
 /* ----------------------------- request helpers ---------------------------- */
@@ -305,6 +328,7 @@ export function toRoute<S extends z.ZodType | undefined, O>(def: EndpointDef<S, 
       let result: HandlerResult<O>;
       try {
         result = await def.run(ctx, input as never);
+        checkOutput(def, result);
       } catch (err) {
         if (claim) await settleKey(ctx, claim, null).catch(() => {});
         throw err;
@@ -372,6 +396,7 @@ export async function invoke<S extends z.ZodType | undefined, O>(
     const full = { ...ctx, source: "chatbot" as const };
     await authorize(full, def.name);
     result = await def.run(full, input as never);
+    checkOutput(def, result);
     if (def.method !== "GET" && result.status < 400) await markWrite(full).catch(() => {});
   } catch (err) {
     if (!(err instanceof ApiError))
