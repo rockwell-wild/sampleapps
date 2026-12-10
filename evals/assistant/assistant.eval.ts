@@ -55,7 +55,7 @@ function watchTurns() {
     if (msg === "[chat] step") {
       const reasoning = d.reasoningTokens ? ` (r${Number(d.reasoningTokens)})` : "";
       steps.push(
-        `${String(d.finishReason)} ${Number(d.outputTokens ?? 0)}${reasoning}${d.hadText ? "" : " no text"}`,
+        `${String(d.finishReason)} in ${Number(d.inputTokens ?? 0)} out ${Number(d.outputTokens ?? 0)}${reasoning}${d.hadText ? "" : " no text"}`,
       );
     }
   });
@@ -63,7 +63,10 @@ function watchTurns() {
     if (msg === "[chat] provider error")
       steps.push(`error ${String((data as { status?: unknown } | undefined)?.status ?? "none")}`);
   });
-  return { done: () => (info.mockRestore(), error.mockRestore(), { tokens, steps }) };
+  return {
+    note: (s: string) => steps.push(s),
+    done: () => (info.mockRestore(), error.mockRestore(), { tokens, steps }),
+  };
 }
 
 async function runCase(c: EvalCase, attempt: number): Promise<CaseResult & { retry?: boolean }> {
@@ -81,6 +84,7 @@ async function runCase(c: EvalCase, attempt: number): Promise<CaseResult & { ret
     for (const m of c.messages) {
       const t = await s.turn(m, context);
       turns.push(t);
+      if (t.limit) watch.note(`limit ${t.limit}`);
       if (t.error) break;
     }
   } finally {

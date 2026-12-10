@@ -33,6 +33,8 @@ export interface TurnResult {
   text: string;
   /** The route's error code when it refused the turn, or the provider error text from the stream. */
   error?: string;
+  /** Set when a per-turn cap stopped the loop: `turn` (token cap) or `tools` (tool-call cap). */
+  limit?: string;
 }
 
 type Endpoint = Parameters<typeof toRoute>[0];
@@ -169,6 +171,9 @@ export class Session {
       .map((l) => JSON.parse(l.slice(6)) as Chunk);
     // A provider failure (its rate limits, say) arrives as an error chunk with the user-facing text.
     const streamError = chunks.find((c) => c.type === "error")?.errorText as string | undefined;
+    const limit = (
+      chunks.find((c) => c.type === "data-limit")?.data as { kind?: string } | undefined
+    )?.kind;
     const outputs = chunks
       .filter((c) => c.type === "tool-output-available")
       .map((c) => ({ id: c.toolCallId as string, out: c.output as ToolOut | undefined }));
@@ -191,6 +196,7 @@ export class Session {
         .map((c) => c.delta as string)
         .join(""),
       ...(streamError ? { error: streamError } : {}),
+      ...(limit ? { limit } : {}),
     };
   }
 }
