@@ -42,7 +42,7 @@ const { parseDoc } = await import("@/lib/editor/changes");
 const { hashDocument } = await import("@/lib/hash");
 const { createMemoryStore } = await import("@/lib/store/memory");
 const { withLock } = await import("@/lib/data/lock");
-const { derivedId } = await import("@/lib/data/records");
+const { derivedId, MAX_RECORDS_PER_SESSION } = await import("@/lib/data/records");
 const { createJoinCode, redeemJoinCode } = await import("@/lib/workspace");
 
 let cookie = "";
@@ -208,6 +208,27 @@ describe("racing requests", () => {
     expect(statuses(rs)).toEqual([200, 409]);
     expect(rs.find((r) => r.status === 200)!.body.action.status).toBe("confirmed");
     expect(await assets()).toHaveLength(2);
+  });
+
+  it("creates racing at the record cap never leave the session over it", async () => {
+    const sid = newSessionId();
+    cookie = `sid=${await signSessionId(sid, "s".repeat(40))}`;
+    const filler = Object.fromEntries(
+      Array.from({ length: MAX_RECORDS_PER_SESSION - 1 }, (_, i) => [`nte_${i}`, "{}"]),
+    );
+    await getStore().hset(`s:${sid}:note`, filler);
+    const rs = await Promise.all(
+      Array.from({ length: 4 }, () => call(ep.createAccount, "POST", "/api/v1/accounts", {})),
+    );
+    const created = rs.filter((r) => r.status === 201).length;
+    expect(created).toBeLessThanOrEqual(1);
+    for (const r of rs.filter((r) => r.status !== 201)) {
+      expect(r.status).toBe(409);
+      expect(r.body.error.code).toBe("limit_reached");
+    }
+    const accounts = await call(ep.listAccounts, "GET", "/api/v1/accounts");
+    expect(accounts.body.data).toHaveLength(created);
+    expect(await getStore().hlen(`s:${sid}:account`)).toBe(created);
   });
 
   it("asset ids come from the contract and line, so writing them again replaces them", () => {
