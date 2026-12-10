@@ -95,6 +95,10 @@ test.describe("phone", () => {
     await page.getByTestId("run-api-calls").getByRole("button").first().click();
     await noSideScroll(page);
     await axe(page, "trace phone");
+    await page.goto("/quote-to-cash/evals/write-up");
+    await expect(page.getByTestId("write-up")).toBeVisible();
+    await noSideScroll(page);
+    await axe(page, "write-up phone");
   });
 });
 
@@ -103,4 +107,31 @@ test("the About drawer and the paste panel link to the evals", async ({ page }) 
   await page.getByRole("button", { name: "About this app" }).first().click();
   await page.getByRole("link", { name: /Deal desk evals/ }).click();
   await expect(page).toHaveURL(/\/quote-to-cash\/evals$/);
+});
+
+test("the write-up renders from the doc and is linked from the evals page and the About drawer", async ({
+  page,
+}) => {
+  await page.goto("/quote-to-cash/evals");
+  await page.getByTestId("evals-write-up-link").click();
+  await expect(page).toHaveURL(/\/quote-to-cash\/evals\/write-up$/);
+  const article = page.getByTestId("write-up");
+  await expect(
+    article.getByRole("heading", {
+      level: 1,
+      name: "The deal desk agent: language for the model, money for code",
+    }),
+  ).toBeVisible();
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+    await expect(
+      article.getByRole("heading", { level: 2, name: new RegExp(`^${n}\\. `) }),
+    ).toBeVisible();
+  }
+  await expect(article.getByRole("region", { name: "Results table" })).toBeVisible();
+  await axe(page, "write-up");
+
+  await page.goto("/quote-to-cash/orders");
+  await page.getByRole("button", { name: "About this app" }).first().click();
+  await page.getByRole("link", { name: "Write-up: how the deal desk agent is built" }).click();
+  await expect(page).toHaveURL(/\/quote-to-cash\/evals\/write-up$/);
 });

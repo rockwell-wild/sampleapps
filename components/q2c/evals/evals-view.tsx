@@ -262,6 +262,17 @@ export function Methodology({ r }: { r: EvalResults | null }) {
       </h2>
       <div className="mt-3 max-w-3xl space-y-3 text-sm leading-relaxed">
         <p>
+          <Link
+            href="/quote-to-cash/evals/write-up"
+            className="text-link underline underline-offset-2"
+            data-testid="evals-write-up-link"
+          >
+            Read the write-up
+          </Link>
+          : why the model handles language and code handles money, the guardrails, how these evals
+          are designed and what they found.
+        </p>
+        <p>
           Each scenario is a fictional customer email with what a correct deal desk does with it:
           the products, quantities and terms of the quote, the policy decision for every unusual
           ask, the questions it must ask instead of guessing, and the tools it may and may not call.

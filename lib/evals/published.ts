@@ -35,3 +35,14 @@ export function readTrace(modelSlug: string, scenarioId: string): EvalTrace | nu
     return null;
   }
 }
+
+export const WRITE_UP_FILE = path.join(process.cwd(), "docs/deal-desk-agent.md");
+
+/** The deal desk write-up (`docs/deal-desk-agent.md`), shown at /quote-to-cash/evals/write-up. */
+export function readWriteUp(file: string = WRITE_UP_FILE): string | null {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
+}

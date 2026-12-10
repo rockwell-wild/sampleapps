@@ -74,6 +74,7 @@ const nextConfig: NextConfig = {
       "./evals/results/latest.json",
       "./evals/results/traces/**/*.json",
       "./evals/scenarios/*.json",
+      "./docs/deal-desk-agent.md",
     ],
   },
   turbopack: {

@@ -42,6 +42,10 @@ export const ABOUT: Record<AppId, AboutContent> = {
     id: "q2c",
     links: [
       { label: "Deal desk evals: how the assistant is measured", href: "/quote-to-cash/evals" },
+      {
+        label: "Write-up: how the deal desk agent is built",
+        href: "/quote-to-cash/evals/write-up",
+      },
     ],
     title: "Quote-to-Cash",
     purpose:
