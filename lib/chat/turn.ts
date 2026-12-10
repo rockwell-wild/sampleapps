@@ -31,13 +31,31 @@ import type { ChatUIMessage } from "./types";
  */
 
 /** Never leak provider errors, prompts or keys to the browser. */
+type ProviderError = {
+  name?: string;
+  statusCode?: number;
+  status?: number;
+  responseBody?: unknown;
+  lastError?: unknown;
+};
+
+/**
+ * The provider error under a retry wrapper: after its retries the SDK throws a RetryError whose own
+ * status is empty and whose `lastError` is the provider's answer (a 429, say).
+ */
+export const providerError = (e: unknown): ProviderError | null => {
+  const x = e as ProviderError | null;
+  if (x && x.statusCode === undefined && x.status === undefined && x.lastError)
+    return x.lastError as ProviderError;
+  return x;
+};
+
 export const friendly = (e: unknown): string => {
-  const status =
-    (e as { statusCode?: number; status?: number } | null)?.statusCode ??
-    (e as { status?: number } | null)?.status;
+  const p = providerError(e);
+  const status = p?.statusCode ?? p?.status;
   if (status === 429) {
     // Groq's free plan: per-minute and per-day caps. Match on the provider body only to pick our own wording.
-    const body = String((e as { responseBody?: unknown } | null)?.responseBody ?? "");
+    const body = String(p?.responseBody ?? "");
     return /per day|\bTPD\b|\bRPD\b/i.test(body)
       ? "The model provider's free daily limit is reached. The assistant is back after it resets (UTC midnight)."
       : "The model provider's free per-minute limit was reached. Wait a minute, then send again.";
@@ -232,9 +250,12 @@ export async function runChatTurn(input: TurnInput): Promise<TurnStream> {
         },
         // Replace the SDK's default error logging: only the status, never provider text or prompts.
         onError: ({ error }) => {
+          const p = providerError(error);
           console.error("[chat] provider error", {
             requestId,
-            status: (error as { statusCode?: number })?.statusCode ?? null,
+            // The error's class and status only, never its message: it can quote the prompt.
+            name: (error as ProviderError | null)?.name ?? null,
+            status: p?.statusCode ?? p?.status ?? null,
           });
         },
         onEnd: async () => {

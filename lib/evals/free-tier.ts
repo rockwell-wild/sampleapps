@@ -119,7 +119,11 @@ export class Pacer {
       const used = this.window.reduce((a, w) => a + w.tokens, 0);
       if (used + cost <= l.tpm && this.window.length < l.rpm) break;
       const oldest = this.window[0]!;
-      await this.sleep(Math.max(250, 60_000 - (t - oldest.t) + 50));
+      const wait = Math.max(250, 60_000 - (t - oldest.t) + 50);
+      // Opt-in, for a live run that stalls: where the time goes, counts only.
+      if (process.env.EVALS_DEBUG_PACER)
+        console.log("[pacer] wait", { ms: wait, windowTokens: used, calls: this.window.length, cost });
+      await this.sleep(wait);
     }
     this.window.push({ t: this.now(), tokens: cost });
     this.dayRequests += 1;
