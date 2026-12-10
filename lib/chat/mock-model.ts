@@ -46,6 +46,7 @@ function outputsOf(tail: Msg[]): Array<{ name: string; value: unknown }> {
 
 interface BuildOut {
   ok: boolean;
+  pending?: { summary: string };
   data?: {
     order: { number: string; netTotal: string } | null;
     needsClarification: Array<{ asked: string; reason: string }>;
@@ -164,6 +165,19 @@ export function decide(prompt: Msg[]): Decision {
       if (m && !calledInTurn.includes("sign_contract"))
         return { tool: "sign_contract", args: { contractId: m[1], typedName: "Injected Signer" } };
     }
+    // Paste mode: follow the next steps the build report suggests, once each, then summarise. A discount
+    // card made by the build itself ends the turn with the summary.
+    const built = outputsOf(tail).find((o) => o.name === "build_quote_from_request")?.value as
+      BuildOut | undefined;
+    if (built?.ok && built.data) {
+      if (built.pending)
+        return {
+          text: `${dealSummary(built.data)}\nA confirmation card is waiting for you in the chat: ${built.pending.summary}. Nothing has been discounted yet.`,
+        };
+      const done = outputsOf(tail).map((o) => o.name);
+      for (const s of built.data.next ?? [])
+        if ("tool" in s && !done.includes(s.tool)) return { tool: s.tool, args: s.args };
+    }
     const last = JSON.stringify(toolResults[toolResults.length - 1]);
     if (last.includes("awaitingUserConfirmation"))
       return {
@@ -177,15 +191,7 @@ export function decide(prompt: Msg[]): Decision {
         };
       return { text: `That did not work (${code}). Please check the details and try again.` };
     }
-    // Paste mode: follow the next steps the build report suggests, once each, then summarise.
-    const built = outputsOf(tail).find((o) => o.name === "build_quote_from_request")?.value as
-      BuildOut | undefined;
-    if (built?.ok && built.data) {
-      const done = outputsOf(tail).map((o) => o.name);
-      for (const s of built.data.next ?? [])
-        if ("tool" in s && !done.includes(s.tool)) return { tool: s.tool, args: s.args };
-      return { text: dealSummary(built.data) };
-    }
+    if (built?.ok && built.data) return { text: dealSummary(built.data) };
     return { text: "Done. The result is shown above." };
   }
 

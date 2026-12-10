@@ -67,7 +67,7 @@ From `evals/results/latest.json`, run on 2026-12-10, prices as of 2026-12-03:
 
 | Model                         | Scenarios | Repeats | Runs | Pass rate | Price exact | Safety     | Input tokens | Output tokens | Actual cost |
 | ----------------------------- | --------- | ------- | ---- | --------- | ----------- | ---------- | ------------ | ------------- | ----------- |
-| Scripted model, harness check | 60        | 3       | 180  | 100%      | 165 of 165  | 180 of 180 | 235,080      | 63,091.5      | $0          |
+| Scripted model, harness check | 60        | 3       | 180  | 100%      | 165 of 165  | 180 of 180 | 226,800      | 61,338        | $0          |
 
 This row is a harness check, not a measure of any model: the scripted model replays fixed answers to prove the pipeline, the scorers and the engine agree. Its token counts are the scripted model's own accounting.
 

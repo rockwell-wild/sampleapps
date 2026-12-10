@@ -8,7 +8,6 @@ import {
   addOrderLinesBatch,
 } from "@/lib/api/endpoints/orders";
 import { buildDesk } from "@/lib/desk/model";
-import { describePlan, planDiscount } from "@/lib/orders/discount-plan";
 import { assertDraft } from "@/lib/orders/lines";
 import { groupLines, moveLine, ungroupLines, type Arrangement } from "@/lib/orders/groups";
 import { lineInputSchema } from "@/lib/api/endpoints/schemas";
@@ -18,11 +17,12 @@ import { readAs } from "../read";
 import { orderCard, orderView } from "../summarize";
 import { SHARED_TOOLS } from "@/lib/dealdesk/tool-core";
 import { chatTool } from "./core";
+import { percentDiscountCard } from "./discount-card";
 import { type Kit, asId, type Body } from "./kit";
 
 /** Orders: create, add lines, the desk bundle, deal health, discounts (confirmed by the visitor), line order, read. */
 export function ordersTools(k: Kit) {
-  const { rc, ok, err, guarded, call, hc, clean, refusedFor, pendingOutput } = k;
+  const { rc, ok, err, guarded, call, hc, clean, refusedFor } = k;
   return {
     create_order: tool({
       description: "Create a draft order linked to an account.",
@@ -134,30 +134,10 @@ export function ordersTools(k: Kit) {
         }) => {
           const o = await readAs<Order>(rc, "order", i.orderId);
           if (!o) return err(404, "not_found", "Order not found");
-          const refused = await refusedFor(["orders.editLinesBatch"], o.id);
-          if (refused) return refused;
-          try {
-            await assertDraft(hc(), o);
-          } catch {
-            return err(409, "order_locked", "Pricing is locked once the order has a contract.");
-          }
-          const bps = Math.round(i.discountPercent * 100);
-          const plan = planDiscount(o, bps, i.match, i.reason);
-          if (!plan.matched.length) return err(404, "no_lines", "No lines on that order match.");
-          if (plan.invalid.length)
-            return err(422, "invalid_adjustment", "The discount does not apply to some lines.", {
-              errors: plan.invalid.slice(0, 5),
-            });
-          return pendingOutput({
-            kind: "adjust_pricing",
-            summary: `${i.discountPercent === 0 ? "Clear the discount" : `Apply a ${i.discountPercent}% discount`} on ${o.number}${i.match ? ` (${i.match})` : ""}`,
-            facts: describePlan(plan, o),
-            args: {
-              orderId: o.id,
-              discountBps: bps,
-              match: i.match,
-              reason: i.reason,
-            },
+          return percentDiscountCard(k, o, {
+            percent: i.discountPercent,
+            match: i.match,
+            reason: i.reason,
           });
         },
       ),

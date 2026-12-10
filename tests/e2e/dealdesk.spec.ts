@@ -75,7 +75,8 @@ test.describe("quote from email or RFP", () => {
 
     await build(page);
     const tools = page.getByTestId("chat-tool");
-    await expect(tools).toHaveCount(3);
+    // One tool call: the build result carries the discount card, made by code.
+    await expect(tools).toHaveCount(1);
     await expect(tools.nth(0)).toHaveAttribute("data-tool", "build_quote_from_request");
     await expect(page.getByTestId("chat-card").first()).toBeVisible();
     await expect(page.getByTestId("confirm-card")).toBeVisible();

@@ -153,10 +153,12 @@ describe("deal desk extraction", () => {
     expect(wire.account.name).toEqual(base.account.name);
 
     // The schema sent to the provider allows the same nulls, so a strict mode accepts the answer.
-    const industry = WIRE_JSON_SCHEMA.properties.account.properties.industry.anyOf[0];
+    type Field = { properties: { value: { type: string[]; enum?: unknown[] }; quote: unknown } };
+    const account = WIRE_JSON_SCHEMA.properties.account.properties;
+    const industry = account.industry.anyOf[0] as Field;
     expect(industry.properties.quote).toEqual({ type: ["string", "null"] });
     expect(industry.properties.value).toEqual({ type: ["string", "null"] });
-    const customerType = WIRE_JSON_SCHEMA.properties.account.properties.customerType.anyOf[0];
+    const customerType = account.customerType.anyOf[0] as Field;
     expect(customerType.properties.value.enum).toContain(null);
   });
 });
