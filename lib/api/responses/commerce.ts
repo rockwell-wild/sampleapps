@@ -194,7 +194,9 @@ export const configureResult = z.strictObject({
   configurable: z.boolean(),
   normalized,
   violations: z.array(z.string()),
-  disabled: z.record(z.string(), z.array(z.string())).describe("Why each unselectable option is off."),
+  disabled: z
+    .record(z.string(), z.array(z.string()))
+    .describe("Why each unselectable option is off."),
 });
 
 /* -------------------------------- pricing ------------------------------- */
@@ -278,7 +280,13 @@ export const pricedLine = named(
       )
       .optional(),
     invoices: z
-      .array(z.strictObject({ label: z.string(), month: z.number().int(), amountMinor: z.number().int() }))
+      .array(
+        z.strictObject({
+          label: z.string(),
+          month: z.number().int(),
+          amountMinor: z.number().int(),
+        }),
+      )
       .optional(),
     warnings: z.array(z.string()),
     evaluation: evaluation.optional(),

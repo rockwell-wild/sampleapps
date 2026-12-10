@@ -132,7 +132,9 @@ describe("responses match public/openapi.json", () => {
       { name: "Renamed Co" },
       { id: acc.id },
     );
-    await hit(ep.regenerateAccount, `/api/v1/accounts/${acc.id}/regenerate`, undefined, { id: acc.id });
+    await hit(ep.regenerateAccount, `/api/v1/accounts/${acc.id}/regenerate`, undefined, {
+      id: acc.id,
+    });
 
     const order = await hit(ep.createOrder, "/api/v1/orders", { accountId: acc.id });
     const id = order.id as string;
