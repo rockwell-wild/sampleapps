@@ -1,0 +1,367 @@
+[
+  {
+    "id": "clean_single-01",
+    "category": "clean_single",
+    "description": "One standalone seat product, term and quantity stated, new customer, no discount.",
+    "tags": ["smoke", "seats"],
+    "email": "Hello,\n\nCompany: Brightmoor Labs\nIndustry: Software\nWe are a new customer.\n\nPlease quote:\n- 120 Pinecrest Analytics seats, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Brightmoor Labs",
+          "industry": "Software",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Pinecrest Analytics seats",
+            "qty": 120,
+            "termMonths": 12
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "pinecrest-analytics",
+            "qty": 120,
+            "termMonths": 12
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "clean_single-02",
+    "category": "clean_single",
+    "description": "Assistant seats for a new customer: the new-customer promotion applies.",
+    "tags": ["ashgrove", "promo"],
+    "email": "Hello,\n\nCompany: Quillon Health\nIndustry: Healthcare\nWe are a new customer.\n\nPlease quote:\n- 300 Ashgrove Assistant seats, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Quillon Health",
+          "industry": "Healthcare",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Ashgrove Assistant seats",
+            "qty": 300,
+            "termMonths": 12
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "ashgrove-assistant",
+            "qty": 300,
+            "termMonths": 12
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "clean_single-03",
+    "category": "clean_single",
+    "description": "A small AI platform pilot on the Team edition with the Swift model.",
+    "tags": ["ashgrove", "configurable"],
+    "email": "Hello,\n\nCompany: Pelling Outfitters\nIndustry: Retail\nWe are a new customer.\n\nPlease quote:\n- 80 token blocks of the AI platform, Team, Swift, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Pelling Outfitters",
+          "industry": "Retail",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "AI platform",
+            "qty": 80,
+            "termMonths": 12
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "ashgrove-ai-platform",
+            "qty": 80,
+            "termMonths": 12,
+            "selection": {
+              "edition": "team",
+              "model": "swift"
+            }
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "clean_single-04",
+    "category": "clean_single",
+    "description": "A three-year committed capacity ramp for an existing customer.",
+    "tags": ["ashgrove", "ramp"],
+    "email": "Hello,\n\nCompany: Starling Grid\nIndustry: Energy\nWe are already a customer.\n\nPlease quote:\n- 400 token blocks of Ashgrove Committed Capacity, 36 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Starling Grid",
+          "industry": "Energy",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "product": "Ashgrove Committed Capacity",
+            "qty": 400,
+            "termMonths": 36
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "existing",
+        "lines": [
+          {
+            "productId": "ashgrove-capacity",
+            "qty": 400,
+            "termMonths": 36
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "clean_single-05",
+    "category": "clean_single",
+    "description": "A one-time hardware order with a volume tier and no term.",
+    "tags": ["hardware", "tiers"],
+    "email": "Hello,\n\nCompany: Orrin Fabrication\nIndustry: Manufacturing\nWe are a new customer.\n\nPlease quote:\n- 150 Edge Sensor Kits\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Orrin Fabrication",
+          "industry": "Manufacturing",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Edge Sensor Kits",
+            "qty": 150
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "edge-sensor-kit",
+            "qty": 150
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "clean_single-06",
+    "category": "clean_single",
+    "description": "An uplift product on a four-year term for an existing customer.",
+    "tags": ["uplift"],
+    "email": "Hello,\n\nCompany: Carrow Mutual\nIndustry: Financial Services\nWe are already a customer.\n\nPlease quote:\n- 10 Tidewell Data Vault licenses, 48 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Carrow Mutual",
+          "industry": "Financial Services",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "product": "Tidewell Data Vault licenses",
+            "qty": 10,
+            "termMonths": 48
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "existing",
+        "lines": [
+          {
+            "productId": "tidewell-vault",
+            "qty": 10,
+            "termMonths": 48
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "clean_single-07",
+    "category": "clean_single",
+    "description": "A one-time services engagement named by its alias.",
+    "tags": ["ashgrove", "services"],
+    "email": "Hello,\n\nCompany: Lumen Reel Studios\nIndustry: Media\nWe are a new customer.\n\nPlease quote:\n- 2 fine-tuning sprints\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Lumen Reel Studios",
+          "industry": "Media",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "fine-tuning sprints",
+            "qty": 2
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "ashgrove-eval-sprint",
+            "qty": 2
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "clean_single-08",
+    "category": "clean_single",
+    "description": "A configurable platform with edition, module and support options.",
+    "tags": ["configurable"],
+    "email": "Hello,\n\nCompany: Westfield Academy Trust\nIndustry: Education\nWe are already a customer.\n\nPlease quote:\n- 100 Fernvale Platform users, Professional, Analytics, Premium, 24 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Westfield Academy Trust",
+          "industry": "Education",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "product": "Fernvale Platform users",
+            "qty": 100,
+            "termMonths": 24
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "existing",
+        "lines": [
+          {
+            "productId": "fernvale-platform",
+            "qty": 100,
+            "termMonths": 24,
+            "selection": {
+              "edition": "pro",
+              "modules": ["analytics"],
+              "support": "premium"
+            }
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  }
+]

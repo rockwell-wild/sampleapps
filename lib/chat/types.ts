@@ -1,10 +1,19 @@
 import type { UIMessage } from "ai";
 import type { ApiLogEvent } from "@/lib/api/types";
+import type { RunMeta } from "./trace";
 
-/** Messages carry transient `data-apilog` parts so tool calls reach the API panel. */
+/**
+ * Messages carry transient `data-apilog` parts so tool calls reach the API panel. An assistant message's
+ * metadata names its run trace and summarizes it for the cost line.
+ */
 export type ChatUIMessage = UIMessage<
-  never,
-  { apilog: ApiLogEvent; limit: { kind: "turn" | "tools" } }
+  RunMeta | undefined,
+  {
+    apilog: ApiLogEvent;
+    limit: { kind: "turn" | "tools" };
+    /** A guardrail changed what the visitor sees, for example an amount no tool returned. */
+    guardrail: { kind: "amount_not_verified"; count: number };
+  }
 >;
 
 /** A record shown inline in the chat after a tool changes (or finds) something. */

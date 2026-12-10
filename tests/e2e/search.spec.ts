@@ -50,7 +50,7 @@ test.describe("global search", () => {
     // nothing found, then Escape
     await page.keyboard.press("Control+k");
     await box.fill("zzzz-nothing");
-    await expect(dialog.getByText("No matches.")).toBeVisible();
+    await expect(dialog.getByText(/^No matches for/)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
   });

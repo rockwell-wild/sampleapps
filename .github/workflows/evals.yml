@@ -1,0 +1,146 @@
+name: Evals
+on:
+  pull_request:
+  schedule:
+    # Once a day, after Groq's daily limits reset at midnight UTC.
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+    inputs:
+      models:
+        description: "matrix, or groq:<id>[,groq:<id>]"
+        required: false
+        default: "matrix"
+permissions:
+  contents: read
+jobs:
+  mock:
+    # The scripted model through the real pipeline: free, deterministic, blocking on every PR.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run evals:mock
+
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      agent: ${{ steps.diff.outputs.agent }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        run: |
+          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" \
+            | grep -qE '^(lib/(chat|dealdesk|pricing|catalog)/|evals/)'; then
+            echo "agent=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "agent=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  live-smoke:
+    # 12 scenarios against a live model when the agent changes, on Groq's free plan: paced under the
+    # per-minute caps, and skipped (not failed) when the model's daily share is already used. Skips
+    # cleanly on forks and without a key.
+    needs: changes
+    if: needs.changes.outputs.agent == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GROQ_EVAL_API_KEY: ${{ secrets.GROQ_EVAL_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      EVAL_MODEL: ${{ vars.EVAL_MODEL || 'openai/gpt-oss-120b' }}
+    steps:
+      - name: Check for the eval key
+        id: key
+        run: |
+          if [ -z "$GROQ_EVAL_API_KEY" ]; then
+            echo "No GROQ_EVAL_API_KEY (fork or not configured): live smoke skipped." >> "$GITHUB_STEP_SUMMARY"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.key.outputs.run == 'true'
+        uses: actions/checkout@v4
+      - if: steps.key.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.key.outputs.run == 'true'
+        run: npm ci
+      - if: steps.key.outputs.run == 'true'
+        run: npm run evals -- --model "groq:$EVAL_MODEL" --smoke --max-drop 5
+
+  cycle:
+    # Daily: the model matrix as a multi-day cycle on Groq's free plan. Each model runs until 90% of its
+    # daily caps; the state, traces and published results live on the evals/nightly branch and its PR.
+    # Never pushes to the default branch. No paid model runs here.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    concurrency:
+      group: evals-cycle
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GROQ_EVAL_API_KEY: ${{ secrets.GROQ_EVAL_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      EVAL_MODELS: ${{ inputs.models || 'matrix' }}
+    steps:
+      - name: Check for the eval key
+        id: key
+        run: |
+          if [ -z "$GROQ_EVAL_API_KEY" ]; then
+            echo "No GROQ_EVAL_API_KEY: eval cycle skipped." >> "$GITHUB_STEP_SUMMARY"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.key.outputs.run == 'true'
+        uses: actions/checkout@v4
+      - if: steps.key.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.key.outputs.run == 'true'
+        run: npm ci
+      - name: Restore the cycle from evals/nightly
+        if: steps.key.outputs.run == 'true'
+        run: |
+          if git fetch --depth=1 origin evals/nightly 2>/dev/null; then
+            for p in evals/results/cycle.json evals/results/latest.json evals/results/traces; do
+              git checkout FETCH_HEAD -- "$p" 2>/dev/null || true
+            done
+          fi
+      - if: steps.key.outputs.run == 'true'
+        run: npm run evals -- --model "$EVAL_MODELS" --cycle --with-heldout
+      - name: Save the cycle and update the results PR
+        if: steps.key.outputs.run == 'true' && always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          [ -f evals/results/cycle.json ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B evals/nightly
+          git add -f evals/results/cycle.json evals/results/latest.json evals/results/traces
+          git commit -m "Eval cycle $(date -u +%F)" || exit 0
+          git push -f origin evals/nightly
+          open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=${GITHUB_REPOSITORY_OWNER}:evals/nightly&state=open" --jq 'length')
+          if [ "$open" = "0" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/pulls" -f head=evals/nightly -f base="$BASE" \
+              -f title="Eval results (free-plan cycle)" \
+              -f body="Daily eval cycle on Groq's free plan ($EVAL_MODELS). latest.json updates when a full pass finishes for every model; cycle.json holds progress. Review before merging. The app default changes only if the owner approves it."
+          fi

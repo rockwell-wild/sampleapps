@@ -4,15 +4,18 @@
 // eval probe here too, before the SDK's modules run (see lib/zod-config.ts).
 import "@/lib/zod-config";
 import { useChat } from "@ai-sdk/react";
+import Link from "next/link";
 import { DefaultChatTransport } from "ai";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Send, Square, Trash2, Wrench } from "lucide-react";
+import { FileText, Send, Square, Trash2, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api/client";
 import { useApiLog } from "@/lib/api/log-store";
 import { contextFromPath } from "@/lib/chat/context";
 import { explainChatError, type ChatErrorInfo } from "@/lib/chat/explain";
+import { costLine } from "@/lib/chat/trace";
+import { FULL_SCREEN, useChatUi } from "@/lib/chat/ui-store";
 import type {
   ChatCard,
   ChatStatus,
@@ -21,6 +24,7 @@ import type {
   ToolOutput,
 } from "@/lib/chat/types";
 import { ConfirmCard } from "./confirm-card";
+import { DealPaste } from "./deal-paste";
 import { RecordCard } from "./record-card";
 import { AssistantMarkdown } from "./markdown";
 
@@ -64,6 +68,27 @@ function ToolParts({ part }: { part: ToolPart }) {
   );
 }
 
+/** One quiet line under a reply: what it cost, computed by code from the run trace, and a link to it. */
+function RunLine({ meta }: { meta: NonNullable<ChatUIMessage["metadata"]> }) {
+  const line = costLine(meta);
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="chat-run-line">
+      {line ? <span data-testid="chat-cost">{line} · </span> : null}
+      <Link
+        href={`/quote-to-cash/runs/${meta.runId}`}
+        className="text-link underline underline-offset-2"
+        data-testid="chat-view-run"
+        // Full screen, the drawer would cover the run: close it (the conversation stays).
+        onClick={() => {
+          if (window.matchMedia(FULL_SCREEN).matches) useChatUi.getState().setOpen(false);
+        }}
+      >
+        View run
+      </Link>
+    </p>
+  );
+}
+
 function Message({ m }: { m: ChatUIMessage }) {
   const isUser = m.role === "user";
   return (
@@ -95,6 +120,7 @@ function Message({ m }: { m: ChatUIMessage }) {
             return <ToolParts key={i} part={p as unknown as ToolPart} />;
           return null;
         })}
+        {!isUser && m.metadata ? <RunLine meta={m.metadata} /> : null}
       </div>
     </li>
   );
@@ -104,6 +130,9 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
   const [status, setStatus] = useState<ChatStatus | null>(null);
   const [error, setError] = useState<ChatErrorInfo | null>(null);
   const [turnLimit, setTurnLimit] = useState<string | null>(null);
+  const [guardNote, setGuardNote] = useState<string | null>(null);
+  const paste = useChatUi((s) => s.paste);
+  const setPaste = useChatUi((s) => s.setPaste);
   const [input, setInput] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -151,6 +180,10 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
             ? "This answer hit the per-message size limit and may be cut short. Ask for the next step to continue."
             : "This message used the maximum number of tool calls. Ask again to continue.",
         );
+      if (part.type === "data-guardrail")
+        setGuardNote(
+          "The answer named an amount no tool returned, so it was replaced with [amount not verified]. Ask for the order or price to see the real figure.",
+        );
       if (part.type === "data-apilog")
         useApiLog.getState().push({ ...part.data, source: "chatbot" });
     },
@@ -162,7 +195,12 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (process.env.NEXT_PUBLIC_BOTID !== "1") return; // Vercel builds only: see next.config.ts
     void import("botid/client/core").then((m) =>
-      m.initBotId({ protect: [{ path: "/api/chat", method: "POST" }] }),
+      m.initBotId({
+        protect: [
+          { path: "/api/chat", method: "POST" },
+          { path: "/api/chat/extract", method: "POST" },
+        ],
+      }),
     );
   }, []);
 
@@ -234,6 +272,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
     if (!t || busy || blocked) return;
     setError(null);
     setTurnLimit(null);
+    setGuardNote(null);
     setInput("");
     void sendMessage({ text: t }, { body: { context: contextFromPath(pathname ?? "/") } });
   }
@@ -271,6 +310,16 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
         <div className="flex gap-1">
           <Button
             size="sm"
+            variant={paste ? "outline" : "ghost"}
+            onClick={() => setPaste(!paste)}
+            aria-pressed={paste}
+            data-testid="deal-paste-toggle"
+          >
+            <FileText aria-hidden className="size-4" />
+            <span className="max-sm:sr-only">Quote from email</span>
+          </Button>
+          <Button
+            size="sm"
             variant="ghost"
             onClick={() => void clear()}
             disabled={messages.length === 0}
@@ -284,8 +333,21 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
         </div>
       </div>
 
+      {paste ? (
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+          <DealPaste
+            disabled={busy || blocked}
+            onBack={() => setPaste(false)}
+            onBuild={(text) => {
+              setPaste(false);
+              send(text);
+            }}
+          />
+        </div>
+      ) : null}
       <div
         ref={listRef}
+        hidden={paste}
         role="log"
         aria-label="Conversation"
         aria-live="polite"
@@ -334,6 +396,14 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
           {error ? (
             <p role="alert" className="mb-2 text-xs text-danger" data-testid="chat-error">
               {error.message}
+            </p>
+          ) : guardNote ? (
+            <p
+              role="status"
+              className="mb-2 text-xs text-muted-foreground"
+              data-testid="chat-guardrail"
+            >
+              {guardNote}
             </p>
           ) : turnLimit ? (
             <p

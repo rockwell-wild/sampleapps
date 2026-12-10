@@ -47,3 +47,10 @@ next-env.d.ts
 /coverage
 /playwright-report
 /test-results
+
+# eval results: only the nightly latest.json is committed
+/evals/results/*
+!/evals/results/.gitkeep
+!/evals/results/latest.json
+!/evals/results/traces/
+!/evals/results/cycle.json

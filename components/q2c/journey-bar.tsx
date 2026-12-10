@@ -24,7 +24,7 @@ const STEPS = [
 const HINT = [
   "Pick an account, then start its order.",
   "Open an order, or start one from an account.",
-  "Configure products, then return to the order for pricing.",
+  "Configure products into the cart, then add the cart to the order on the pricing sheet.",
   "Check prices and margin, then generate the document.",
   "Choose a proposal or a contract.",
   "Send for approval if required, then review and sign.",
@@ -51,15 +51,24 @@ export function stepIndex(pathname: string, stage: OrderStage | null): number {
 /** Where you are in the quote-to-cash flow, with one obvious next action. */
 export function JourneyBar() {
   const pathname = usePathname();
-  const { orderId, orderNumber, stage } = useGuide();
+  const guide = useGuide();
   const { guidedPath } = useSettings();
+  // The guide store still holds the previous order until the new order page publishes its own. On an
+  // order's own page, a stage from another order would flash the wrong step (Price, then back to Order),
+  // so until this order is known the bar marks no step and offers no next action.
+  const pageOrder = /^\/quote-to-cash\/orders\/([^/]+)\/?$/.exec(pathname)?.[1] ?? null;
+  const pending = pageOrder !== null && guide.orderId !== pageOrder;
+  const { orderId, orderNumber, stage } = pending
+    ? { orderId: null, orderNumber: null, stage: null }
+    : guide;
   const i = stepIndex(pathname, stage);
   const inCatalogForOrder = i === 2 && !!orderId;
   const cta = useGuideProps(true);
   if (i < 0) return null;
 
   const onOrderPage = /^\/quote-to-cash\/orders\/[^/]+/.test(pathname);
-  const hint = onOrderPage && stage ? stageNext(stage) : HINT[i];
+  const current = pending ? -1 : i;
+  const hint = pending ? "" : onOrderPage && stage ? stageNext(stage) : HINT[i];
   let next: { label: string; href: string } | null = null;
   if (inCatalogForOrder && orderId)
     next = {
@@ -81,14 +90,14 @@ export function JourneyBar() {
           <li key={s.label} className="flex items-center gap-2">
             <Link
               href={s.href}
-              aria-current={n === i ? "step" : undefined}
+              aria-current={n === current ? "step" : undefined}
               className={cn(
                 "rounded-full px-3 py-1",
-                n === i
+                n === current
                   ? "bg-primary font-semibold text-primary-foreground"
-                  : n < i
+                  : n < current
                     ? "text-foreground underline underline-offset-4"
-                    : n === i + 1 && guidedPath
+                    : n === current + 1 && guidedPath && !pending
                       ? "font-medium text-foreground underline underline-offset-4"
                       : "text-muted-foreground hover:underline",
               )}

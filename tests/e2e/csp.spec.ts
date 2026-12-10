@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ownVisitor } from "./visitor";
+
+ownVisitor(test);
 
 /**
  * The Content-Security-Policy is enforced (not report-only) on every route, and the app still works under
@@ -52,6 +55,11 @@ const PAGES = [
   "/quote-to-cash/admin/objects",
   "/quote-to-cash/admin/workflows",
   "/quote-to-cash/obligations/flows",
+  "/quote-to-cash/evals",
+  "/quote-to-cash/evals/write-up",
+  "/quote-to-cash/evals/scenarios/messy_thread-01",
+  "/quote-to-cash/evals/traces/mock/messy_thread-01",
+  "/quote-to-cash/runs/run_00000000",
   "/api-panel",
   "/this-page-does-not-exist",
 ];

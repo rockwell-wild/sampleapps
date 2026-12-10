@@ -29,9 +29,12 @@ function StatusBadge({ status }: { status: number }) {
 export function EventRow({
   event,
   onCopied,
+  compact = false,
 }: {
   event: ApiLogEvent;
   onCopied: (what: string) => void;
+  /** Inside a run trace: every call is the chatbot's, and on a phone the clock column is hidden too. */
+  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -58,7 +61,14 @@ export function EventRow({
           aria-hidden
           className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")}
         />
-        <span className="w-16 shrink-0 tabular-nums text-muted-foreground">{time(event.at)}</span>
+        <span
+          className={cn(
+            "w-16 shrink-0 tabular-nums text-muted-foreground",
+            compact && "max-sm:hidden",
+          )}
+        >
+          {time(event.at)}
+        </span>
         <span className="w-14 shrink-0 font-mono font-semibold">{event.method}</span>
         <span className="min-w-0 flex-1 truncate font-mono" title={event.path}>
           {event.path}
@@ -67,16 +77,18 @@ export function EventRow({
         <span className="w-16 shrink-0 text-right tabular-nums text-muted-foreground">
           {event.latencyMs} ms
         </span>
-        <span className="w-16 shrink-0 rounded border border-border px-1.5 py-0.5 text-center">
-          {event.source === "chatbot" ? "Chatbot" : "UI"}
-        </span>
+        {compact ? null : (
+          <span className="w-16 shrink-0 rounded border border-border px-1.5 py-0.5 text-center">
+            {event.source === "chatbot" ? "Chatbot" : "UI"}
+          </span>
+        )}
       </button>
       {open ? (
         <div
           id={panelId}
           role="region"
           aria-label={`Details for ${event.method} ${event.path}`}
-          className="grid gap-3 px-3 pb-3 text-xs"
+          className="grid gap-3 px-3 pb-3 text-xs [&>*]:min-w-0"
           data-testid="api-event-detail"
         >
           <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">

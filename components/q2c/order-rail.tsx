@@ -9,15 +9,18 @@ import { formatMoney } from "@/lib/money";
 import { orderStage, STAGE_LABEL } from "@/lib/orders/stage";
 import type { Order } from "@/lib/orders/types";
 import { useGuide } from "@/lib/q2c/guide";
+import { cartKey, useCart } from "@/lib/q2c/cart";
 import { orderNet } from "@/lib/orders/totals";
 
 /**
  * Shown while configuring for an order: which order, its stage, what is on it and the running total,
- * with one way back. Reloads when `refreshKey` changes (after an add) so the total is never stale.
+ * how many items wait in its cart, and one way on: the pricing sheet when the cart has items, else the
+ * order. Reloads when `refreshKey` changes so the total is never stale.
  */
 export function OrderRail({ orderId, refreshKey = 0 }: { orderId: string; refreshKey?: number }) {
   const [order, setOrder] = useState<Order | null>(null);
   const publish = useGuide((g) => g.publish);
+  const cart = useCart(cartKey(orderId));
 
   useEffect(() => {
     let off = false;
@@ -53,13 +56,30 @@ export function OrderRail({ orderId, refreshKey = 0 }: { orderId: string; refres
         <span className="font-medium tabular-nums" data-testid="rail-total">
           {formatMoney(net, order.currency)}
         </span>
+        {cart.length ? (
+          <span
+            className="rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground"
+            data-testid="rail-cart"
+          >
+            {cart.length} in cart
+          </span>
+        ) : null}
       </p>
-      <Link
-        href={`/quote-to-cash/orders/${order.id}`}
-        className={buttonVariants({ size: "sm", variant: "outline" })}
-      >
-        Back to the order <ArrowRight aria-hidden className="size-4" />
-      </Link>
+      {cart.length ? (
+        <Link
+          href={`/quote-to-cash/orders/${order.id}/sheet`}
+          className={buttonVariants({ size: "sm" })}
+        >
+          Go to pricing sheet <ArrowRight aria-hidden className="size-4" />
+        </Link>
+      ) : (
+        <Link
+          href={`/quote-to-cash/orders/${order.id}`}
+          className={buttonVariants({ size: "sm", variant: "outline" })}
+        >
+          Back to the order <ArrowRight aria-hidden className="size-4" />
+        </Link>
+      )}
     </aside>
   );
 }

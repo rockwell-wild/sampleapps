@@ -1,10 +1,10 @@
 "use client";
 
-import type { OrderSummary } from "@/lib/orders/summary";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { AlertTriangle, ArrowRight, ShoppingCart } from "lucide-react";
+import { AlertTriangle, ArrowRight, ShoppingCart, Table2 } from "lucide-react";
 import { Breadcrumbs } from "@/components/q2c/breadcrumbs";
 import { ConfigPanel } from "@/components/q2c/config-panel";
 import { DeskViewer } from "@/components/q2c/desk/desk-viewer";
@@ -12,16 +12,16 @@ import { WorkspaceBundle } from "@/components/q2c/desk/workspace-bundle";
 import { ScheduleTable, TraceTable } from "@/components/q2c/trace-table";
 import { ProductArt } from "@/components/q2c/product-art";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
-import { ApiClientError, apiFetch, apiFetchAll } from "@/lib/api/client";
-import { isOrderOpen } from "@/lib/orders/lock";
-import { loadContractRefs } from "@/components/q2c/order-contracts";
+import { ApiClientError } from "@/lib/api/client";
+import { CartList, itemCount } from "@/components/q2c/cart/cart-panel";
+import { MAX_CART_ITEMS, cartKey, useCart, useCartStore, type NewCartItem } from "@/lib/q2c/cart";
+import { resolveTargetOrder } from "@/lib/q2c/target-order";
 import { getProduct, localizeProduct } from "@/lib/catalog";
 import type { Sample } from "@/lib/catalog/types";
 import type { Currency } from "@/lib/money";
 import { formatBps, formatMoney, mulDiv } from "@/lib/money";
-import type { Order } from "@/lib/orders/types";
 import { priceLine } from "@/lib/pricing";
 import { useCurrentAccount } from "@/lib/q2c/use-account";
 import { useQtcUi } from "@/lib/q2c/store";
@@ -119,15 +119,15 @@ export function ProductView({
     startBuild?.selection ?? base?.defaultSelection ?? {},
   );
   const [lastBuild, setLastBuild] = useState<string | null>(startBuild?.id ?? null);
-  const [adding, setAdding] = useState(false);
-  const [message, setMessage] = useState<{
-    kind: "ok" | "error";
-    text: string;
-    href?: string;
-    number?: string;
-  } | null>(null);
+  const [going, setGoing] = useState(false);
+  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const guideProps = useGuideProps(true);
-  const [adds, setAdds] = useState(0);
+  const router = useRouter();
+  const key = cartKey(orderId, account?.id);
+  const cart = useCart(key);
+  const addToCartStore = useCartStore((s) => s.add);
+  const removeFromCart = useCartStore((s) => s.remove);
+  const moveCart = useCartStore((s) => s.move);
   const [deskExtras, setDeskExtras] = useState<{ chair: string | null; mat: boolean }>({
     chair: null,
     mat: false,
@@ -186,63 +186,76 @@ export function ProductView({
     setMessage(null);
   }
 
-  async function addToOrder() {
+  /** Puts configured items in this page's cart. The bundle uses it too. Returns false when refused. */
+  function stage(items: NewCartItem[], text: string): boolean {
+    if (!key) return false;
+    if (!addToCartStore(key, items)) {
+      setMessage({ kind: "error", text: `The cart holds at most ${MAX_CART_ITEMS} items.` });
+      return false;
+    }
+    setMessage({ kind: "ok", text });
+    return true;
+  }
+
+  function addToCart() {
     if (!account || !result?.ok) return;
-    setAdding(true);
-    setMessage(null);
-    try {
-      // Came from an order: add to that one. Otherwise the latest draft for the account.
-      let order: Pick<Order, "id"> | undefined;
-      if (orderId) order = await apiFetch<Order>(`/api/v1/orders/${orderId}`);
-      else {
-        const [{ data: orders }, contracts] = await Promise.all([
-          apiFetchAll<OrderSummary>("/api/v1/orders"),
-          loadContractRefs(),
-        ]);
-        order = [...orders]
-          .reverse()
-          .find((o) => o.accountId === account.id && isOrderOpen(o, contracts));
-      }
-      order ??= await apiFetch<Order>("/api/v1/orders", {
-        method: "POST",
-        body: { accountId: account.id },
-      });
-      const updated = await apiFetch<Order>(`/api/v1/orders/${order.id}/lines`, {
-        method: "POST",
-        body: {
+    const n = cart.length + 1;
+    stage(
+      [
+        {
           productId: product!.id,
           qty,
           termMonths: annual ? term : 0,
-          selection: product!.config ? selection : undefined,
+          ...(product!.config ? { selection } : {}),
         },
-      });
-      setAdds((n) => n + 1);
-      setMessage({
-        kind: "ok",
-        text: `Added to ${updated.number} (${updated.lines.length} line${updated.lines.length === 1 ? "" : "s"}).`,
-        href: `/quote-to-cash/orders/${updated.id}`,
-        number: updated.number,
-      });
+      ],
+      `Added to the cart (${itemCount(n)}). Configure more, or go to the pricing sheet to add the cart to the order.`,
+    );
+  }
+
+  /** Finds or creates the order, hands it this account's cart, and opens its pricing sheet. */
+  async function goToSheet() {
+    if (!account || !key) return;
+    setGoing(true);
+    setMessage(null);
+    try {
+      const order = await resolveTargetOrder(account.id, orderId);
+      const target = cartKey(order.id)!;
+      moveCart(key, target);
+      router.push(`/quote-to-cash/orders/${order.id}/sheet`);
     } catch (e) {
       const text =
         e instanceof ApiClientError && e.status === 429
           ? "Too many requests. Please wait a moment."
           : e instanceof Error
             ? e.message
-            : "Could not add to order";
+            : "Could not open the order";
       setMessage({ kind: "error", text });
-    } finally {
-      setAdding(false);
+      setGoing(false);
     }
   }
 
   const ok = result?.ok ? result : null;
   const errors = result && !result.ok ? result.errors : [];
   const unitNet = ok && ok.qty > 0 ? mulDiv(ok.netTotalMinor, 1, ok.qty) : 0;
+  // Quantity problems belong under the quantity field, where they are fixed.
+  const qtyError = !qtyValid
+    ? "Enter a whole number."
+    : qty < product.minQty || qty > product.maxQty
+      ? `Enter ${product.minQty.toLocaleString("en-US")} to ${product.maxQty.toLocaleString("en-US")} ${product.unit}s.`
+      : evaluation?.violations.find((v) => v.kind === "qty")?.message;
+  // Why the cart button is off, said next to it rather than only in the price box.
+  const blocked = !account
+    ? "An account is needed to add lines to an order."
+    : !qtyValid
+      ? "Enter a quantity first."
+      : !ok
+        ? `Not ready to add: ${errors[0] ?? "this configuration is not valid yet."}`
+        : null;
 
   return (
     <>
-      {orderId ? <OrderRail orderId={orderId} refreshKey={adds} /> : null}
+      {orderId ? <OrderRail orderId={orderId} /> : null}
       <Breadcrumbs
         items={[
           { label: "Quote-to-Cash" },
@@ -298,7 +311,8 @@ export function ProductView({
             <Field
               id="qty"
               label={`Quantity (${product.unit}s)`}
-              hint={`${product.minQty} to ${product.maxQty}`}
+              hint={`${product.minQty.toLocaleString("en-US")} to ${product.maxQty.toLocaleString("en-US")}`}
+              error={qtyError}
             >
               {(p) => (
                 <Input
@@ -423,9 +437,8 @@ export function ProductView({
               currency={currency}
               account={account}
               mainValid={!!ok}
-              orderId={orderId}
               onPicks={setDeskExtras}
-              onAdded={() => setAdds((n) => n + 1)}
+              onStage={stage}
             />
           ) : null}
 
@@ -435,7 +448,7 @@ export function ProductView({
               <Link href="/quote-to-cash/accounts" className="text-link underline">
                 Open an account
               </Link>{" "}
-              to price in an account&apos;s currency and add lines to an order.
+              to price in an account&apos;s currency and build a cart for an order.
             </p>
           ) : null}
         </section>
@@ -526,57 +539,69 @@ export function ProductView({
               Show cost and margin
             </label>
 
-            <Button
-              className="mt-4 w-full"
-              onClick={addToOrder}
-              disabled={!ok || !account || adding}
-            >
+            <Button className="mt-4 w-full" onClick={addToCart} disabled={!!blocked}>
               <ShoppingCart aria-hidden className="size-4" />
-              {adding ? "Adding…" : "Add to order"}
+              Add to cart
             </Button>
-            {!account ? (
-              <p className="mt-2 text-xs text-muted-foreground">
-                An account is needed to add lines to an order.
+            {blocked ? (
+              <p className="mt-2 text-sm text-danger" data-testid="add-blocked">
+                {blocked}
               </p>
             ) : null}
             <div aria-live="polite" className="mt-3 min-h-5 text-sm">
-              {message && !message.href ? (
+              {message ? (
                 <p
                   role={message.kind === "error" ? "alert" : "status"}
+                  data-testid={message.kind === "ok" ? "added-banner" : undefined}
                   className={message.kind === "error" ? "text-danger" : "text-success"}
                 >
                   {message.text}
                 </p>
               ) : null}
-              {message?.href ? (
-                <div
-                  role="status"
-                  data-testid="added-banner"
-                  className="rounded-lg border border-border bg-muted p-4"
-                >
-                  <p className="font-semibold text-success">{message.text}</p>
-                  <p className="mt-1 text-muted-foreground">
-                    Next, back to the order to price and review it.
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Link
-                      href={message.href}
-                      className={buttonVariants({ size: "lg" })}
-                      {...guideProps}
-                    >
-                      {orderId ? `Back to ${message.number} for pricing` : "Go to order"}{" "}
-                      <ArrowRight aria-hidden className="size-4" />
-                    </Link>
-                    <Link
-                      href={`/quote-to-cash/catalog${orderId ? `?order=${orderId}` : ""}`}
-                      className={buttonVariants({ variant: "outline", size: "lg" })}
-                    >
-                      Keep browsing
-                    </Link>
-                  </div>
-                </div>
-              ) : null}
             </div>
+            {account ? (
+              <section
+                aria-labelledby="cart-h"
+                data-testid="product-cart"
+                className="mt-3 border-t border-border pt-3"
+              >
+                <h3 id="cart-h" className="flex items-center gap-2 text-sm font-semibold">
+                  <ShoppingCart aria-hidden className="size-4" />
+                  Cart{cart.length ? ` (${itemCount(cart.length)})` : ""}
+                </h3>
+                {cart.length ? (
+                  <div className="mt-2">
+                    <CartList
+                      items={cart}
+                      currency={currency}
+                      customerType={customerType}
+                      onRemove={(id) => key && removeFromCart(key, id)}
+                    />
+                  </div>
+                ) : (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Empty. Configure a product and add it to the cart.
+                  </p>
+                )}
+                <Button
+                  size="lg"
+                  variant={cart.length ? "default" : "outline"}
+                  className="mt-3 w-full"
+                  onClick={() => void goToSheet()}
+                  disabled={going || (!cart.length && !orderId)}
+                  {...(cart.length ? guideProps : {})}
+                >
+                  <Table2 aria-hidden className="size-4" />
+                  {going ? "Opening…" : "Go to pricing sheet"}
+                  <ArrowRight aria-hidden className="size-4" />
+                </Button>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {orderId
+                    ? "The sheet adds the cart to this order in one step."
+                    : "Opens the account's open order, or starts one, and adds the cart there in one step."}
+                </p>
+              </section>
+            ) : null}
           </div>
         </aside>
       </div>

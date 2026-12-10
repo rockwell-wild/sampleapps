@@ -40,7 +40,8 @@ export async function saveHistory(
 }
 
 export async function clearHistory(store: Store, sid: string): Promise<void> {
-  await store.del(histKey(sid), pendKey(sid));
+  // Run traces belong to the conversation: clearing it clears them (see trace-store.ts for the key).
+  await store.del(histKey(sid), pendKey(sid), `s:${sid}:chatruns`);
 }
 
 /* ------------------------------ pending actions ------------------------------- */

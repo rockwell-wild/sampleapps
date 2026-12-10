@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { MessagesSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CHAT_WIDTH, useChatUi } from "@/lib/chat/ui-store";
+import { CHAT_WIDTH, FULL_SCREEN, useChatUi } from "@/lib/chat/ui-store";
 
 // The AI SDK client and chat UI are fetched only when the assistant is first opened.
 const ChatPanel = dynamic(() => import("./chat-panel"), {
@@ -41,9 +41,6 @@ export function ChatToggle() {
     </Button>
   );
 }
-
-/** Below the `sm` breakpoint the drawer covers the whole screen, so it behaves as a modal there. */
-const FULL_SCREEN = "(max-width: 639.98px)";
 
 function useMedia(query: string): boolean {
   const [matches, setMatches] = useState(false);

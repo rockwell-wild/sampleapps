@@ -60,17 +60,27 @@ test.describe("catalog", () => {
   test("lists products, searches and filters, passes axe", async ({ page }) => {
     await page.goto("/quote-to-cash/catalog");
     await expect(page.getByRole("list", { name: "Products" }).getByRole("listitem")).toHaveCount(
-      17,
+      21,
     );
     await axe(page);
     await page.getByLabel("Search products").fill("rebate");
-    await expect(page.getByRole("list", { name: "Products" }).getByRole("listitem")).toHaveCount(1);
+    await expect(page.getByRole("list", { name: "Products" }).getByRole("listitem")).toHaveCount(2);
     await expect(page.getByRole("link", { name: "Marlowe Care Plan" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Ashgrove Committed Capacity" })).toBeVisible();
     await page.getByLabel("Search products").fill("");
     await page.getByRole("button", { name: "Hardware" }).click();
     await expect(page.getByRole("list", { name: "Products" }).getByRole("listitem")).toHaveCount(5);
     await page.getByLabel("Search products").fill("zzzz");
-    await expect(page.getByText("No products match your search.")).toBeVisible();
+    const empty = page.getByTestId("catalog-empty");
+    await expect(empty).toContainText("No products found");
+    await expect(empty).toContainText(
+      'Nothing in the catalog matches “zzzz” with category Hardware',
+    );
+    await empty.getByRole("button", { name: "Clear search and filters" }).click();
+    await expect(page.getByLabel("Search products")).toHaveValue("");
+    await expect(page.getByRole("list", { name: "Products" }).getByRole("listitem")).toHaveCount(
+      21,
+    );
   });
 });
 
@@ -169,7 +179,7 @@ test.describe("configurable product rules", () => {
     await page.getByLabel(/^Quantity/).fill("300");
     await expect(page.getByText("The Medium tier covers 26 to 250 users.").first()).toBeVisible();
     await expect(page.getByTestId("net-total")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Add to order" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Add to cart" })).toBeDisabled();
   });
 
   test("keyboard: options are reachable and operable without a mouse", async ({ page }) => {
@@ -191,10 +201,18 @@ test.describe("order flow", () => {
 
     await page.goto("/quote-to-cash/catalog/marlowe-care");
     await page.getByRole("button", { name: /250 seats/ }).click();
-    await expect(page.getByRole("button", { name: "Add to order" })).toBeEnabled();
-    await page.getByRole("button", { name: "Add to order" }).click();
-    await expect(page.getByText(/Added to ORD-000[2-9]/)).toBeVisible();
-    await page.getByRole("link", { name: "Go to order" }).click();
+    await expect(page.getByRole("button", { name: "Add to cart" })).toBeEnabled();
+    await page.getByRole("button", { name: "Add to cart" }).click();
+    await expect(page.getByTestId("added-banner")).toContainText("Added to the cart (1 item)");
+    await expect(page.getByTestId("product-cart")).toContainText("Marlowe Care Plan");
+    await page.getByRole("button", { name: "Go to pricing sheet" }).click();
+    await expect(page).toHaveURL(/\/orders\/ord_[a-z0-9]+\/sheet$/);
+    await page
+      .getByTestId("sheet-cart")
+      .getByRole("button", { name: "Add 1 item to the order" })
+      .click();
+    await expect(page.getByTestId("sheet-cart")).toHaveCount(0);
+    await page.getByRole("link", { name: "Back to order" }).click();
 
     await expect(page.getByRole("heading", { level: 1, name: /^ORD-000[2-9]$/ })).toBeVisible();
     await expect(page.getByRole("heading", { level: 3, name: "Marlowe Care Plan" })).toBeVisible();

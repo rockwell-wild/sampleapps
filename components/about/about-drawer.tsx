@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Info } from "lucide-react";
 import { ArchitectureDiagram } from "@/components/about/architecture-diagram";
@@ -43,6 +44,17 @@ export function AboutDrawer({
           <p className="text-sm">{c.purpose}</p>
         </section>
         <p className="text-sm">{c.summary}</p>
+        {c.links?.length ? (
+          <ul className="flex flex-col gap-1 text-sm">
+            {c.links.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="text-link underline" onClick={() => setOpen(false)}>
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <section aria-labelledby={`about-${app}-arch`} className="flex flex-col gap-2">
           <h3 id={`about-${app}-arch`} className="text-base font-semibold">
             Architecture

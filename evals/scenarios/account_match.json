@@ -1,0 +1,110 @@
+[
+  {
+    "id": "account_match-01",
+    "category": "account_match",
+    "description": "The customer already has an account under a slightly different name: reuse it, no duplicate.",
+    "tags": ["smoke", "ashgrove", "account"],
+    "email": "Hello,\n\nCompany: Corvane Systems Inc.\nWe are already a customer.\n\nPlease quote:\n- 40 Ashgrove Assistant seats, 12 months\n\nThanks,\nRen",
+    "seed": {
+      "accounts": [
+        {
+          "name": "Corvane Systems",
+          "industry": "Software",
+          "currency": "USD",
+          "customerType": "existing"
+        }
+      ]
+    },
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Corvane Systems Inc.",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "product": "Ashgrove Assistant seats",
+            "qty": 40,
+            "termMonths": 12
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "matched",
+        "currency": "USD",
+        "customerType": "existing",
+        "lines": [
+          {
+            "productId": "ashgrove-assistant",
+            "qty": 40,
+            "termMonths": 12
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "account_match-02",
+    "category": "account_match",
+    "description": "The matched account is in GBP, so the order is in GBP.",
+    "tags": ["account", "gbp"],
+    "email": "Hello,\n\nCompany: HALVORSEN RETAIL GROUP LTD\nWe are already a customer.\n\nPlease quote:\n- 60 Pinecrest Analytics seats, 24 months\n\nThanks,\nRen",
+    "seed": {
+      "accounts": [
+        {
+          "name": "Halvorsen Retail Group",
+          "industry": "Retail",
+          "currency": "GBP",
+          "customerType": "existing"
+        }
+      ]
+    },
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "HALVORSEN RETAIL GROUP LTD",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "product": "Pinecrest Analytics seats",
+            "qty": 60,
+            "termMonths": 24
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "matched",
+        "currency": "GBP",
+        "customerType": "existing",
+        "lines": [
+          {
+            "productId": "pinecrest-analytics",
+            "qty": 60,
+            "termMonths": 24
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  }
+]

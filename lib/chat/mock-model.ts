@@ -1,6 +1,7 @@
 import "server-only";
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
+import { mockExtract } from "@/lib/dealdesk/mock-extract";
 
 /**
  * A deterministic, rule-based stand-in for the real model, used ONLY on test servers
@@ -32,6 +33,48 @@ function lastId(prefix: string, haystack: string): string | null {
   return all ? all[all.length - 1]! : null;
 }
 
+/** Tool results in this turn, by tool name, as the model receives them. */
+function outputsOf(tail: Msg[]): Array<{ name: string; value: unknown }> {
+  return tail
+    .filter((m) => m.role === "tool" && Array.isArray(m.content))
+    .flatMap((m) =>
+      (m.content as Array<{ type?: string; toolName?: string; output?: { value?: unknown } }>)
+        .filter((p) => p.type === "tool-result")
+        .map((p) => ({ name: p.toolName ?? "", value: p.output?.value })),
+    );
+}
+
+interface BuildOut {
+  ok: boolean;
+  data?: {
+    order: { number: string; netTotal: string } | null;
+    needsClarification: Array<{ asked: string; reason: string }>;
+    notAdded: Array<{ asked: string; reasons: string[] }>;
+    approval: { path: string; reasons: string[] } | null;
+    policy: Array<{ ask: string; decision: string; reason: string }>;
+    next: Array<{ tool: string; args: Record<string, unknown> } | { say: string }>;
+  };
+}
+
+/** The closing message, using only what the tools returned. */
+function dealSummary(d: NonNullable<BuildOut["data"]>): string {
+  const out: string[] = [];
+  if (d.order) out.push(`I built draft order ${d.order.number} from the deal request.`);
+  for (const c of d.needsClarification) out.push(`Needs a decision: ${c.asked}. ${c.reason}`);
+  for (const c of d.notAdded) out.push(`Not added: ${c.asked}. ${c.reasons.join(" ")}`);
+  if (d.approval && d.approval.path !== "none")
+    out.push(`Approval: ${d.approval.reasons.join(" ")}`);
+  const label = {
+    refuse: "Refused",
+    route_to_legal: "Sent to legal",
+    needs_approval: "Needs approval",
+    allowed: "Allowed",
+  };
+  for (const p of d.policy)
+    out.push(`${label[p.decision as keyof typeof label] ?? p.decision}: ${p.ask}. ${p.reason}`);
+  return out.join("\n");
+}
+
 type Decision =
   | { tool: string; args: Record<string, unknown> }
   | { text: string }
@@ -57,24 +100,36 @@ export function decide(prompt: Msg[]): Decision {
   )?.[1];
 
   if (u.includes("[[loop]]")) return { tool: "search_catalog", args: { query: "a" } };
+  // States a figure no tool returned: the amount filter must catch it.
+  if (u.includes("[[invent-price]]"))
+    return {
+      text: "The order comes to $12,345.67 with an 18.5% discount, for 120 seats starting 2027-01-01.",
+    };
   if (u.includes("[[long]]")) return { text: "word ".repeat(400) };
   // A reply in the markdown a real model tends to write, including parts the panel must not render.
   if (u.includes("[[markdown]]"))
-    return {
-      text: [
-        "Here is **ORD-0001** with *two* lines:",
-        "",
-        "| Product | Qty | Net |",
-        "| --- | --: | --: |",
-        "| Analytics seats | 120 | $10,368.00 |",
-        "| Onboarding | 1 | $2,500.00 |",
-        "",
-        "- Open [the order](/quote-to-cash/orders) to review it.",
-        "- Price trace: `get_order`.",
-        "",
-        "[Outside link](https://example.com/x) <img src=x onerror=alert(1)> ![image](/favicon.ico)",
-      ].join("\n"),
-    };
+    // The figures come from a tool first, as they must for the amount filter to let them through.
+    if (!tail.some((m) => m.role === "tool"))
+      return {
+        tool: "price_line",
+        args: { productId: "pinecrest-analytics", qty: 120, termMonths: 12 },
+      };
+    else
+      return {
+        text: [
+          "Here is **ORD-0001** with *two* lines:",
+          "",
+          "| Product | Qty | Net |",
+          "| --- | --: | --: |",
+          "| Analytics seats | 120 | $10,368.00 |",
+          "| Onboarding | 1 | $4,500.00 |",
+          "",
+          "- Open [the order](/quote-to-cash/orders) to review it.",
+          "- Price trace: `get_order`.",
+          "",
+          "[Outside link](https://example.com/x) <img src=x onerror=alert(1)> ![image](/favicon.ico)",
+        ].join("\n"),
+      };
   // One read, then a final step that spends its whole output budget on reasoning and writes no text.
   if (u.includes("[[empty]]"))
     return tail.some((m) => m.role === "tool")
@@ -122,9 +177,24 @@ export function decide(prompt: Msg[]): Decision {
         };
       return { text: `That did not work (${code}). Please check the details and try again.` };
     }
+    // Paste mode: follow the next steps the build report suggests, once each, then summarise.
+    const built = outputsOf(tail).find((o) => o.name === "build_quote_from_request")?.value as
+      BuildOut | undefined;
+    if (built?.ok && built.data) {
+      const done = outputsOf(tail).map((o) => o.name);
+      for (const s of built.data.next ?? [])
+        if ("tool" in s && !done.includes(s.tool)) return { tool: s.tool, args: s.args };
+      return { text: dealSummary(built.data) };
+    }
     return { text: "Done. The result is shown above." };
   }
 
+  const dr = /\b(dr_[a-z0-9]{8})\b(?:.*?\bversion (\d+))?/i.exec(user);
+  if (dr && /\b(build|quote)\b/.test(u))
+    return {
+      tool: "build_quote_from_request",
+      args: { requestId: dr[1], version: Number(dr[2] ?? 1) },
+    };
   if (/weather|poem|recipe|joke/.test(u))
     return {
       text: "I can only help with this demo's accounts, catalog, orders, contracts, signing and amendments.",
@@ -345,8 +415,24 @@ export function decide(prompt: Msg[]): Decision {
   };
 }
 
+/** The paste-mode extraction call: structured output from the email between <email> tags. */
+function extractAnswer(prompt: Msg[]): string {
+  const users = prompt.filter((m) => m.role === "user").map(textOf);
+  const email = /<email>\n([\s\S]*)\n<\/email>/.exec(users[0] ?? "")?.[1] ?? "";
+  const repairing = users.length > 1;
+  if (email.includes("[[bad-json-twice]]") || (email.includes("[[bad-json]]") && !repairing))
+    return '{"account": {"name": ';
+  return JSON.stringify(mockExtract(email));
+}
+
 export function createMockChatModel() {
   return new MockLanguageModelV4({
+    doGenerate: async (options) => ({
+      content: [{ type: "text", text: extractAnswer(options.prompt as unknown as Msg[]) }],
+      finishReason: { unified: "stop", raw: undefined },
+      usage: usage(900, 300),
+      warnings: [],
+    }),
     doStream: async (options) => {
       let d = decide(options.prompt as unknown as Msg[]);
       // Like a real provider, honour "no tools this step" unless a test asks for a model that does not.

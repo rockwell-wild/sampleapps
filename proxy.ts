@@ -16,6 +16,9 @@ import {
 import { CSP_REPORT_PATH, appCsp, cspHeaderName, themeScriptSource } from "@/lib/csp";
 import { requestIdFrom } from "@/lib/api/request-id";
 
+/** Served by app/api/mcp/route.ts. */
+const MCP_PATH = "/api/mcp";
+
 /**
  * Runs for /api/*, /quote-to-cash/* and /api-panel. Never for /family-tree (that app sets no cookies).
  * - Sets the nonce-based Content-Security-Policy on the dynamic pages (the request copy is what lets Next
@@ -38,8 +41,10 @@ export async function proxy(req: NextRequest) {
   const isPage = !path.startsWith("/api/");
   // Only the app itself has a session; the pop-out API panel page just needs the policy, and browsers
   // post violation reports without cookies, so a report must not mint one.
+  // The MCP endpoint keys its workspace on a signed Mcp-Session-Id header instead, and sets no cookies.
   const hasSession =
-    (path.startsWith("/api/") && path !== CSP_REPORT_PATH) || path.startsWith("/quote-to-cash");
+    (path.startsWith("/api/") && path !== CSP_REPORT_PATH && path !== MCP_PATH) ||
+    path.startsWith("/quote-to-cash");
   let csp: string | null = null;
   if (isPage) {
     const nonce = btoa(crypto.randomUUID());

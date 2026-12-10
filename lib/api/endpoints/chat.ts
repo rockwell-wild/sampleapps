@@ -15,6 +15,7 @@ import {
   updatePending,
   type PendingAction,
 } from "@/lib/chat/history";
+import { getTrace } from "@/lib/chat/trace-store";
 import type { ActionView, ChatStatus } from "@/lib/chat/types";
 import { POLICIES } from "@/lib/rate-limit/policies";
 import type { ApiLogEvent } from "@/lib/api/types";
@@ -76,6 +77,18 @@ export const chatClear = defineEndpoint({
   async run(ctx) {
     await clearHistory(ctx.store, ctx.sid);
     return json({ ok: true });
+  },
+});
+
+/** One of this session's run traces, for the run viewer. Another session's run is simply not found. */
+export const getChatRun = defineEndpoint({
+  name: "chat.getRun",
+  method: "GET",
+  path: "/api/v1/chat/runs/:id",
+  async run(ctx) {
+    const t = await getTrace(ctx.store, ctx.sid, ctx.params.id!);
+    if (!t) throw notFound("Run");
+    return json(t);
   },
 });
 

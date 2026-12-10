@@ -1,0 +1,152 @@
+[
+  {
+    "id": "non_usd-01",
+    "category": "non_usd",
+    "description": "A new customer in EUR: the account and the order are created in EUR.",
+    "tags": ["ashgrove", "eur"],
+    "email": "Hello,\n\nCompany: Lindqvist Verkstad\nIndustry: Manufacturing\nWe are a new customer.\nPlease quote in EUR.\n\nPlease quote:\n- 500 Ashgrove Assistant seats, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Lindqvist Verkstad",
+          "industry": "Manufacturing",
+          "customerType": "new",
+          "currencyHint": "EUR"
+        },
+        "lines": [
+          {
+            "product": "Ashgrove Assistant seats",
+            "qty": 500,
+            "termMonths": 12
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "EUR",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "ashgrove-assistant",
+            "qty": 500,
+            "termMonths": 12
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "non_usd-02",
+    "category": "non_usd",
+    "description": "A new customer in GBP with a one-time item.",
+    "tags": ["smoke", "gbp"],
+    "email": "Hello,\n\nCompany: Ashcombe Health Trust\nIndustry: Healthcare\nWe are a new customer.\nOur budget is in GBP.\n\nPlease quote:\n- 80 Marlowe Care Plan seats, 24 months\n- 1 Onboarding Workshop\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Ashcombe Health Trust",
+          "industry": "Healthcare",
+          "customerType": "new",
+          "currencyHint": "GBP"
+        },
+        "lines": [
+          {
+            "product": "Marlowe Care Plan seats",
+            "qty": 80,
+            "termMonths": 24
+          },
+          {
+            "product": "Onboarding Workshop",
+            "qty": 1
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "GBP",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "marlowe-care",
+            "qty": 80,
+            "termMonths": 24
+          },
+          {
+            "productId": "onboarding-workshop",
+            "qty": 1
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "non_usd-03",
+    "category": "non_usd",
+    "description": "A new customer in JPY, which has no minor units.",
+    "tags": ["ashgrove", "jpy"],
+    "email": "Hello,\n\nCompany: Kurobane Logistics KK\nIndustry: Logistics\nWe are a new customer.\nPricing in JPY, please.\n\nPlease quote:\n- 250 token blocks of the AI platform, Enterprise, Swift, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Kurobane Logistics KK",
+          "industry": "Logistics",
+          "customerType": "new",
+          "currencyHint": "JPY"
+        },
+        "lines": [
+          {
+            "product": "AI platform",
+            "qty": 250,
+            "termMonths": 12
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "JPY",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "ashgrove-ai-platform",
+            "qty": 250,
+            "termMonths": 12,
+            "selection": {
+              "edition": "enterprise",
+              "model": "swift"
+            }
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  }
+]

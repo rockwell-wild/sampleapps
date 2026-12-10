@@ -1,5 +1,8 @@
 import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
+import { ownVisitor } from "./visitor";
+
+ownVisitor(test);
 
 async function axe(page: Page) {
   const r = await new AxeBuilder({ page })
@@ -89,7 +92,7 @@ test.describe("assistant drawer", () => {
     });
     await page.goto("/quote-to-cash/catalog");
     await expect(page.getByRole("list", { name: "Products" }).getByRole("listitem")).toHaveCount(
-      17,
+      21,
     );
     expect(chatRequests).toEqual([]);
     await page.getByTestId("chat-toggle").click();

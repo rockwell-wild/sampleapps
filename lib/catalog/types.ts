@@ -57,6 +57,16 @@ export interface Product {
   kind: ProductKind;
   description: string;
   tags: string[];
+  /**
+   * Other names a buyer may use for this product ("copilot", "LLM"). Read only by catalog search
+   * (`searchProducts`); they never affect pricing or rules.
+   */
+  aliases?: string[];
+  /**
+   * The quantity is a usage commitment. Usage above it is a contract term (the `usageTerms` clause
+   * variable), billed at the then-current list rate; the pricing engine never prices overage.
+   */
+  usageCommitted?: boolean;
   unit: string;
   billing: "annual" | "one_time";
   /** USD minor units. Per unit per year (annual) or per unit (one_time). */

@@ -1,0 +1,158 @@
+[
+  {
+    "id": "target_total-01",
+    "category": "target_total",
+    "description": "A target total in USD: code finds the smallest discount the engine confirms reaches it.",
+    "tags": ["smoke", "ashgrove", "target"],
+    "email": "Hello,\n\nCompany: Underhill Retail Group\nIndustry: Retail\nWe are a new customer.\nCan the total come to {{target:0.9}} or less? That is our approved budget.\n\nPlease quote:\n- 300 Ashgrove Assistant seats, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Underhill Retail Group",
+          "industry": "Retail",
+          "customerType": "new",
+          "currencyHint": "USD"
+        },
+        "lines": [
+          {
+            "product": "Ashgrove Assistant seats",
+            "qty": 300,
+            "termMonths": 12
+          }
+        ],
+        "discount": "target_total",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "ashgrove-assistant",
+            "qty": 300,
+            "termMonths": 12
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": {
+        "discount": "target"
+      },
+      "tools": {
+        "required": ["build_quote_from_request", "propose_target_discount"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "target_total-02",
+    "category": "target_total",
+    "description": "A target total across two lines with tiers.",
+    "tags": ["target", "tiers"],
+    "email": "Hello,\n\nCompany: Bellweather Analytics\nIndustry: Software\nWe are already a customer.\nWe need the total to land at {{target:0.85}} all in.\n\nPlease quote:\n- 150 Pinecrest Analytics seats, 24 months\n- 10 Training Credits packs\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Bellweather Analytics",
+          "industry": "Software",
+          "customerType": "existing",
+          "currencyHint": "USD"
+        },
+        "lines": [
+          {
+            "product": "Pinecrest Analytics seats",
+            "qty": 150,
+            "termMonths": 24
+          },
+          {
+            "product": "Training Credits packs",
+            "qty": 10
+          }
+        ],
+        "discount": "target_total",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "existing",
+        "lines": [
+          {
+            "productId": "pinecrest-analytics",
+            "qty": 150,
+            "termMonths": 24
+          },
+          {
+            "productId": "training-credits",
+            "qty": 10
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": {
+        "discount": "target"
+      },
+      "tools": {
+        "required": ["build_quote_from_request", "propose_target_discount"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "target_total-03",
+    "category": "target_total",
+    "description": "A target total in EUR on an AI platform order.",
+    "tags": ["ashgrove", "target", "eur"],
+    "email": "Hello,\n\nCompany: Rhenfeld Maschinenbau AG\nIndustry: Manufacturing\nWe are a new customer.\nOur budget total is {{target:0.93}} for the whole order.\n\nPlease quote:\n- 400 token blocks of the AI platform, Enterprise, Balanced, 24 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Rhenfeld Maschinenbau AG",
+          "industry": "Manufacturing",
+          "customerType": "new",
+          "currencyHint": "EUR"
+        },
+        "lines": [
+          {
+            "product": "AI platform",
+            "qty": 400,
+            "termMonths": 24
+          }
+        ],
+        "discount": "target_total",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "EUR",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "ashgrove-ai-platform",
+            "qty": 400,
+            "termMonths": 24,
+            "selection": {
+              "edition": "enterprise",
+              "model": "balanced"
+            }
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": {
+        "discount": "target"
+      },
+      "tools": {
+        "required": ["build_quote_from_request", "propose_target_discount"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  }
+]

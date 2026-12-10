@@ -33,11 +33,20 @@ export interface AboutContent {
   diagram: Diagram;
   stack: Array<{ name: string; why: string }>;
   simplifications: string[];
+  /** Pages that show how the app is measured or explained further. */
+  links?: Array<{ label: string; href: string }>;
 }
 
 export const ABOUT: Record<AppId, AboutContent> = {
   q2c: {
     id: "q2c",
+    links: [
+      { label: "Deal desk evals: how the assistant is measured", href: "/quote-to-cash/evals" },
+      {
+        label: "Write-up: how the deal desk agent is built",
+        href: "/quote-to-cash/evals/write-up",
+      },
+    ],
     title: "Quote-to-Cash",
     purpose:
       "Quote-to-cash has been my professional world for ten years. This is not a copy of any product. It is a way to tell the story of what I solve for, and to show how I would explain it to a prospect or buyer: every screen is backed by an API, so you can see which data we can read and which actions we can take. Open the API calls panel while you click around.",
@@ -169,6 +178,7 @@ export const ABOUT: Record<AppId, AboutContent> = {
       "E-signature records a hash, a typed name and optionally a drawn mark, not a certified signature.",
       "Review invites are in-app only: they record the invite, show an email preview and a link, and never send email.",
       "Seed data is generated and fictional. Pricing is generic and not any vendor's schema.",
+      "Ashgrove, the AI platform line (token blocks, committed capacity, assistant seats, an evaluation sprint), is a fictional vendor built from the same pricing primitives. Usage above a token commitment is a contract term billed at list, not something the pricing engine computes.",
       "The assistant is capped in tokens, not dollars. Model prices (in the README) explain the cost of those caps and should be re-checked before relying on a dollar figure.",
     ],
   },

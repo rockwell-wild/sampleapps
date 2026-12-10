@@ -54,10 +54,16 @@ test("golden path walkthrough and stills", async ({ page }) => {
   await pause(page, 1200);
   await page.getByTestId("desk-viewer").scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(OUT, "desk-office.png") });
-  await bundle.getByRole("button", { name: /Add desk and 2 items to order/ }).click();
+  await bundle.getByRole("button", { name: /Add desk and 2 items to cart/ }).click();
   await expect(page.getByTestId("bundle-added")).toBeVisible();
   await pause(page);
-  await bundle.getByRole("link", { name: "Back to the order for pricing" }).click();
+  await page.getByTestId("order-rail").getByRole("link", { name: "Go to pricing sheet" }).click();
+  await page
+    .getByTestId("sheet-cart")
+    .getByRole("button", { name: "Add 3 items to the order" })
+    .click();
+  await expect(page.getByTestId("sheet-cart")).toHaveCount(0);
+  await page.getByRole("link", { name: "Back to order" }).click();
   await expect(page.getByTestId("deal-health")).toBeVisible();
   await pause(page);
   await page.getByTestId("deal-health").getByLabel("Discount on every line").fill("1500");

@@ -33,6 +33,14 @@ export const POLICIES = {
   chatIpDay: { limit: 40, windowSeconds: 86400 },
   /** Chatbot, per session, per 24h. */
   chatSessionDay: { limit: 30, windowSeconds: 86400 },
+  /** "Quote from email or RFP" paste mode, per session, per 24h. Each one is a larger model call. */
+  dealdeskPasteSession: { limit: 5, windowSeconds: 86400 },
+  /**
+   * The MCP server (/api/mcp), per IP, on top of apiIp. It makes no model calls, so these bound load,
+   * not cost: a connected agent lists tools and calls a few per question, well under either.
+   */
+  mcpIp: { limit: 60, windowSeconds: 60 },
+  mcpIpDay: { limit: 1000, windowSeconds: 86400 },
 } as const satisfies Record<string, Policy>;
 
 export type PolicyName = keyof typeof POLICIES;
@@ -41,5 +49,9 @@ export const BODY_LIMITS = {
   default: 64 * 1024,
   document: 256 * 1024,
   chat: 8 * 1024,
+  /** Paste mode: 8,000 characters, which can be up to 4 bytes each in UTF-8, plus JSON overhead. */
+  paste: 36 * 1024,
   cspReport: 32 * 1024,
+  /** One JSON-RPC message to the MCP server: the largest is a deal request with ten lines. */
+  mcp: 32 * 1024,
 } as const;

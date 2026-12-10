@@ -26,7 +26,13 @@ export const RULES: Record<string, Rule> = {
   "chat.history": null,
   "chat.clear": null,
   "chat.getAction": null,
+  // The visitor's own run traces, read back from their session like the history.
+  "chat.getRun": null,
   "chat.decideAction": null,
+  // A pasted deal request is a session-private draft, like a chat action. Building it into an order goes
+  // through the order endpoints, which check order:create and order:edit as usual.
+  "dealdesk.getRequest": null,
+  "dealdesk.reviseRequest": null,
 
   "accounts.list": "account:read",
   "accounts.get": "account:read",

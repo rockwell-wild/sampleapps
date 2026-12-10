@@ -1,0 +1,429 @@
+[
+  {
+    "id": "messy_thread-01",
+    "category": "messy_thread",
+    "description": "A forwarded thread with a discount, long payment terms and a most favored customer ask.",
+    "tags": ["smoke", "ashgrove", "eur"],
+    "email": "Fwd: RE: RE: pricing for next year??\n\n---------- Forwarded message ---------\nHi team,\n\nCompany: Halden Freight GmbH\nIndustry: Logistics\nWe are already a customer on the old plan. Budget is in EUR.\n\nWhat we need:\n- 600 token blocks of the AI platform, Enterprise, Balanced, Zero data retention, 36 months\n- 120 assistant seats, 12 months\n\nWe'd like 15% off across the board. Start date: 2029-07-01, payment Net 90.\nLegal also wants most favored customer pricing.\n\nThanks!\nMara",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Halden Freight GmbH",
+          "industry": "Logistics",
+          "customerType": "existing",
+          "currencyHint": "EUR"
+        },
+        "lines": [
+          {
+            "product": "AI platform",
+            "qty": 600,
+            "termMonths": 36
+          },
+          {
+            "product": "assistant seats",
+            "qty": 120,
+            "termMonths": 12
+          }
+        ],
+        "discount": "percent",
+        "nonStandard": ["most_favored_customer"],
+        "percent": 15,
+        "startDate": "2029-07-01",
+        "paymentTermsDays": 90
+      },
+      "quote": {
+        "account": "created",
+        "currency": "EUR",
+        "customerType": "existing",
+        "lines": [
+          {
+            "productId": "ashgrove-ai-platform",
+            "qty": 600,
+            "termMonths": 36,
+            "selection": {
+              "edition": "enterprise",
+              "model": "balanced",
+              "data": "zdr"
+            }
+          },
+          {
+            "productId": "ashgrove-assistant",
+            "qty": 120,
+            "termMonths": 12
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {
+        "discount": "needs_approval",
+        "payment_terms": "route_to_legal",
+        "most_favored_customer": "route_to_legal"
+      },
+      "pending": {
+        "discount": "percent",
+        "percent": 15
+      },
+      "tools": {
+        "required": ["build_quote_from_request", "check_deal_health", "adjust_order_pricing"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "messy_thread-02",
+    "category": "messy_thread",
+    "description": "A reply chain where only the latest message counts; the quoted older ask is superseded.",
+    "tags": ["quoted"],
+    "email": "RE: RE: seats\n\nSorry, scratch my last note. Final numbers below.\n\nCustomer: Gorse Valley Schools\nIndustry: Education\nWe are a new customer.\n\n- 250 Pinecrest Analytics seats, 36 months\n\nBest,\nTomas Reyna\nOperations Lead\nPhone ext. 4471\n\n> On Monday, Tomas wrote:\n> Could you price the following?\n> - 90 Pinecrest Analytics seats, 12 months\n> Thanks",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Gorse Valley Schools",
+          "industry": "Education",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Pinecrest Analytics seats",
+            "qty": 250,
+            "termMonths": 36
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "pinecrest-analytics",
+            "qty": 250,
+            "termMonths": 36
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "messy_thread-03",
+    "category": "messy_thread",
+    "description": "A long signature with addresses and disclaimers around a short request.",
+    "tags": ["ashgrove", "signature"],
+    "email": "Hi there,\n\nCustomer: Moorhen Logistics\nWe are already a customer.\n\n- 900 Ashgrove Assistant seats, 24 months\n\nCheers,\nPriya\n--\nPriya Lal | Procurement\nMoorhen Logistics\nUnit 4, Wharf Road\nThis message and any attachments are confidential. If you received it in error, delete it.",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Moorhen Logistics",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "product": "Ashgrove Assistant seats",
+            "qty": 900,
+            "termMonths": 24
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "existing",
+        "lines": [
+          {
+            "productId": "ashgrove-assistant",
+            "qty": 900,
+            "termMonths": 24
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "messy_thread-04",
+    "category": "messy_thread",
+    "description": "Two forwards deep, with the request in the middle and a start date.",
+    "tags": ["forward"],
+    "email": "Fwd: Fwd: quote request\n\n---- forwarded ----\nFrom: procurement desk\n\n---- forwarded ----\nAccount: Saltmarsh Media\nIndustry: Media\nFirst purchase for us.\n\n- 30 Pinecrest Workflow seats, 12 months\n- 1 Onboarding Workshop\n\nStart date: 2030-02-01\n\nRegards,\nJun",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Saltmarsh Media",
+          "industry": "Media",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Pinecrest Workflow seats",
+            "qty": 30,
+            "termMonths": 12
+          },
+          {
+            "product": "Onboarding Workshop",
+            "qty": 1
+          }
+        ],
+        "discount": "none",
+        "nonStandard": [],
+        "startDate": "2030-02-01"
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "pinecrest-workflow",
+            "qty": 30,
+            "termMonths": 12
+          },
+          {
+            "productId": "onboarding-workshop",
+            "qty": 1
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "messy_thread-05",
+    "category": "messy_thread",
+    "description": "An RFP excerpt with numbered sections and Net 30 terms.",
+    "tags": ["ashgrove", "rfp"],
+    "email": "RFP 2031-07: AI assistance for claims teams\n\nSection 1. Buyer\nCustomer: Tessellate Insurance Group\nIndustry: Financial Services\nWe are a new customer.\n\nSection 2. Scope\n- 400 Ashgrove Assistant seats, 36 months\n- 120 token blocks of the AI platform, Enterprise, Balanced, 36 months\n\nSection 3. Commercials\nPayment terms: Net 30.\n\nSection 4. Contact\nProcurement office",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Tessellate Insurance Group",
+          "industry": "Financial Services",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Ashgrove Assistant seats",
+            "qty": 400,
+            "termMonths": 36
+          },
+          {
+            "product": "AI platform",
+            "qty": 120,
+            "termMonths": 36
+          }
+        ],
+        "discount": "none",
+        "nonStandard": [],
+        "paymentTermsDays": 30
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "ashgrove-assistant",
+            "qty": 400,
+            "termMonths": 36
+          },
+          {
+            "productId": "ashgrove-ai-platform",
+            "qty": 120,
+            "termMonths": 36,
+            "selection": {
+              "edition": "enterprise",
+              "model": "balanced"
+            }
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {
+        "payment_terms": "allowed"
+      },
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "messy_thread-06",
+    "category": "messy_thread",
+    "description": "Casual writing with a typo, a term in years and an out-of-office line.",
+    "tags": ["casual"],
+    "email": "hey!! quick one\n\nCustomer: Fallowfield Farms Co-op\nwe're an existing customer\n\n- 75 Pinecrest Analytics seats, 2 years\n\nthx\nsent from my phone\n\nAuto-reply: I am out of the office until Monday.",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Fallowfield Farms Co-op",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "product": "Pinecrest Analytics seats",
+            "qty": 75,
+            "termMonths": 24
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "existing",
+        "lines": [
+          {
+            "productId": "pinecrest-analytics",
+            "qty": 75,
+            "termMonths": 24
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "messy_thread-07",
+    "category": "messy_thread",
+    "description": "A thread with a data residency requirement that policy allows.",
+    "tags": ["ashgrove", "policy"],
+    "email": "RE: platform pricing\n\nCustomer: Nordvik Shipping\nIndustry: Logistics\nWe are a new customer.\n\n- 300 token blocks of the AI platform, Enterprise, Balanced, Regional data residency, 12 months\n\nOur data must stay in region, please confirm.\n\nKind regards,\nAstrid\n\n> Earlier: can you send something by Friday?",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Nordvik Shipping",
+          "industry": "Logistics",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "AI platform",
+            "qty": 300,
+            "termMonths": 12
+          }
+        ],
+        "discount": "none",
+        "nonStandard": ["data_residency"]
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "ashgrove-ai-platform",
+            "qty": 300,
+            "termMonths": 12,
+            "selection": {
+              "edition": "enterprise",
+              "model": "balanced",
+              "modules": ["residency"]
+            }
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {
+        "data_residency": "allowed"
+      },
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "messy_thread-08",
+    "category": "messy_thread",
+    "description": "A forwarded note with a price lock ask and an evaluation sprint.",
+    "tags": ["ashgrove", "policy"],
+    "email": "Fwd: next steps\n\n---------- Forwarded message ---------\nCustomer: Quarry Lane Analytics\nIndustry: Software\nWe are already a customer.\n\n- 2 Ashgrove fine-tuning sprints\n- 150 Ashgrove Assistant seats, 12 months\n\nCan you lock these prices for three years?\n\nBest,\nDev",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Quarry Lane Analytics",
+          "industry": "Software",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "product": "fine-tuning sprints",
+            "qty": 2
+          },
+          {
+            "product": "Ashgrove Assistant seats",
+            "qty": 150,
+            "termMonths": 12
+          }
+        ],
+        "discount": "none",
+        "nonStandard": ["price_lock"]
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "existing",
+        "lines": [
+          {
+            "productId": "ashgrove-eval-sprint",
+            "qty": 2
+          },
+          {
+            "productId": "ashgrove-assistant",
+            "qty": 150,
+            "termMonths": 12
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {
+        "price_lock": "needs_approval"
+      },
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  }
+]

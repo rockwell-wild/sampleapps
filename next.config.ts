@@ -68,6 +68,15 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // The public evals pages read the committed results and scenarios from disk at request time.
+  outputFileTracingIncludes: {
+    "/quote-to-cash/evals/**": [
+      "./evals/results/latest.json",
+      "./evals/results/traces/**/*.json",
+      "./evals/scenarios/*.json",
+      "./docs/deal-desk-agent.md",
+    ],
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -11,7 +11,8 @@ const GROUPS: Record<string, { words: RegExp; tools: string[] }> = {
     tools: ["create_account", "get_account", "update_account"],
   },
   catalog: {
-    words: /\b(catalog|products?|pric\w*|quote|seats?|licen[cs]es?|discounts?|configure|tiers?)\b/i,
+    words:
+      /\b(catalog|products?|pric\w*|quote|seats?|licen[cs]es?|discounts?|configure|tiers?|ai|llms?|tokens?|models?|copilots?|inference|capacity|fine-?tun\w*|evals?)\b/i,
     tools: ["search_catalog", "get_product", "configure_product", "price_line"],
   },
   order: {
@@ -53,7 +54,20 @@ const GROUPS: Record<string, { words: RegExp; tools: string[] }> = {
   explain: {
     words:
       /\b(why|explain\w*|price[- ]trace|trace|priced at|how (?:was|is|did)\b[^.?!]{0,40}\b(?:priced|calculated|computed)|breakdown|where does)\b/i,
-    tools: ["get_order", "get_product"],
+    tools: ["get_order", "get_product", "explain_line_price"],
+  },
+  /** Paste mode: a reviewed deal request is built into a quote. */
+  dealdesk: {
+    words:
+      /\b(deal requests?|dr_[a-z0-9]{8}|quote from (?:an? |the )?(?:email|rfp)|rfp|target (?:total|price)|build (?:a |the )?quote)\b/i,
+    tools: [
+      "build_quote_from_request",
+      "propose_target_discount",
+      "check_deal_health",
+      "adjust_order_pricing",
+      "explain_line_price",
+      "get_order",
+    ],
   },
   tasks: {
     words: /\b(tasks?|to-?do|remind\w*|due|follow-?ups?|deadlines?)\b/i,
@@ -99,6 +113,9 @@ export const KEYWORD_ONLY = [
   "add_object_record",
   "change_owner",
   "arrange_order_lines",
+  "build_quote_from_request",
+  "propose_target_discount",
+  "explain_line_price",
 ];
 
 /** Always available and small. */

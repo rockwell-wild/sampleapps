@@ -58,6 +58,15 @@ export interface TemplateInput {
   terms?: string[];
 }
 
+/** The overage term for products sold as a usage commitment. Overage is a contract term, never priced. */
+export const USAGE_OVERAGE_TERMS =
+  "For products sold as a usage commitment, usage above the committed quantity is billed monthly in arrears at Provider's then-current list rate. Overage is not priced in any Order Form, and Order Form discounts do not apply to it.";
+export const NO_USAGE_TERMS = "The fees in this Order Form are not based on usage.";
+
+/** Whether any line is a usage commitment (see `Product.usageCommitted`). */
+export const hasUsageCommitment = (lines: readonly OrderLine[]): boolean =>
+  lines.some((l) => getProduct(l.productId)?.usageCommitted === true);
+
 /** Variables available to the clause library, derived only from the account and order. */
 export function contractVariables({
   account,
@@ -76,6 +85,7 @@ export function contractVariables({
     governingLaw: resolveGoverningLaw(),
     liabilityCap: `Each party's total liability arising out of this Agreement is limited to the fees paid or payable under the applicable Order Form in the twelve (12) months before the claim (for the current Order Form, a total of ${formatMoney(net, order.currency)} in net fees).`,
     orderNumber: order.number,
+    usageTerms: hasUsageCommitment(order.lines) ? USAGE_OVERAGE_TERMS : NO_USAGE_TERMS,
   };
 }
 

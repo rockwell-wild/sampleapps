@@ -16,6 +16,7 @@ import type { ScheduleRow } from "@/lib/pricing/types";
 import { buildWaterfall, type WaterfallRow } from "@/lib/pricing/waterfall";
 import type { TraceStep } from "@/lib/pricing/types";
 import { useQtcUi } from "@/lib/q2c/store";
+import { EFFECTIVE_NET_NOTE, explainStep } from "@/lib/q2c/price-notes";
 
 /** Display-only conversion for chart geometry; all real math stays in integer minor units. */
 const toMajor = (minor: number, c: Currency) => minor / 10 ** EXPONENT[c];
@@ -27,6 +28,12 @@ const compact = (minor: number, c: Currency) =>
 export function WaterfallChart({ steps, currency }: { steps: TraceStep[]; currency: Currency }) {
   const showMargin = useQtcUi((s) => s.showMargin);
   const rows = buildWaterfall(steps);
+  // Each bar's step, for its reason and what drives it. The effective-net bar has no step of its own.
+  const stepOf = (key: string) => steps.find((s) => s.id === key);
+  const noteOf = (key: string) => {
+    const s = stepOf(key);
+    return s ? explainStep(s) : EFFECTIVE_NET_NOTE;
+  };
   const data = rows.map((r) => ({
     ...r,
     base: toMajor(r.base, currency),
@@ -72,6 +79,9 @@ export function WaterfallChart({ steps, currency }: { steps: TraceStep[]; curren
                     </div>
                     <div>Running: {formatMoney(orig.runningMinor, currency)}</div>
                     {showMargin ? <div>Margin: {formatBps(orig.marginBps)}</div> : null}
+                    {stepOf(orig.key)?.reason ? (
+                      <div className="mt-1 max-w-64">{stepOf(orig.key)!.reason}</div>
+                    ) : null}
                   </div>
                 );
               }}
@@ -96,9 +106,38 @@ export function WaterfallChart({ steps, currency }: { steps: TraceStep[]; curren
         </ResponsiveContainer>
       </div>
       <figcaption className="mt-2 text-xs text-muted-foreground">
-        Blue bars are totals, green adds, red discounts. The table below lists every step with its
-        reason.
+        Blue bars are totals, green adds, red discounts. Each bar is explained below; the trace
+        table lists every step, including the ones that did not apply.
       </figcaption>
+      <ol
+        className="mt-4 grid gap-3 text-sm"
+        data-testid="waterfall-notes"
+        aria-label="What moved the price"
+      >
+        {rows.map((r) => {
+          const s = stepOf(r.key);
+          const tone = r.total
+            ? "bg-[var(--chart-total)]"
+            : r.up
+              ? "bg-[var(--chart-up)]"
+              : "bg-[var(--chart-down)]";
+          return (
+            <li key={r.key} className="grid grid-cols-[0.75rem_minmax(0,1fr)_auto] gap-x-3">
+              <span aria-hidden className={`mt-1.5 size-3 rounded-sm ${tone}`} />
+              <span className="min-w-0">
+                <span className="block font-medium">{r.label}</span>
+                {s?.reason && s.kind !== "net" ? <span className="block">{s.reason}</span> : null}
+                <span className="block text-xs text-muted-foreground">{noteOf(r.key)}</span>
+              </span>
+              <span className="tabular-nums">
+                {r.total
+                  ? formatMoney(r.valueMinor, currency)
+                  : `${r.valueMinor < 0 ? "-" : "+"}${formatMoney(Math.abs(r.valueMinor), currency)}`}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
     </figure>
   );
 }
