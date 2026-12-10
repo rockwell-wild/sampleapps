@@ -315,14 +315,19 @@ test.describe("3D desk configurator", () => {
     await expect(canvas).toHaveAttribute("data-light", "1.00", { timeout: 8000 });
 
     // off: goes down through intermediate values, not a snap
-    const seen = new Set<string>();
+    // record every value the attribute takes on the way down, not samples at fixed intervals
+    await canvas.evaluate((el) => {
+      const seen: string[] = [];
+      (window as unknown as { __light: string[] }).__light = seen;
+      new MutationObserver(() => seen.push(el.getAttribute("data-light") ?? "")).observe(el, {
+        attributes: true,
+        attributeFilter: ["data-light"],
+      });
+    });
     await page.getByRole("button", { name: "Light off" }).click();
-    for (let i = 0; i < 40; i++) {
-      seen.add((await canvas.getAttribute("data-light")) ?? "");
-      await page.waitForTimeout(20);
-    }
     await expect(canvas).toHaveAttribute("data-light", "0.00");
-    expect([...seen].some((v) => Number(v) > 0.02 && Number(v) < 0.98)).toBe(true);
+    const seen = await page.evaluate(() => (window as unknown as { __light: string[] }).__light);
+    expect(seen.some((v) => Number(v) > 0.02 && Number(v) < 0.98)).toBe(true);
 
     // on again, and the model description follows
     await page.getByRole("button", { name: "Light on" }).click();
