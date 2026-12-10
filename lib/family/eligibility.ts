@@ -163,10 +163,8 @@ export function relationIssue(
   }
   const byDates = datesIssue(person, cand, kind, pedigree);
   if (byDates) return byDates;
-  if (kind === "child" && opts.otherParentId && t.people[opts.otherParentId]) {
-    const other = t.people[opts.otherParentId];
-    return datesIssue(other, cand, "child", pedigree);
-  }
+  const other = kind === "child" && opts.otherParentId ? t.people[opts.otherParentId] : undefined;
+  if (other) return datesIssue(other, cand, "child", pedigree);
   return null;
 }
 

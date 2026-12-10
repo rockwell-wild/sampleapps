@@ -125,7 +125,7 @@ describe("the generator", () => {
             generateAccountFields(seed, { country }),
             generateAccountFields(seed, { country, name }),
           ]) {
-            const domain = f.billingContact.email.split("@")[1];
+            const domain = f.billingContact.email.split("@")[1] ?? "";
             expect(domain.endsWith(".example")).toBe(true);
             expect(domain).toBe(accountDomain(f.name));
           }
