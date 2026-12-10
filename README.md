@@ -53,7 +53,7 @@ Around that spine:
 - **Assistant.** `build_desk_setup` adds a desk with the optional chair and mat in one batch and `check_deal_health` reads the margin and approval path. Neither signs, discounts or amends; those stay confirmation cards.
 - **Assistant on reports and objects.** Ask for "closed won by industry" or "orders by stage as a matrix" and the assistant builds the report from a compact spec (source, groupings, measures, filters), runs it through the same validation and engine as the builder, shows the totals and top groups, and saves it or pins it to a dashboard on request. It can also create a custom object and add records to it. Neither path creates anything outside the per-session caps.
 
-Paths are relative to the live site, <https://sampleapps.vercel.app>, or to `http://localhost:3000` when running locally. The **Guided tour** at `/tour` walks the same ground in under ten minutes, and the assistant (top bar) calls the same API handlers the UI does, which the API panel shows live.
+Paths are relative to the live site, <https://sampleapps.vercel.app>, or to `http://localhost:3000` when running locally. The **Guided tour** at `/tour` walks the same ground in under ten minutes, and the assistant (top bar) calls the same API handlers the UI does, which the API panel shows live. The API is described in OpenAPI 3.1 at `/openapi.json`, generated from the same schemas the handlers validate with.
 
 ## Local setup
 

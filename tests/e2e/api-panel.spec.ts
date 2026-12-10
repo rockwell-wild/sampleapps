@@ -65,6 +65,24 @@ test.describe("API call panel", () => {
     await expect(tab(page)).toBeVisible();
   });
 
+  test("links the OpenAPI description, which is served and describes the API", async ({
+    page,
+    request,
+  }) => {
+    await withCalls(page);
+    const link = panel(page).getByTestId("api-openapi");
+    await expect(link).toHaveAttribute("href", "/openapi.json");
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAccessibleName("OpenAPI description (opens in a new tab)");
+    const res = await request.get("/openapi.json");
+    expect(res.status()).toBe(200);
+    expect(res.headers()["content-type"]).toContain("application/json");
+    expect(res.headers()["content-security-policy"]).toContain("default-src 'self'");
+    const spec = await res.json();
+    expect(spec.openapi).toBe("3.1.0");
+    expect(spec.paths["/api/v1/orders/{id}"].get.operationId).toBe("orders.get");
+  });
+
   test("logs every UI call with method, path, status, latency, source and request id", async ({
     page,
   }) => {
