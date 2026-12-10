@@ -131,16 +131,16 @@ export function resolveOptions(product: Product, hints: string[]): OptionResult 
       notes.push(`Started from the ${preset.label} build.`);
       continue;
     }
-    const hits = cfg.attributes.flatMap((a) =>
-      a.options
-        .filter(
-          (o) =>
-            norm(o.label) === norm(h) ||
-            hasPhrase(h, o.label) ||
-            (norm(h).length >= 4 && hasPhrase(o.label, h)),
-        )
-        .map((o) => ({ a, o })),
-    );
+    // Most specific match first: "Large" is the Large tier, not also "Extra large".
+    const all = cfg.attributes.flatMap((a) => a.options.map((o) => ({ a, o })));
+    const tiers = [
+      ({ o }: (typeof all)[number]) => norm(o.label) === norm(h),
+      ({ o }: (typeof all)[number]) =>
+        norm(h).length >= 3 && norm(o.label).startsWith(`${norm(h)} `),
+      ({ o }: (typeof all)[number]) =>
+        hasPhrase(h, o.label) || (norm(h).length >= 4 && hasPhrase(o.label, h)),
+    ];
+    const hits = tiers.map((t) => all.filter(t)).find((xs) => xs.length > 0) ?? [];
     if (hits.length !== 1) {
       unmatched.push(h);
       continue;

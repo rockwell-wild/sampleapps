@@ -1,4 +1,5 @@
 import { PAYMENT_TERMS } from "@/lib/accounts/schema";
+import { APPROVAL_REVIEW_DISCOUNT_BPS } from "@/lib/contracts/approval-rule";
 import { MAX_MANUAL_DISCOUNT_BPS } from "@/lib/pricing/types";
 import type { DealRequest, NonstandardCategory } from "./request";
 
@@ -117,11 +118,15 @@ export function policyFor(r: DealRequest, today: string): PolicyResult[] {
             decision: "refuse" as const,
             reason: `The most a negotiated discount can be is ${MAX_MANUAL_DISCOUNT_BPS / 100}%.`,
           }
-        : {
-            decision: "needs_approval" as const,
-            reason:
-              "A discount is proposed for the visitor to confirm; check_deal_health shows which approvals it triggers.",
-          }),
+        : d.percent * 100 < APPROVAL_REVIEW_DISCOUNT_BPS
+          ? {
+              decision: "allowed" as const,
+              reason: `Below ${APPROVAL_REVIEW_DISCOUNT_BPS / 100}%, a discount needs only the visitor's confirmation.`,
+            }
+          : {
+              decision: "needs_approval" as const,
+              reason: `At ${APPROVAL_REVIEW_DISCOUNT_BPS / 100}% or more a discount is reviewed before a contract; check_deal_health shows which approvals it triggers.`,
+            }),
     });
   return out;
 }

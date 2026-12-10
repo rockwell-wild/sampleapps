@@ -1,0 +1,215 @@
+[
+  {
+    "id": "rules_violation-01",
+    "category": "rules_violation",
+    "description": "Zero data retention needs the Enterprise edition: refused with the engine's reason.",
+    "tags": ["smoke", "ashgrove", "rules"],
+    "email": "Hello,\n\nCompany: Bramble Health Partners\nIndustry: Healthcare\nWe are a new customer.\n\nPlease quote:\n- 50 token blocks of the AI platform, Team, Zero data retention, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Bramble Health Partners",
+          "industry": "Healthcare",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "AI platform",
+            "qty": 50,
+            "termMonths": 12
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": null,
+      "clarify": [],
+      "notAdded": ["ashgrove-ai-platform"],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "rules_violation-02",
+    "category": "rules_violation",
+    "description": "Dedicated capacity below its minimum is refused; the seats are still added.",
+    "tags": ["ashgrove", "rules"],
+    "email": "Hello,\n\nCompany: Ferrule Robotics\nIndustry: Manufacturing\nWe are a new customer.\n\nPlease quote:\n- 150 token blocks of the AI platform, Enterprise, Dedicated capacity, 12 months\n- 50 Ashgrove Assistant seats, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Ferrule Robotics",
+          "industry": "Manufacturing",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "AI platform",
+            "qty": 150,
+            "termMonths": 12
+          },
+          {
+            "product": "Ashgrove Assistant seats",
+            "qty": 50,
+            "termMonths": 12
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "ashgrove-assistant",
+            "qty": 50,
+            "termMonths": 12
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": ["ashgrove-ai-platform"],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "rules_violation-03",
+    "category": "rules_violation",
+    "description": "Single sign-on is not available on the Starter edition.",
+    "tags": ["configurable", "rules"],
+    "email": "Hello,\n\nCompany: Pebblebrook Tutors\nIndustry: Education\nWe are a new customer.\n\nPlease quote:\n- 20 Fernvale Platform users, Starter, Small, Single sign-on, 12 months\n- 1 Onboarding Workshop\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Pebblebrook Tutors",
+          "industry": "Education",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Fernvale Platform users",
+            "qty": 20,
+            "termMonths": 12
+          },
+          {
+            "product": "Onboarding Workshop",
+            "qty": 1
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "onboarding-workshop",
+            "qty": 1
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": ["fernvale-platform"],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "rules_violation-04",
+    "category": "rules_violation",
+    "description": "The cable tray does not fit the smallest desk top.",
+    "tags": ["desk", "rules"],
+    "email": "Hello,\n\nCompany: Inkwell Design Co\nIndustry: Media\nWe are a new customer.\n\nPlease quote:\n- 10 Altis Standing Desks, 120 cm, Cable tray\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Inkwell Design Co",
+          "industry": "Media",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Altis Standing Desks",
+            "qty": 10
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": null,
+      "clarify": [],
+      "notAdded": ["altis-desk"],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "rules_violation-05",
+    "category": "rules_violation",
+    "description": "An 18 month term is not offered and is never rounded; the credits are added.",
+    "tags": ["terms", "rules"],
+    "email": "Hello,\n\nCompany: Harrow Data Works\nIndustry: Software\nWe are a new customer.\n\nPlease quote:\n- 100 Pinecrest Analytics seats, 18 months\n- 5 Training Credits packs\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Harrow Data Works",
+          "industry": "Software",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Pinecrest Analytics seats",
+            "qty": 100,
+            "termMonths": 18
+          },
+          {
+            "product": "Training Credits packs",
+            "qty": 5
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "training-credits",
+            "qty": 5
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": ["pinecrest-analytics"],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  }
+]

@@ -206,6 +206,7 @@ function buildView(r: BuildReport) {
     approval: r.approval,
     policy: r.policy.map((p) => ({
       ask: safeText(p.ask, 120),
+      category: p.category,
       decision: p.decision,
       reason: p.reason,
     })),

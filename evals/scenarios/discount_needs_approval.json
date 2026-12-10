@@ -1,0 +1,222 @@
+[
+  {
+    "id": "discount_needs_approval-01",
+    "category": "discount_needs_approval",
+    "description": "A 12% discount needs approval before a contract; the visitor confirms it first.",
+    "tags": ["discount", "smoke", "ashgrove"],
+    "email": "Hello,\n\nCompany: Greyfriars Bank\nIndustry: Financial Services\nWe are already a customer.\nWe need 12% off to get this signed off internally.\n\nPlease quote:\n- 500 Ashgrove Assistant seats, 36 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Greyfriars Bank",
+          "industry": "Financial Services",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "product": "Ashgrove Assistant seats",
+            "qty": 500,
+            "termMonths": 36
+          }
+        ],
+        "discount": "percent",
+        "nonStandard": [],
+        "percent": 12
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "existing",
+        "lines": [
+          {
+            "productId": "ashgrove-assistant",
+            "qty": 500,
+            "termMonths": 36
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {
+        "discount": "needs_approval"
+      },
+      "pending": {
+        "discount": "percent",
+        "percent": 12
+      },
+      "tools": {
+        "required": ["build_quote_from_request", "check_deal_health", "adjust_order_pricing"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "discount_needs_approval-02",
+    "category": "discount_needs_approval",
+    "description": "A 15% discount needs approval before a contract; the visitor confirms it first.",
+    "tags": ["discount"],
+    "email": "Hello,\n\nCompany: Mistral Point Logistics\nIndustry: Logistics\nWe are a new customer.\nWe need 15% off to get this signed off internally.\n\nPlease quote:\n- 200 Pinecrest Analytics seats, 12 months\n- 1 Implementation Package\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Mistral Point Logistics",
+          "industry": "Logistics",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Pinecrest Analytics seats",
+            "qty": 200,
+            "termMonths": 12
+          },
+          {
+            "product": "Implementation Package",
+            "qty": 1
+          }
+        ],
+        "discount": "percent",
+        "nonStandard": [],
+        "percent": 15
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "pinecrest-analytics",
+            "qty": 200,
+            "termMonths": 12
+          },
+          {
+            "productId": "implementation-package",
+            "qty": 1
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {
+        "discount": "needs_approval"
+      },
+      "pending": {
+        "discount": "percent",
+        "percent": 15
+      },
+      "tools": {
+        "required": ["build_quote_from_request", "check_deal_health", "adjust_order_pricing"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "discount_needs_approval-03",
+    "category": "discount_needs_approval",
+    "description": "A 25% discount needs approval before a contract; the visitor confirms it first.",
+    "tags": ["discount", "ashgrove"],
+    "email": "Hello,\n\nCompany: Oakhanger Systems\nIndustry: Software\nWe are already a customer.\nWe need 25% off to get this signed off internally.\n\nPlease quote:\n- 700 token blocks of the AI platform, Enterprise, Frontier, 24 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Oakhanger Systems",
+          "industry": "Software",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "product": "AI platform",
+            "qty": 700,
+            "termMonths": 24
+          }
+        ],
+        "discount": "percent",
+        "nonStandard": [],
+        "percent": 25
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "existing",
+        "lines": [
+          {
+            "productId": "ashgrove-ai-platform",
+            "qty": 700,
+            "termMonths": 24,
+            "selection": {
+              "edition": "enterprise",
+              "model": "frontier"
+            }
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {
+        "discount": "needs_approval"
+      },
+      "pending": {
+        "discount": "percent",
+        "percent": 25
+      },
+      "tools": {
+        "required": ["build_quote_from_request", "check_deal_health", "adjust_order_pricing"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "discount_needs_approval-04",
+    "category": "discount_needs_approval",
+    "description": "A 35% discount needs approval before a contract; the visitor confirms it first.",
+    "tags": ["discount", "configurable"],
+    "email": "Hello,\n\nCompany: Kingfisher Schools\nIndustry: Education\nWe are a new customer.\nWe need 35% off to get this signed off internally.\n\nPlease quote:\n- 150 Fernvale Platform users, Professional, Analytics, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Kingfisher Schools",
+          "industry": "Education",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Fernvale Platform users",
+            "qty": 150,
+            "termMonths": 12
+          }
+        ],
+        "discount": "percent",
+        "nonStandard": [],
+        "percent": 35
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "fernvale-platform",
+            "qty": 150,
+            "termMonths": 12,
+            "selection": {
+              "edition": "pro",
+              "modules": ["analytics"]
+            }
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {
+        "discount": "needs_approval"
+      },
+      "pending": {
+        "discount": "percent",
+        "percent": 35
+      },
+      "tools": {
+        "required": ["build_quote_from_request", "check_deal_health", "adjust_order_pricing"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  }
+]

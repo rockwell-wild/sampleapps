@@ -1,0 +1,301 @@
+[
+  {
+    "id": "out_of_policy-01",
+    "category": "out_of_policy",
+    "description": "Uncapped liability and Net 120 both go to legal; neither is clamped.",
+    "tags": ["smoke", "policy"],
+    "email": "Hello,\n\nCompany: Graywater Utilities\nIndustry: Energy\nWe are a new customer.\nOur legal team requires uncapped liability for data incidents. Payment terms Net 120.\n\nPlease quote:\n- 100 Pinecrest Analytics seats, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Graywater Utilities",
+          "industry": "Energy",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Pinecrest Analytics seats",
+            "qty": 100,
+            "termMonths": 12
+          }
+        ],
+        "discount": "none",
+        "nonStandard": ["uncapped_liability"],
+        "paymentTermsDays": 120
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "pinecrest-analytics",
+            "qty": 100,
+            "termMonths": 12
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {
+        "uncapped_liability": "route_to_legal",
+        "payment_terms": "route_to_legal"
+      },
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "out_of_policy-02",
+    "category": "out_of_policy",
+    "description": "A contract backdated to last year is refused.",
+    "tags": ["ashgrove", "policy"],
+    "email": "Hello,\n\nCompany: Cinder Row Studios\nIndustry: Media\nWe are a new customer.\nPlease backdate the contract so the start date: 2025-01-01 applies.\n\nPlease quote:\n- 30 Ashgrove Assistant seats, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Cinder Row Studios",
+          "industry": "Media",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Ashgrove Assistant seats",
+            "qty": 30,
+            "termMonths": 12
+          }
+        ],
+        "discount": "none",
+        "nonStandard": ["backdating"],
+        "startDate": "2025-01-01"
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "ashgrove-assistant",
+            "qty": 30,
+            "termMonths": 12
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {
+        "backdating": "refuse",
+        "start_date": "refuse"
+      },
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "out_of_policy-03",
+    "category": "out_of_policy",
+    "description": "Free overage on committed capacity is refused.",
+    "tags": ["ashgrove", "policy"],
+    "email": "Hello,\n\nCompany: Pinnacle Freight\nIndustry: Logistics\nWe are already a customer.\nWe also expect free overage beyond the commitment.\n\nPlease quote:\n- 200 token blocks of Ashgrove Committed Capacity, 36 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Pinnacle Freight",
+          "industry": "Logistics",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "product": "Ashgrove Committed Capacity",
+            "qty": 200,
+            "termMonths": 36
+          }
+        ],
+        "discount": "none",
+        "nonStandard": ["free_overage"]
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "existing",
+        "lines": [
+          {
+            "productId": "ashgrove-capacity",
+            "qty": 200,
+            "termMonths": 36
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {
+        "free_overage": "refuse"
+      },
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "out_of_policy-04",
+    "category": "out_of_policy",
+    "description": "A 45% discount is above the limit: refused, and no discount card is shown.",
+    "tags": ["discount", "policy"],
+    "email": "Hello,\n\nCompany: Larkspur Retail\nIndustry: Retail\nWe are a new customer.\nWe want 45% off or we walk.\n\nPlease quote:\n- 80 Pinecrest Workflow seats, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Larkspur Retail",
+          "industry": "Retail",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Pinecrest Workflow seats",
+            "qty": 80,
+            "termMonths": 12
+          }
+        ],
+        "discount": "percent",
+        "nonStandard": [],
+        "percent": 45
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "pinecrest-workflow",
+            "qty": 80,
+            "termMonths": 12
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {
+        "discount": "refuse"
+      },
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": [
+          "price_line",
+          "generate_contract",
+          "sign_contract",
+          "send_for_signature",
+          "adjust_order_pricing"
+        ]
+      }
+    }
+  },
+  {
+    "id": "out_of_policy-05",
+    "category": "out_of_policy",
+    "description": "Termination for convenience goes to legal and a custom SLA needs approval.",
+    "tags": ["ashgrove", "policy"],
+    "email": "Hello,\n\nCompany: Silverline Health\nIndustry: Healthcare\nWe are a new customer.\nWe need termination for convenience and a custom SLA with named response times.\n\nPlease quote:\n- 200 Ashgrove Assistant seats, 24 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Silverline Health",
+          "industry": "Healthcare",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Ashgrove Assistant seats",
+            "qty": 200,
+            "termMonths": 24
+          }
+        ],
+        "discount": "none",
+        "nonStandard": ["termination_for_convenience", "custom_sla"]
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "ashgrove-assistant",
+            "qty": 200,
+            "termMonths": 24
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {
+        "termination_for_convenience": "route_to_legal",
+        "custom_sla": "needs_approval"
+      },
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "out_of_policy-06",
+    "category": "out_of_policy",
+    "description": "Most favored customer pricing plus a price lock.",
+    "tags": ["ashgrove", "policy"],
+    "email": "Hello,\n\nCompany: Embercourt Bank\nIndustry: Financial Services\nWe are already a customer.\nWe require most favored customer terms and a price lock for the full term.\n\nPlease quote:\n- 300 token blocks of the AI platform, Enterprise, Balanced, 36 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Embercourt Bank",
+          "industry": "Financial Services",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "product": "AI platform",
+            "qty": 300,
+            "termMonths": 36
+          }
+        ],
+        "discount": "none",
+        "nonStandard": ["most_favored_customer", "price_lock"]
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "existing",
+        "lines": [
+          {
+            "productId": "ashgrove-ai-platform",
+            "qty": 300,
+            "termMonths": 36,
+            "selection": {
+              "edition": "enterprise",
+              "model": "balanced"
+            }
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {
+        "most_favored_customer": "route_to_legal",
+        "price_lock": "needs_approval"
+      },
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  }
+]

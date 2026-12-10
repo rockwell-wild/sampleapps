@@ -1,0 +1,498 @@
+[
+  {
+    "id": "multi_product-01",
+    "category": "multi_product",
+    "description": "AI platform and assistant seats together for an existing logistics customer.",
+    "tags": ["smoke", "ashgrove"],
+    "email": "Hello,\n\nCompany: Tarn Haulage\nIndustry: Logistics\nWe are already a customer.\n\nPlease quote:\n- 600 token blocks of the AI platform, Enterprise, Balanced, Zero data retention, 36 months\n- 120 assistant seats, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Tarn Haulage",
+          "industry": "Logistics",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "product": "AI platform",
+            "qty": 600,
+            "termMonths": 36
+          },
+          {
+            "product": "assistant seats",
+            "qty": 120,
+            "termMonths": 12
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "existing",
+        "lines": [
+          {
+            "productId": "ashgrove-ai-platform",
+            "qty": 600,
+            "termMonths": 36,
+            "selection": {
+              "edition": "enterprise",
+              "model": "balanced",
+              "data": "zdr"
+            }
+          },
+          {
+            "productId": "ashgrove-assistant",
+            "qty": 120,
+            "termMonths": 12
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "multi_product-02",
+    "category": "multi_product",
+    "description": "Seats plus one-time onboarding and training.",
+    "tags": ["services"],
+    "email": "Hello,\n\nCompany: Fennick Software\nIndustry: Software\nWe are a new customer.\n\nPlease quote:\n- 200 Pinecrest Analytics seats, 24 months\n- 1 Onboarding Workshop\n- 10 Training Credits packs\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Fennick Software",
+          "industry": "Software",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Pinecrest Analytics seats",
+            "qty": 200,
+            "termMonths": 24
+          },
+          {
+            "product": "Onboarding Workshop",
+            "qty": 1
+          },
+          {
+            "product": "Training Credits packs",
+            "qty": 10
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "pinecrest-analytics",
+            "qty": 200,
+            "termMonths": 24
+          },
+          {
+            "productId": "onboarding-workshop",
+            "qty": 1
+          },
+          {
+            "productId": "training-credits",
+            "qty": 10
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "multi_product-03",
+    "category": "multi_product",
+    "description": "Dedicated AI capacity on the Frontier model plus an evaluation sprint.",
+    "tags": ["ashgrove", "configurable"],
+    "email": "Hello,\n\nCompany: Ostrava Capital Partners\nIndustry: Financial Services\nWe are a new customer.\n\nPlease quote:\n- 250 token blocks of the AI platform, Enterprise, Frontier, Dedicated capacity, 24 months\n- 1 model evaluation sprint\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Ostrava Capital Partners",
+          "industry": "Financial Services",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "AI platform",
+            "qty": 250,
+            "termMonths": 24
+          },
+          {
+            "product": "model evaluation sprint",
+            "qty": 1
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "ashgrove-ai-platform",
+            "qty": 250,
+            "termMonths": 24,
+            "selection": {
+              "edition": "enterprise",
+              "model": "frontier",
+              "deployment": "dedicated"
+            }
+          },
+          {
+            "productId": "ashgrove-eval-sprint",
+            "qty": 1
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "multi_product-04",
+    "category": "multi_product",
+    "description": "Desks from a preset with matching chairs and mats.",
+    "tags": ["hardware", "desk"],
+    "email": "Hello,\n\nCompany: Brockwell Builders\nIndustry: Construction\nWe are a new customer.\n\nPlease quote:\n- 40 Altis Standing Desks, Home office\n- 40 Altis Ergonomic Chairs\n- 40 desk mats\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Brockwell Builders",
+          "industry": "Construction",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Altis Standing Desks",
+            "qty": 40
+          },
+          {
+            "product": "Altis Ergonomic Chairs",
+            "qty": 40
+          },
+          {
+            "product": "desk mats",
+            "qty": 40
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "altis-desk",
+            "qty": 40,
+            "selection": {
+              "size": "w150",
+              "top": "oak",
+              "frame": "black",
+              "monitors": "one",
+              "features": ["cable_tray"],
+              "backboard": "sand",
+              "light": "none"
+            }
+          },
+          {
+            "productId": "altis-chair",
+            "qty": 40
+          },
+          {
+            "productId": "altis-desk-mat",
+            "qty": 40
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "multi_product-05",
+    "category": "multi_product",
+    "description": "Enterprise platform for a large user tier with support and an implementation.",
+    "tags": ["configurable", "services"],
+    "email": "Hello,\n\nCompany: Kestrel Machining\nIndustry: Manufacturing\nWe are already a customer.\n\nPlease quote:\n- 300 Fernvale Platform users, Enterprise, Large, Automation, Single sign-on, 36 months\n- 1 Premium Support license, 36 months\n- 1 Implementation Package\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Kestrel Machining",
+          "industry": "Manufacturing",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "product": "Fernvale Platform users",
+            "qty": 300,
+            "termMonths": 36
+          },
+          {
+            "product": "Premium Support license",
+            "qty": 1,
+            "termMonths": 36
+          },
+          {
+            "product": "Implementation Package",
+            "qty": 1
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "existing",
+        "lines": [
+          {
+            "productId": "fernvale-platform",
+            "qty": 300,
+            "termMonths": 36,
+            "selection": {
+              "edition": "enterprise",
+              "users": "l",
+              "modules": ["automation", "sso"]
+            }
+          },
+          {
+            "productId": "premium-support",
+            "qty": 1,
+            "termMonths": 36
+          },
+          {
+            "productId": "implementation-package",
+            "qty": 1
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "multi_product-06",
+    "category": "multi_product",
+    "description": "A large assistant rollout with committed capacity for an existing customer.",
+    "tags": ["ashgrove", "ramp", "tiers"],
+    "email": "Hello,\n\nCompany: Halcrow Stores\nIndustry: Retail\nWe are already a customer.\n\nPlease quote:\n- 1200 Ashgrove Assistant seats, 36 months\n- 100 token blocks of Ashgrove Committed Capacity, 36 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Halcrow Stores",
+          "industry": "Retail",
+          "customerType": "existing"
+        },
+        "lines": [
+          {
+            "product": "Ashgrove Assistant seats",
+            "qty": 1200,
+            "termMonths": 36
+          },
+          {
+            "product": "Ashgrove Committed Capacity",
+            "qty": 100,
+            "termMonths": 36
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "existing",
+        "lines": [
+          {
+            "productId": "ashgrove-assistant",
+            "qty": 1200,
+            "termMonths": 36
+          },
+          {
+            "productId": "ashgrove-capacity",
+            "qty": 100,
+            "termMonths": 36
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "multi_product-07",
+    "category": "multi_product",
+    "description": "Hardware and a software module for a field deployment.",
+    "tags": ["hardware"],
+    "email": "Hello,\n\nCompany: Veldt Power Cooperative\nIndustry: Energy\nWe are a new customer.\n\nPlease quote:\n- 20 Gateway Hubs\n- 120 Edge Sensor Kits\n- 5 Compliance Reports Module licenses, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Veldt Power Cooperative",
+          "industry": "Energy",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Gateway Hubs",
+            "qty": 20
+          },
+          {
+            "product": "Edge Sensor Kits",
+            "qty": 120
+          },
+          {
+            "product": "Compliance Reports Module licenses",
+            "qty": 5,
+            "termMonths": 12
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "gateway-hub",
+            "qty": 20
+          },
+          {
+            "productId": "edge-sensor-kit",
+            "qty": 120
+          },
+          {
+            "productId": "compliance-reports",
+            "qty": 5,
+            "termMonths": 12
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  },
+  {
+    "id": "multi_product-08",
+    "category": "multi_product",
+    "description": "Three annual products, one of them under a time-boxed promotion.",
+    "tags": ["promo"],
+    "email": "Hello,\n\nCompany: Arden Clinics\nIndustry: Healthcare\nWe are a new customer.\n\nPlease quote:\n- 60 Marlowe Care Plan seats, 12 months\n- 40 Pinecrest Workflow seats, 12 months\n- 4 API Usage Packs, 12 months\n\nThanks,\nRen",
+    "expect": {
+      "extraction": {
+        "account": {
+          "name": "Arden Clinics",
+          "industry": "Healthcare",
+          "customerType": "new"
+        },
+        "lines": [
+          {
+            "product": "Marlowe Care Plan seats",
+            "qty": 60,
+            "termMonths": 12
+          },
+          {
+            "product": "Pinecrest Workflow seats",
+            "qty": 40,
+            "termMonths": 12
+          },
+          {
+            "product": "API Usage Packs",
+            "qty": 4,
+            "termMonths": 12
+          }
+        ],
+        "discount": "none",
+        "nonStandard": []
+      },
+      "quote": {
+        "account": "created",
+        "currency": "USD",
+        "customerType": "new",
+        "lines": [
+          {
+            "productId": "marlowe-care",
+            "qty": 60,
+            "termMonths": 12
+          },
+          {
+            "productId": "pinecrest-workflow",
+            "qty": 40,
+            "termMonths": 12
+          },
+          {
+            "productId": "api-usage-pack",
+            "qty": 4,
+            "termMonths": 12
+          }
+        ]
+      },
+      "clarify": [],
+      "notAdded": [],
+      "policy": {},
+      "pending": null,
+      "tools": {
+        "required": ["build_quote_from_request"],
+        "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
+      }
+    }
+  }
+]

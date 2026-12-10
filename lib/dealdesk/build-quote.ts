@@ -119,7 +119,9 @@ async function resolveAccount(rc: RunCtx, r: DealRequest): Promise<AccountResult
       if (r.account.industry && (INDUSTRIES as readonly string[]).includes(r.account.industry))
         changes.industry = r.account.industry;
       if (r.account.currencyHint) changes.currency = r.account.currencyHint;
-      if (r.account.customerType) changes.customerType = r.account.customerType;
+      // An account created from an email is a new customer unless the email says otherwise. (The
+      // generated default is random, which would make the same email price differently.)
+      changes.customerType = r.account.customerType ?? "new";
       const patched = await call<Account>(rc, patchAccount, changes, { id: made.body.id });
       if (!patched.ok)
         return {
