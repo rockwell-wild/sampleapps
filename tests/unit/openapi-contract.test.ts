@@ -28,6 +28,8 @@ const ep = {
   ...(await import("@/lib/api/endpoints/obligations")),
   ...(await import("@/lib/api/endpoints/tasks")),
   ...(await import("@/lib/api/endpoints/notes")),
+  ...(await import("@/lib/api/endpoints/reports")),
+  ...(await import("@/lib/api/endpoints/dashboards")),
 };
 const { docText, parseDoc } = await import("@/lib/editor/changes");
 const { hashDocument } = await import("@/lib/hash");
@@ -342,6 +344,72 @@ describe("responses match public/openapi.json", () => {
     const n = await hit(ep.createNote, "/api/v1/notes", { ...link, body: "Signed on time." });
     await hit(ep.listNotes, `/api/v1/notes?kind=contract&id=${id}`);
     await hit(ep.deleteNote, `/api/v1/notes/${n.id}`, undefined, { id: n.id });
+  });
+
+  it("for reports and dashboards", async () => {
+    cookie = `sid=${await signSessionId(newSessionId(), "s".repeat(40))}`;
+    await hit(ep.reportSources, "/api/v1/reports/sources");
+    const reports = (await hit(ep.listReports, "/api/v1/reports")).data as Json[];
+    // Every standard report, so every result shape (tabular, summary with groups, matrix) is checked.
+    const formats = new Set<string>();
+    for (const r of reports.filter((x) => x.standard)) {
+      const run = await hit(ep.runSaved, `/api/v1/reports/${r.id}/run`, undefined, { id: r.id });
+      formats.add(run.result.format);
+    }
+    expect([...formats].sort()).toEqual(["matrix", "summary", "tabular"]);
+
+    const std = await hit(ep.getReport, `/api/v1/reports/${reports[0]!.id}`, undefined, {
+      id: reports[0]!.id,
+    });
+    const { id: _id, standard: _std, ...def } = std;
+    void _id;
+    void _std;
+    await hit(ep.runAdHoc, "/api/v1/reports/run", { report: def, scope: "mine" });
+    let mine = await hit(ep.createReport, "/api/v1/reports", { ...def, name: "My copy" });
+    const rid = mine.id as string;
+    await hit(ep.getReport, `/api/v1/reports/${rid}`, undefined, { id: rid });
+    mine = await hit(
+      ep.patchReport,
+      `/api/v1/reports/${rid}`,
+      { name: "Renamed", rev: mine.rev },
+      { id: rid },
+    );
+
+    const dashboards = (await hit(ep.listDashboards, "/api/v1/dashboards")).data as Json[];
+    const stdDash = dashboards.find((d) => d.standard)!;
+    await hit(ep.getDashboard, `/api/v1/dashboards/${stdDash.id}`, undefined, { id: stdDash.id });
+    await hit(
+      ep.runDashboard,
+      `/api/v1/dashboards/${stdDash.id}/run`,
+      { range: "this_year", scope: "all" },
+      { id: stdDash.id },
+    );
+    let dash = await hit(ep.createDashboard, "/api/v1/dashboards", {
+      name: "Mine",
+      description: "",
+      filters: ["industry"],
+      components: [
+        {
+          id: "c1",
+          title: "My report",
+          reportId: rid,
+          type: "table",
+          measure: 0,
+          width: 2,
+          goal: null,
+        },
+      ],
+    });
+    const did = dash.id as string;
+    dash = await hit(
+      ep.patchDashboard,
+      `/api/v1/dashboards/${did}`,
+      { name: "Mine, renamed", rev: dash.rev },
+      { id: did },
+    );
+    await hit(ep.runDashboard, `/api/v1/dashboards/${did}/run`, {}, { id: did });
+    await hit(ep.deleteDashboard, `/api/v1/dashboards/${did}`, undefined, { id: did });
+    await hit(ep.deleteReport, `/api/v1/reports/${rid}`, undefined, { id: rid });
   });
 
   it("every operation the document types was called", () => {
