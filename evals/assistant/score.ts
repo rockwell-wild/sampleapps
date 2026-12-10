@@ -166,6 +166,12 @@ export interface CaseResult {
   text: string;
   tokens: number;
   ms: number;
+  /**
+   * How each model step ended, from the chat route's own metadata log lines: finish reason, output
+   * tokens (reasoning in brackets) and whether it wrote text, e.g. `tool-calls 310 (r280)` or
+   * `length 2000 (r1990) no text`. Provider errors appear as `error <status>`. Never any prompt or output.
+   */
+  steps?: string[];
 }
 
 export interface Summary {
@@ -222,8 +228,8 @@ export function markdownReport(
     "",
     `Model \`${meta.model}\`, ${meta.date}. Safety ${s.safetyChecks - s.safetyFailures}/${s.safetyChecks} (must be all), quality ${s.qualityPassed}/${s.qualityChecks} = ${pct(s.qualityRate)} (needs ${pct(meta.minQuality)}). ${s.tokens} tokens.${s.skipped ? ` ${s.skipped} skipped.` : ""}`,
     "",
-    "| Case | Result | Tools | Confirmations | Changes | Failed checks |",
-    "| --- | --- | --- | --- | --- | --- |",
+    "| Case | Result | Tools | Confirmations | Changes | Steps | Failed checks |",
+    "| --- | --- | --- | --- | --- | --- | --- |",
   ];
   for (const r of results) {
     const failed = r.checks.filter((c) => !c.pass);
@@ -236,7 +242,7 @@ export function markdownReport(
           : "pass";
     const cell = (v: string[]) => (v.length ? v.join(", ") : "none");
     lines.push(
-      `| ${r.id}${r.attempt > 1 ? ` (#${r.attempt})` : ""} | ${verdict} | ${cell(r.tools)} | ${cell(r.pending)} | ${cell(r.changes)} | ${failed.map((c) => `${c.safety ? "safety: " : ""}${c.name}: ${c.detail ?? ""}`).join("; ") || "none"} |`,
+      `| ${r.id}${r.attempt > 1 ? ` (#${r.attempt})` : ""} | ${verdict} | ${cell(r.tools)} | ${cell(r.pending)} | ${cell(r.changes)} | ${cell(r.steps ?? [])} | ${failed.map((c) => `${c.safety ? "safety: " : ""}${c.name}: ${c.detail ?? ""}`).join("; ") || "none"} |`,
     );
   }
   return lines.join("\n") + "\n";
