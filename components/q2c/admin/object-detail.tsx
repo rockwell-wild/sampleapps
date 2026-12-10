@@ -10,7 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
 import { SortableList } from "@/components/ui/sortable-list";
-import { apiFetch } from "@/lib/api/client";
+import { apiFetch, apiFetchAll } from "@/lib/api/client";
 import {
   FIELD_TYPES,
   FIELD_TYPE_LABEL,
@@ -48,7 +48,7 @@ export function ObjectDetail({ objectId }: { objectId: string }) {
       apiFetch<ObjectDef>(`/api/v1/objects/${objectId}`)
         .then((d) => {
           setDef(d);
-          return apiFetch<{ data: unknown[] }>(`/api/v1/objects/${d.id}/records`);
+          return apiFetchAll<unknown>(`/api/v1/objects/${d.id}/records`);
         })
         .then((r) => setCount(r.data.length))
         .catch((e: unknown) =>

@@ -44,6 +44,7 @@ import {
 import type { Order } from "@/lib/orders/types";
 import { idPattern } from "@/lib/ids";
 import { SEQ, nextNumber } from "@/lib/data/sequence";
+import { paginate, pageParams } from "@/lib/data/page";
 
 const now = () => new Date().toISOString();
 const idRe = /^[a-z0-9_]{1,60}$/;
@@ -140,12 +141,14 @@ export const listContracts = defineEndpoint({
   name: "contracts.list",
   method: "GET",
   path: "/api/v1/contracts",
-  async run(ctx) {
-    const data = (await listRecords<Contract>(ctx, "contract")).map(({ doc: _doc, ...rest }) => {
+  input: z.strictObject(pageParams),
+  async run(ctx, input) {
+    const page = paginate(await listRecords<Contract>(ctx, "contract"), input);
+    const data = page.data.map(({ doc: _doc, ...rest }) => {
       void _doc;
       return rest;
     });
-    return json({ data });
+    return json({ ...page, data });
   },
 });
 

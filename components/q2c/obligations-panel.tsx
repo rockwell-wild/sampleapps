@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ObligationStatusChip } from "@/components/q2c/obligations-view";
-import { apiFetch } from "@/lib/api/client";
+import { apiFetchAll } from "@/lib/api/client";
 import type { LinkKind, ObligationItem } from "@/lib/obligations/types";
 
 /** Obligations linked to one record, shown on its page. `refreshKey` re-fetches after the page changes something. */
@@ -20,7 +20,7 @@ export function ObligationsPanel({
 
   useEffect(() => {
     let cancelled = false;
-    apiFetch<{ data: ObligationItem[] }>(`/api/v1/obligations?kind=${kind}&id=${id}`)
+    apiFetchAll<ObligationItem>(`/api/v1/obligations?kind=${kind}&id=${id}`)
       .then((r) => !cancelled && setItems(r.data))
       .catch(() => !cancelled && setItems([]));
     return () => {

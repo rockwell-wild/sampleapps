@@ -24,6 +24,7 @@ import {
 import { selectionSchema } from "./schemas";
 import { idPattern } from "@/lib/ids";
 import { SEQ, amendmentContractSeq, nextNumber } from "@/lib/data/sequence";
+import { paginate, pageParams } from "@/lib/data/page";
 
 const now = () => new Date().toISOString();
 const iso = z.string().refine(isIsoDate, "Use a valid date (YYYY-MM-DD)");
@@ -75,8 +76,9 @@ export const listAmendments = defineEndpoint({
   name: "amendments.list",
   method: "GET",
   path: "/api/v1/amendments",
-  async run(ctx) {
-    return json({ data: await listRecords<Amendment>(ctx, "amendment") });
+  input: z.strictObject(pageParams),
+  async run(ctx, input) {
+    return json(paginate(await listRecords<Amendment>(ctx, "amendment"), input));
   },
 });
 

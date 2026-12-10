@@ -1,4 +1,4 @@
-import { apiFetch } from "@/lib/api/client";
+import { apiFetchAll } from "@/lib/api/client";
 import type { Contract } from "@/lib/contracts/types";
 
 export type ContractRef = Pick<Contract, "id" | "number" | "orderId" | "kind" | "status">;
@@ -9,7 +9,7 @@ export type ContractRef = Pick<Contract, "id" | "number" | "orderId" | "kind" | 
  */
 export async function loadContractRefs(): Promise<ContractRef[]> {
   try {
-    return (await apiFetch<{ data: ContractRef[] }>("/api/v1/contracts")).data;
+    return (await apiFetchAll<ContractRef>("/api/v1/contracts")).data;
   } catch {
     return [];
   }

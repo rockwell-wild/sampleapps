@@ -14,6 +14,11 @@ import { isOwnedKind, seedOwner } from "@/lib/access/model";
 
 /** Hard cap on records per session, across all kinds (storage and abuse control). */
 export const MAX_RECORDS_PER_SESSION = 200;
+/**
+ * Hard cap on what a session stores, across all kinds, in bytes of JSON. The example data is about
+ * 600 KB. It keeps the largest response (the export, a list page) under the platform's response limit.
+ */
+export const MAX_BYTES_PER_SESSION = 4 * 1024 * 1024;
 export const KINDS = [
   "account",
   "order",
@@ -104,6 +109,47 @@ export async function listRecords<T extends { createdAt: string }>(
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
+const bytesKey = (sid: string) => `s:${sid}:bytes`;
+const size = (v: string | null | undefined) => (v ? new TextEncoder().encode(v).byteLength : 0);
+
+/**
+ * A running total of the bytes this session stores, kept next to its records and changed by every
+ * write and delete here. Started from the stored records the first time it is needed, so a session
+ * that predates it is counted from what it holds.
+ */
+async function ensureByteCounter(ctx: HandlerCtx): Promise<void> {
+  const k = bytesKey(ctx.sid);
+  if ((await ctx.store.get(k)) !== null) return;
+  const all = await Promise.all(KINDS.map((kind) => ctx.store.hgetall(key(ctx.sid, kind))));
+  const total = all.reduce((t, h) => t + Object.values(h).reduce((a, v) => a + size(v), 0), 0);
+  await ctx.store.setNx(k, String(total), SESSION_TTL_SECONDS);
+}
+
+/**
+ * Count `delta` bytes before a write. Refused, and counted back, when growth would take the session
+ * past the cap. Returns the undo for a write that then fails.
+ */
+async function reserveBytes(ctx: HandlerCtx, delta: number): Promise<() => Promise<void>> {
+  if (delta === 0) return async () => {};
+  await ensureByteCounter(ctx);
+  const k = bytesKey(ctx.sid);
+  const total = await ctx.store.incrBy(k, delta, SESSION_TTL_SECONDS);
+  if (delta > 0 && total > MAX_BYTES_PER_SESSION) {
+    await ctx.store.incrBy(k, -delta, SESSION_TTL_SECONDS);
+    throw new ApiError(
+      409,
+      "limit_reached",
+      "This demo session has reached its storage limit (4 MB). Delete some records, or use Reset to blank to start over.",
+    );
+  }
+  return async () => {
+    await ctx.store.incrBy(k, -delta, SESSION_TTL_SECONDS);
+  };
+}
+
+/** Keep the counter alive as long as the records it counts. */
+const touchBytes = (ctx: HandlerCtx) => ctx.store.expire(bytesKey(ctx.sid), SESSION_TTL_SECONDS);
+
 async function totalRecords(ctx: HandlerCtx): Promise<number> {
   const counts = await Promise.all(KINDS.map((k) => ctx.store.hlen(key(ctx.sid, k))));
   return counts.reduce((a, b) => a + b, 0);
@@ -141,12 +187,6 @@ async function undoIfOverCap(ctx: HandlerCtx, k: string, added: string[]): Promi
   throw limitReached();
 }
 
-/** Ids among `ids` that have no stored record under `k` yet. */
-async function absent(ctx: HandlerCtx, k: string, ids: string[]): Promise<string[]> {
-  const found = await Promise.all(ids.map((id) => ctx.store.hget(k, id)));
-  return ids.filter((_, i) => found[i] === null);
-}
-
 /** New records get an owner: the person running the session, or a spread of owners while seeding. */
 function stampOwner<T extends { id: string }>(ctx: HandlerCtx, kind: Kind, rec: T): void {
   if (!isOwnedKind(kind)) return;
@@ -179,15 +219,23 @@ export async function insertRecords<T extends { id: string }>(
     (rec as { rev?: number }).rev ??= 1;
   }
   const k = key(ctx.sid, kind);
-  const added = await absent(
+  const prior = await Promise.all(recs.map((r) => ctx.store.hget(k, r.id)));
+  const added = recs.filter((_, i) => prior[i] === null).map((r) => r.id);
+  const values = recs.map((r) => JSON.stringify(r));
+  const release = await reserveBytes(
     ctx,
-    k,
-    recs.map((r) => r.id),
+    values.reduce((t, v, i) => t + size(v) - size(prior[i]), 0),
   );
-  await ctx.store.hset(k, Object.fromEntries(recs.map((r) => [r.id, JSON.stringify(r)])));
-  await undoIfOverCap(ctx, k, added);
+  try {
+    await ctx.store.hset(k, Object.fromEntries(recs.map((r, i) => [r.id, values[i]!])));
+    await undoIfOverCap(ctx, k, added);
+  } catch (e) {
+    await release();
+    throw e;
+  }
   await ctx.store.expire(k, SESSION_TTL_SECONDS);
   await ctx.store.expire(`s:${ctx.sid}:meta`, SESSION_TTL_SECONDS);
+  await touchBytes(ctx);
 }
 
 /**
@@ -269,26 +317,38 @@ export async function putRecord<T extends { id: string }>(
     r.rev = 1;
   }
   const value = JSON.stringify(rec);
-  if (isNew) {
-    const added = await absent(ctx, k, [rec.id]);
-    await ctx.store.hset(k, { [rec.id]: value });
-    await undoIfOverCap(ctx, k, added);
-  } else if (raw === null) {
-    await ctx.store.hset(k, { [rec.id]: value });
-  } else if (!(await ctx.store.hsetIfEquals(k, rec.id, raw, value))) {
-    // Refused by the store. Compare as this client reads values back: a record that is unchanged
-    // here was not written by anyone else, so the write goes ahead.
-    if ((await ctx.store.hget(k, rec.id)) !== raw) throw changedElsewhere(kind);
-    await ctx.store.hset(k, { [rec.id]: value });
+  const prior = isNew ? await ctx.store.hget(k, rec.id) : raw;
+  const release = await reserveBytes(ctx, size(value) - size(prior));
+  try {
+    if (isNew) {
+      await ctx.store.hset(k, { [rec.id]: value });
+      await undoIfOverCap(ctx, k, prior === null ? [rec.id] : []);
+    } else if (raw === null) {
+      await ctx.store.hset(k, { [rec.id]: value });
+    } else if (!(await ctx.store.hsetIfEquals(k, rec.id, raw, value))) {
+      // Refused by the store. Compare as this client reads values back: a record that is unchanged
+      // here was not written by anyone else, so the write goes ahead.
+      if ((await ctx.store.hget(k, rec.id)) !== raw) throw changedElsewhere(kind);
+      await ctx.store.hset(k, { [rec.id]: value });
+    }
+  } catch (e) {
+    await release();
+    throw e;
   }
   ctx.reads?.set(readKey(kind, rec.id), value);
   await ctx.store.expire(k, SESSION_TTL_SECONDS);
   await ctx.store.expire(`s:${ctx.sid}:meta`, SESSION_TTL_SECONDS);
+  await touchBytes(ctx);
 }
 
 export async function deleteRecord(ctx: HandlerCtx, kind: Kind, id: string): Promise<void> {
-  await ctx.store.hdel(key(ctx.sid, kind), id);
+  const k = key(ctx.sid, kind);
+  const prior = await ctx.store.hget(k, id);
+  // Start the counter before the delete, so a counter started now does not miss what is removed.
+  if (prior !== null) await ensureByteCounter(ctx);
+  await ctx.store.hdel(k, id);
   ctx.reads?.delete(readKey(kind, id));
+  if (prior !== null) await reserveBytes(ctx, -size(prior));
 }
 
 /** ISO date (UTC) of "today", used as the pricing asOf at the API boundary. */

@@ -130,3 +130,29 @@ export async function apiFetch<T>(path: string, opts: ApiFetchOptions = {}): Pro
     });
   }
 }
+
+/**
+ * Every record of a paginated list: follows `nextCursor` until the last page, 100 at a time, and
+ * returns one response with all the rows. Fields other than `data` (`today`, say) come from the first
+ * page. Lists show everything a session holds (at most 200 records), so screens need no paging of
+ * their own; the API pages so a script or a large session never gets one huge response.
+ */
+export async function apiFetchAll<T, R extends object = object>(
+  path: string,
+  opts: Pick<ApiFetchOptions, "signal" | "source"> = {},
+): Promise<R & { data: T[] }> {
+  const sep = path.includes("?") ? "&" : "?";
+  let cursor: string | null = null;
+  let first: (R & { data: T[] }) | null = null;
+  const data: T[] = [];
+  do {
+    const url: string = `${path}${sep}limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+    const page: R & { data: T[]; nextCursor?: string | null } = await apiFetch(url, opts);
+    first ??= page;
+    data.push(...page.data);
+    cursor = page.nextCursor ?? null;
+  } while (cursor);
+  const { nextCursor: _n, ...rest } = first as R & { data: T[]; nextCursor?: unknown };
+  void _n;
+  return { ...(rest as R), data };
+}

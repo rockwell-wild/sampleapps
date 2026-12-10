@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { Account } from "@/lib/accounts/schema";
-import { apiFetch } from "@/lib/api/client";
+import { apiFetchAll } from "@/lib/api/client";
 import { pickCurrent } from "@/lib/q2c/current-account";
 
 async function fetchLatest(): Promise<Account | null> {
-  const { data } = await apiFetch<{ data: Account[] }>("/api/v1/accounts");
+  const { data } = await apiFetchAll<Account>("/api/v1/accounts");
   return pickCurrent(data);
 }
 
