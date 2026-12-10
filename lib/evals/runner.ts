@@ -48,6 +48,12 @@ async function call<T>(
 }
 
 /** Extra turn time for a paced live model: room for two waits on the free plan's rolling minute. */
+/** Whether a provider 429 is the daily token or request cap rather than the per-minute one. */
+export const isDailyCap = (e: unknown): boolean =>
+  /per day|\bTPD\b|\bRPD\b/i.test(
+    String((e as { responseBody?: unknown } | null)?.responseBody ?? ""),
+  );
+
 export const PACER_WAIT_MS = 120_000;
 
 const costOf = (modelId: string, t: RunResult["tokens"]) => {
@@ -129,7 +135,7 @@ export async function runScenario(
         ms: Date.now() - e0,
         error:
           err instanceof ExtractionBusy
-            ? "ExtractionBusy: provider rate limit"
+            ? `ExtractionBusy: provider ${isDailyCap(err.cause) ? "daily limit (TPD)" : "rate limit"}`
             : err instanceof Error
               ? `${err.name}: ${err.message}`
               : "extraction failed",

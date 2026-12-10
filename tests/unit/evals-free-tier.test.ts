@@ -1,3 +1,4 @@
+import { wrapLanguageModel } from "ai";
 import { describe, expect, it, vi } from "vitest";
 
 vi.stubEnv("ALLOW_MEMORY_STORE", "1");
@@ -141,6 +142,47 @@ describe("a quota stop", () => {
     expect(stopped).toContain("free-tier share");
     expect(runs.map((r) => r.scenarioId)).toEqual([all[0]!.id]);
     expect(runs.every((r) => r.pass)).toBe(true);
+  });
+});
+
+describe("a provider that refuses with its rate limit", () => {
+  /** The mock model behind a provider that answers every call with a 429 carrying `body`. */
+  const refusing = (body: string) => {
+    const refuse = () => {
+      throw Object.assign(new Error("Too Many Requests"), {
+        statusCode: 429,
+        responseBody: body,
+        responseHeaders: {},
+      });
+    };
+    return {
+      id: "mock",
+      model: wrapLanguageModel({
+        model: createMockChatModel() as Parameters<typeof wrapLanguageModel>[0]["model"],
+        middleware: { specificationVersion: "v4", wrapGenerate: refuse, wrapStream: refuse },
+      }),
+    };
+  };
+
+  it("stops the model on a daily cap instead of scoring the scenarios as failures", async () => {
+    const tpd = "Rate limit reached on tokens per day (TPD): Limit 200000, Used 198653";
+    const { runs, stopped } = await runSuite({
+      scenarios: all.slice(0, 3),
+      model: refusing(tpd),
+      limitWaitMs: 1,
+    });
+    expect(stopped).toContain("daily limit");
+    expect(runs).toEqual([]);
+  });
+
+  it("stops, unscored, when the per-minute limit outlasts its retries", async () => {
+    const { runs, stopped } = await runSuite({
+      scenarios: all.slice(0, 3),
+      model: refusing("Rate limit reached on tokens per minute (TPM)"),
+      limitWaitMs: 1,
+    });
+    expect(stopped).toContain("kept refusing");
+    expect(runs).toEqual([]);
   });
 });
 
