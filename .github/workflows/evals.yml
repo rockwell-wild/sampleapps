@@ -1,6 +1,8 @@
 name: Evals
 on:
   pull_request:
+    # labeled: the live smoke runs only when the live-smoke label is added (see that job).
+    types: [opened, synchronize, reopened, labeled]
   schedule:
     # Once a day, after Groq's daily limits reset at midnight UTC.
     - cron: "17 2 * * *"
@@ -14,8 +16,8 @@ permissions:
   contents: read
 jobs:
   mock:
-    # The scripted model through the real pipeline: free, deterministic, blocking on every PR.
-    if: github.event_name == 'pull_request'
+    # The scripted model through the real pipeline: free, deterministic, blocking on every PR push.
+    if: github.event_name == 'pull_request' && github.event.action != 'labeled'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -46,11 +48,18 @@ jobs:
           fi
 
   live-smoke:
-    # 12 scenarios against a live model when the agent changes, on Groq's free plan: paced under the
-    # per-minute caps, and skipped (not failed) when the model's daily share is already used. Skips
-    # cleanly on forks and without a key.
+    # 12 scenarios against a live model, on Groq's free plan: paced under the per-minute caps, and
+    # skipped (not failed) when the model's daily share is already used. About 170,000 tokens, most of
+    # the 200,000-token rolling daily cap the nightly cycle also needs, so it runs only when someone adds
+    # the live-smoke label to a PR that changes the agent, once per labeling (remove and add the label to
+    # run it again), never on a push. Skips cleanly on forks and without a key.
     needs: changes
-    if: needs.changes.outputs.agent == 'true'
+    if: >-
+      needs.changes.outputs.agent == 'true' &&
+      github.event.action == 'labeled' && github.event.label.name == 'live-smoke'
+    concurrency:
+      group: live-smoke-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
