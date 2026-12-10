@@ -147,7 +147,16 @@ const usageOf = (u: unknown) => {
   return { input: n(x?.inputTokens), output: n(x?.outputTokens) };
 };
 
-/** Wraps a model so every call goes through the pacer. Output allowance counts as reserved. */
+/**
+ * Output tokens reserved per call while it waits for the rolling minute. Groq counts the tokens a call
+ * really used against the per-minute cap, not its `max_tokens` allowance (checked 2026-12-10 from the
+ * x-ratelimit-remaining-tokens header: a 3,000-token allowance cost the same as a 20-token one). Reserving
+ * the whole 2,000-token allowance made a chat step after an extraction wait out most of a minute, inside
+ * the turn's request timeout. Answers here run to a few hundred tokens; `settle` corrects to the real count.
+ */
+export const OUTPUT_RESERVE = 600;
+
+/** Wraps a model so every call goes through the pacer, with `OUTPUT_RESERVE` held for its answer. */
 export function pacedModel(model: LanguageModel, pacer: Pacer): LanguageModel {
   if (typeof model === "string") throw new Error("pacedModel needs a model instance");
   return wrapLanguageModel({
@@ -157,10 +166,11 @@ export function pacedModel(model: LanguageModel, pacer: Pacer): LanguageModel {
       wrapGenerate: async ({ doGenerate, params }) => {
         const est = estimateInputTokens(params);
         const maxOutput = params.maxOutputTokens ?? 2_000;
-        await pacer.admit(est + maxOutput);
+        const cost = est + Math.min(maxOutput, OUTPUT_RESERVE);
+        await pacer.admit(cost);
         const r = await doGenerate();
         const u = usageOf(r.usage);
-        pacer.settle(est + maxOutput, {
+        pacer.settle(cost, {
           estimatedInput: est,
           maxOutput,
           inputTokens: u.input || est,
@@ -171,14 +181,15 @@ export function pacedModel(model: LanguageModel, pacer: Pacer): LanguageModel {
       wrapStream: async ({ doStream, params }) => {
         const est = estimateInputTokens(params);
         const maxOutput = params.maxOutputTokens ?? 2_000;
-        await pacer.admit(est + maxOutput);
+        const cost = est + Math.min(maxOutput, OUTPUT_RESERVE);
+        await pacer.admit(cost);
         const r = await doStream();
         let settled = false;
         const finish = (usage: unknown) => {
           if (settled) return;
           settled = true;
           const u = usageOf(usage);
-          pacer.settle(est + maxOutput, {
+          pacer.settle(cost, {
             estimatedInput: est,
             maxOutput,
             inputTokens: u.input || est,

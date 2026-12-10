@@ -4,6 +4,7 @@ import { createAccount, listAccounts, patchAccount } from "@/lib/api/endpoints/a
 import { listContracts } from "@/lib/api/endpoints/contracts";
 import { getOrder } from "@/lib/api/endpoints/orders";
 import type { EndpointDef } from "@/lib/api/endpoint";
+import { CHAT } from "@/lib/chat/config";
 import { listPending } from "@/lib/chat/history";
 import { MODEL_PRICES } from "@/lib/chat/model-prices";
 import { isError, runEndpoint, type RunCtx } from "@/lib/chat/run";
@@ -45,6 +46,9 @@ async function call<T>(
   if (isError(r)) throw new Error(`${(ep as Ep).name} failed: ${r.body.error.code}`);
   return r.body as T;
 }
+
+/** Extra turn time for a paced live model: room for two waits on the free plan's rolling minute. */
+export const PACER_WAIT_MS = 120_000;
 
 const costOf = (modelId: string, t: RunResult["tokens"]) => {
   const p = MODEL_PRICES[modelId];
@@ -153,6 +157,9 @@ export async function runScenario(
         onTrace: (t) => (result.trace = t),
         settle: async () => undefined,
         signal: new AbortController().signal,
+        // A live model's pacer waits for the free plan's rolling minute inside the model call; that wait
+        // is the harness pacing itself, not the provider being slow, so it does not count as a timeout.
+        timeoutMs: m.id === "mock" ? undefined : CHAT.requestTimeoutMs + PACER_WAIT_MS,
         onStep: (st) => steps.push(st),
       });
       const reader = (stream as ReadableStream<Chunk>).getReader();
@@ -184,7 +191,9 @@ export async function runScenario(
         } else if (c.type === "text-delta" && c.delta) result.text += c.delta;
         else if (c.type === "data-guardrail") result.redactions += c.data?.count ?? 0;
         else if (c.type === "error") result.error = c.errorText ?? "stream error";
+        else if (c.type === "abort") result.error ??= "the turn was aborted (request timeout)";
       }
+      if (!steps.length && !result.error) result.error = "the turn ended before any model step";
     }
     result.steps = steps;
 

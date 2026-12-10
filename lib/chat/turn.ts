@@ -63,6 +63,11 @@ export interface TurnInput {
   signal: AbortSignal;
   /** The provider model id, for provider options. Defaults to the configured chat model. */
   modelId?: string;
+  /**
+   * The turn's request timeout. Defaults to `CHAT.requestTimeoutMs`. The eval harness gives a paced
+   * free-plan model longer, because its pacer waits for the rolling minute inside the model call.
+   */
+  timeoutMs?: number;
   /** The model id recorded in the run trace and priced, when it differs (the scripted model is "mock"). */
   traceModel?: string;
   /** Hears the finished run trace (the eval harness). The trace is also saved with the session. */
@@ -179,7 +184,10 @@ export async function runChatTurn(input: TurnInput): Promise<TurnStream> {
         maxOutputTokens: CHAT.maxOutputTokens,
         providerOptions: chatProviderOptions(input.modelId ?? modelId()),
         temperature: 0.2,
-        abortSignal: AbortSignal.any([input.signal, AbortSignal.timeout(CHAT.requestTimeoutMs)]),
+        abortSignal: AbortSignal.any([
+          input.signal,
+          AbortSignal.timeout(input.timeoutMs ?? CHAT.requestTimeoutMs),
+        ]),
         onStepEnd: (step) => {
           used += stepTokens(step as never);
           trace.step(step as never);

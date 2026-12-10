@@ -52,6 +52,24 @@ describe("the pacer", () => {
     expect(c.now() - start).toBeGreaterThanOrEqual(60_000);
   });
 
+  // Live smoke 2026-12-10: reserving the whole 2,000-token answer allowance made a chat step after an
+  // extraction wait out most of a minute, inside the turn's 45-second request timeout.
+  it("holds a realistic answer allowance, so a turn step right after an extraction is not held back", async () => {
+    expect(F.OUTPUT_RESERVE).toBeLessThan(1_000);
+    const c = clock();
+    const p = new F.Pacer(LIMITS, c.now, c.sleep);
+    const extraction = 3_200 + F.OUTPUT_RESERVE;
+    await p.admit(extraction);
+    p.settle(extraction, {
+      estimatedInput: 3_200,
+      maxOutput: 2_000,
+      inputTokens: 1_850,
+      outputTokens: 330,
+    });
+    await p.admit(4_500 + F.OUTPUT_RESERVE); // the first chat step: 2,180 + 5,100 fits in 8,000
+    expect(c.slept).toEqual([]);
+  });
+
   it("stops at its share of the day and refuses a call larger than the minute cap", async () => {
     const c = clock();
     const p = new F.Pacer(LIMITS, c.now, c.sleep);
