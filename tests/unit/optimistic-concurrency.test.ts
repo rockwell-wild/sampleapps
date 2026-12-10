@@ -12,6 +12,15 @@ vi.stubEnv("ALLOW_MEMORY_STORE", "1");
 vi.stubEnv("SESSION_SECRET", "s".repeat(40));
 
 // A store that yields between operations, as Redis does over the network, so racing requests interleave.
+// Yielding alone does not decide the order: session checks run on the crypto thread pool, so on a
+// busy machine one request can finish its read and write before the other has read. A test that
+// needs both reads first sets `holdCas` to the number of requests, and each compare-and-set waits
+// until that many have arrived (each request reads before it compares).
+const cas = { hold: 0, waiting: [] as (() => void)[] };
+const holdCas = (n: number) => {
+  cas.hold = n;
+  cas.waiting = [];
+};
 {
   const { createMemoryStore: mk } = await import("@/lib/store/memory");
   const inner = mk();
@@ -20,6 +29,15 @@ vi.stubEnv("SESSION_SECRET", "s".repeat(40));
       k,
       async (...args: unknown[]) => {
         await new Promise((r) => setTimeout(r, 0));
+        if (k === "hsetIfEquals" && cas.hold > 0) {
+          await new Promise<void>((release) => {
+            cas.waiting.push(release);
+            if (cas.waiting.length >= cas.hold) {
+              cas.hold = 0;
+              cas.waiting.forEach((r) => r());
+            }
+          });
+        }
         return (f as (...a: unknown[]) => unknown)(...args);
       },
     ]),
@@ -113,6 +131,7 @@ describe("racing saves", () => {
 
   it("without rev, a write based on a read another request has overtaken is refused, not lost", async () => {
     const t = await task();
+    holdCas(2);
     const rs = await Promise.all([
       patchTask(t.id, { title: "Tab one" }),
       patchTask(t.id, { note: "Tab two" }),
