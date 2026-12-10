@@ -7,6 +7,7 @@ import { assertJsonContentType, assertSameOrigin } from "@/lib/api/request-guard
 import { consume } from "@/lib/rate-limit";
 import { BODY_LIMITS, type PolicyName } from "@/lib/rate-limit/policies";
 import { resolveSession } from "@/lib/session/server";
+import { sessionSecret } from "@/lib/env";
 import { getStore, NotConfiguredError, type Store } from "@/lib/store";
 import { botIdEnforced, CHAT, chatEnabled, groqKeyConfigured, mockModelEnabled } from "./config";
 import { reserve, type Reservation } from "./budget";
@@ -87,12 +88,23 @@ export async function admit(req: Request, requestId: string): Promise<Admitted> 
     assertSameOrigin(req);
     assertJsonContentType(req);
   } catch (e) {
-    if (e instanceof ApiError) throw new Refusal(e.status, e.code, e.message);
+    if (e instanceof ApiError)
+      throw new Refusal(
+        e.status,
+        e.code,
+        e.message,
+        e.details as Record<string, unknown> | undefined,
+        e.headers,
+      );
     throw e;
   }
 
   const session = await resolveSession(req);
-  if (!session) throw new Refusal(401, "no_session", "No valid session");
+  if (!session) {
+    if (!sessionSecret())
+      throw new Refusal(503, "not_configured", "Service temporarily unavailable");
+    throw new Refusal(401, "no_session", "No valid session");
+  }
 
   // Validate before spending any chat quota on junk.
   let message: string;
@@ -106,12 +118,21 @@ export async function admit(req: Request, requestId: string): Promise<Admitted> 
         422,
         "validation_failed",
         parsed.error.issues[0]?.message ?? "Invalid message",
+        // Every issue, in the same shape the v1 API uses, not only the first one.
+        z.flattenError(parsed.error) as Record<string, unknown>,
       );
     message = parsed.data.message;
     context = parsed.data.context;
   } catch (e) {
     if (e instanceof Refusal) throw e;
-    if (e instanceof ApiError) throw new Refusal(e.status, e.code, e.message);
+    if (e instanceof ApiError)
+      throw new Refusal(
+        e.status,
+        e.code,
+        e.message,
+        e.details as Record<string, unknown> | undefined,
+        e.headers,
+      );
     throw new Refusal(400, "invalid_json", "Body must be valid JSON");
   }
 

@@ -453,6 +453,8 @@ test.describe("Family Tree Builder", () => {
   test("GEDCOM with sources and a living flag round-trips through import", async ({ page }) => {
     await open(page);
     await page.getByTestId("sourced-sample").click();
+    // Export only once the sourced sample has replaced the default tree (26 people) on screen.
+    await expect(summary(page)).toContainText("17 people");
     const [dl] = await Promise.all([
       page.waitForEvent("download"),
       page.getByRole("button", { name: "GEDCOM", exact: true }).click(),
