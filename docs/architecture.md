@@ -234,6 +234,8 @@ A workspace is a session id, and data is keyed by it, so two browsers normally h
 
 A tool-calling chatbot built with the Vercel AI SDK (v7) and the direct `@ai-sdk/groq` provider, authenticated with `GROQ_API_KEY`. The key is read in one server-only function (`lib/chat/model.ts`), never logged, never sent to the browser, and never included in a response.
 
+**Where a turn runs.** `app/api/chat/route.ts` only admits a request (`lib/chat/guard.ts`), counts the message and turns the result into a streamed response. The turn itself, history, tool selection, the `streamText` loop with its caps and `prepareStep`, the stream transforms and saving the history, is `runChatTurn` in `lib/chat/turn.ts`. It takes the store, the model and a settle callback as arguments, so code other than the route (the eval harness) runs exactly the same turn.
+
 **Model.** `GROQ_MODEL`, default `openai/gpt-oss-120b`: Groq lists it as supporting local tool calling, and it has the best quality per cost among the tool-capable models below. The gpt-oss models do not do parallel tool calls, which suits the 8-call cap. Any other tool-capable Groq model works by changing the env var. Prices (USD per 1M tokens, taken from Groq's pricing page on 2026-12-03; they live in `lib/chat/model-prices.ts`, re-check them before relying on a dollar figure):
 
 | Model                      | Input  | Output | Cached input |
