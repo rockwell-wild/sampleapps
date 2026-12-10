@@ -118,6 +118,29 @@ test("Create an example, then delete the object and its sidebar tab goes", async
   await expect(nav(page).getByRole("link", { name: "Installations" })).toHaveCount(0);
 });
 
+test("a dialog reopened before its last close event fires stays open", async ({ page }) => {
+  await page.goto("/quote-to-cash/account");
+  await expect(page.getByLabel("Company name")).not.toHaveValue("");
+  await page.goto("/quote-to-cash/admin/objects");
+  await page.getByTestId("create-example").click();
+  await expect(page.getByTestId("field-list").getByRole("listitem")).toHaveCount(6);
+  await page.getByTestId("add-field").click();
+  const dialog = page.getByRole("dialog", { name: "Add a field" });
+  await expect(dialog).toBeVisible();
+  // Cancel, then Add field again before the browser has fired the first close event, as a quick
+  // second click does: the new dialog must not be shut by the old close.
+  await page.evaluate(async () => {
+    const buttons = [...document.querySelectorAll("dialog[open] button")];
+    (buttons.find((b) => b.textContent?.trim() === "Cancel") as HTMLButtonElement).click();
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    (document.querySelector('[data-testid="add-field"]') as HTMLButtonElement).click();
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+  });
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 100)));
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel("Label", { exact: true })).toBeVisible();
+});
+
 test("Navigation editor: drag to reorder, hide, rename, save, and reset", async ({ page }) => {
   await page.goto("/quote-to-cash/account");
   await expect(page.getByLabel("Company name")).not.toHaveValue("");
