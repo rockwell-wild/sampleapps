@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test } from "@playwright/test";
 
 test("edit pricing on an order line: discount, preview, approval flag, save, lock after contract", async ({
@@ -22,13 +22,20 @@ test("edit pricing on an order line: discount, preview, approval flag, save, loc
   await dialog.getByLabel("Negotiated discount (%)").fill("10");
   await dialog.getByLabel("Reason").fill("Competitive deal");
   await expect(dialog.getByText("Negotiated discount (10%)")).toBeVisible();
-  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  // the new total is announced through a polite live region, not only drawn
+  const announce = dialog.getByTestId("pricing-announce");
+  await expect(announce).toHaveAttribute("role", "status");
+  await expect(announce).toHaveText(/^New net total \S+/);
+  const r = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(r.violations.map((v) => v.id)).toEqual([]);
 
   await dialog.getByLabel("Negotiated discount (%)").fill("25");
   await expect(dialog.getByText(/needs approval/).first()).toBeVisible();
   await dialog.getByLabel("Negotiated discount (%)").fill("50");
   await expect(dialog.getByRole("alert")).toContainText("discount 0 to 40%");
+  await expect(announce).toHaveText("");
   await expect(dialog.getByRole("button", { name: /Save/ })).toBeDisabled();
 
   await dialog.getByLabel("Negotiated discount (%)").fill("10");
@@ -56,7 +63,9 @@ test("edit pricing on an order line: discount, preview, approval flag, save, loc
   });
   expect(add.status()).toBe(409);
   expect((await add.json()).error.code).toBe("order_locked");
-  const r2 = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const r2 = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(r2.violations.map((v) => v.id)).toEqual([]);
   await page.goto(`/quote-to-cash/orders/${order.id}/sheet`);
   await expect(page.getByText("This order has a contract, so pricing is locked.")).toBeVisible();

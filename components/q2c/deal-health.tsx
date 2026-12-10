@@ -95,7 +95,7 @@ export function DealHealth({
             step={100}
             value={bps}
             onChange={(e) => setBps(Number(e.target.value))}
-            className="w-full accent-[var(--primary)]"
+            className="h-6 w-full accent-[var(--primary)]"
           />
           {[THRESHOLDS.reviewBps, THRESHOLDS.approvalBps].map((t) => (
             <span

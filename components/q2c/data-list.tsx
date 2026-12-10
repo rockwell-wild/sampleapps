@@ -355,6 +355,7 @@ export function DataList<T>({
         <td className={cn("w-8 pr-2", pad)}>
           <input
             type="checkbox"
+            className="size-5 align-middle"
             aria-label={`Select ${String((columns[0]!.text ?? columns[0]!.sort)?.(r) ?? rowKey(r))}`}
             checked={selected.has(rowKey(r))}
             onChange={() => toggleOne(r)}
@@ -709,6 +710,7 @@ export function DataList<T>({
                 <th scope="col" className={cn("w-8 pr-2", pad)}>
                   <input
                     type="checkbox"
+                    className="size-5 align-middle"
                     aria-label="Select all shown rows"
                     checked={allVisibleSelected}
                     onChange={toggleAll}
