@@ -11,9 +11,6 @@ import type { Asset } from "./types";
 
 const now = () => new Date().toISOString();
 
-export const nextAssetNumber = async (ctx: HandlerCtx): Promise<string> =>
-  `AST-${String((await listRecords<Asset>(ctx, "asset")).length + 1).padStart(4, "0")}`;
-
 export function buildAsset(args: {
   number: string;
   order: Pick<Order, "id" | "accountId" | "currency">;

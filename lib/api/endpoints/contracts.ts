@@ -47,6 +47,7 @@ import {
   type ChangeMetaMap,
 } from "@/lib/editor/changes";
 import type { Order } from "@/lib/orders/types";
+import { idPattern } from "@/lib/ids";
 
 const now = () => new Date().toISOString();
 const idRe = /^[a-z0-9_]{1,60}$/;
@@ -167,7 +168,7 @@ export const createContract = defineEndpoint({
   method: "POST",
   path: "/api/v1/contracts",
   input: z.strictObject({
-    orderId: z.string().regex(/^ord_[a-z0-9]{8}$/),
+    orderId: z.string().regex(idPattern("ord")),
     /** Optional clauses to include (ids from the optional terms library). */
     terms: z.array(z.enum(TERM_IDS)).max(TERM_IDS.length).optional(),
   }),
@@ -282,10 +283,7 @@ export const transitionContract = defineEndpoint({
   input: z.strictObject({
     to: z.enum(["draft", "in_review", "approved"]),
     /** Act as an invited reviewer (from a shared review link). */
-    reviewerId: z
-      .string()
-      .regex(/^rev_[a-z0-9]{8}$/)
-      .optional(),
+    reviewerId: z.string().regex(idPattern("rev")).optional(),
   }),
   async run(ctx, input) {
     const c = await loadContract(ctx);
