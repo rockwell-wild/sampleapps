@@ -1,12 +1,13 @@
 "use client";
 
+import type { OrderSummary } from "@/lib/orders/summary";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Gift } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import type { Account } from "@/lib/accounts/schema";
-import { ApiClientError, apiFetch } from "@/lib/api/client";
+import { ApiClientError, apiFetch, apiFetchAll } from "@/lib/api/client";
 import { isOrderOpen } from "@/lib/orders/lock";
 import { loadContractRefs } from "@/components/q2c/order-contracts";
 import { getProduct, localizeProduct } from "@/lib/catalog";
@@ -112,11 +113,11 @@ export function WorkspaceBundle({
     setBusy(true);
     setMessage(undefined);
     try {
-      let order: Order | undefined;
+      let order: Pick<Order, "id" | "number"> | undefined;
       if (orderId) order = await apiFetch<Order>(`/api/v1/orders/${orderId}`);
       else {
         const [{ data: orders }, contracts] = await Promise.all([
-          apiFetch<{ data: Order[] }>("/api/v1/orders"),
+          apiFetchAll<OrderSummary>("/api/v1/orders"),
           loadContractRefs(),
         ]);
         order = [...orders]

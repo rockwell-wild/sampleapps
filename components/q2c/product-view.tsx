@@ -1,5 +1,6 @@
 "use client";
 
+import type { OrderSummary } from "@/lib/orders/summary";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -13,7 +14,7 @@ import { ProductArt } from "@/components/q2c/product-art";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
-import { ApiClientError, apiFetch } from "@/lib/api/client";
+import { ApiClientError, apiFetch, apiFetchAll } from "@/lib/api/client";
 import { isOrderOpen } from "@/lib/orders/lock";
 import { loadContractRefs } from "@/components/q2c/order-contracts";
 import { getProduct, localizeProduct } from "@/lib/catalog";
@@ -191,11 +192,11 @@ export function ProductView({
     setMessage(null);
     try {
       // Came from an order: add to that one. Otherwise the latest draft for the account.
-      let order: Order | undefined;
+      let order: Pick<Order, "id"> | undefined;
       if (orderId) order = await apiFetch<Order>(`/api/v1/orders/${orderId}`);
       else {
         const [{ data: orders }, contracts] = await Promise.all([
-          apiFetch<{ data: Order[] }>("/api/v1/orders"),
+          apiFetchAll<OrderSummary>("/api/v1/orders"),
           loadContractRefs(),
         ]);
         order = [...orders]

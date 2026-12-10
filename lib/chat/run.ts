@@ -51,3 +51,34 @@ export async function runEndpoint<S extends z.ZodType | undefined, O>(
 
 export const isError = (r: HandlerResult<unknown>): r is HandlerResult<ApiErrorBody> =>
   r.status >= 400;
+
+/**
+ * A paginated list endpoint, every page: follows `nextCursor` (100 a page) and returns one result with
+ * all the rows, or the first error. Each page is its own call in the API panel, as it would be over HTTP.
+ */
+export async function runEndpointAll<S extends z.ZodType | undefined, O>(
+  rc: RunCtx,
+  ep: EndpointDef<S, O>,
+  input: Record<string, unknown> = {},
+  params: Record<string, string> = {},
+): Promise<HandlerResult<O | ApiErrorBody>> {
+  let cursor: string | null = null;
+  let first: HandlerResult<O | ApiErrorBody> | null = null;
+  const data: unknown[] = [];
+  do {
+    const page = await runEndpoint(
+      rc,
+      ep,
+      { ...input, limit: 100, ...(cursor ? { cursor } : {}) },
+      params,
+    );
+    if (isError(page)) return page;
+    first ??= page;
+    const body = page.body as { data: unknown[]; nextCursor?: string | null };
+    data.push(...body.data);
+    cursor = body.nextCursor ?? null;
+  } while (cursor);
+  const { nextCursor: _n, ...rest } = first!.body as Record<string, unknown>;
+  void _n;
+  return { ...first!, body: { ...rest, data } as O };
+}

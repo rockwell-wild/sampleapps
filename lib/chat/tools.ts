@@ -112,7 +112,8 @@ import { currentDocHash } from "./actions";
 import { putPending, type PendingAction } from "./history";
 import { applyLocks } from "./pending-lock";
 import { needAs, readAs, refusalFor } from "./read";
-import { hctx, isError, runEndpoint, type RunCtx } from "./run";
+import { hctx, isError, runEndpoint, runEndpointAll, type RunCtx } from "./run";
+import type { OrderSummary } from "@/lib/orders/summary";
 import { loadAccess } from "@/lib/access/enforce";
 import {
   accountCard,
@@ -216,6 +217,18 @@ export function buildTools(rc: RunCtx, counter: Counter) {
           : JSON.parse(JSON.stringify(e.details).slice(0, 2000) || "null"),
       );
     }
+    const m = map(r.body as O);
+    return ok(m.data, m.card, r.status);
+  }
+
+  /** `call` for a paginated list: every page, as one body. */
+  async function callAll<O>(
+    ep: unknown,
+    input: Record<string, unknown> | undefined,
+    map: (body: O) => { data: unknown; card?: ChatCard },
+  ): Promise<ToolOutput> {
+    const r = await runEndpointAll(rc, ep as EndpointDef<z.ZodType | undefined, O>, input);
+    if (isError(r)) return err(r.status, r.body.error.code, r.body.error.message);
     const m = map(r.body as O);
     return ok(m.data, m.card, r.status);
   }
@@ -543,10 +556,9 @@ export function buildTools(rc: RunCtx, counter: Counter) {
           .optional(),
       }),
       execute: guarded(async (i: { kind?: LinkKind; id?: string }) =>
-        call<{ data: ObligationItem[]; today: string }>(
+        callAll<{ data: ObligationItem[]; today: string }>(
           listObligations,
           i.kind && i.id ? { kind: i.kind, id: i.id } : undefined,
-          {},
           (b) => ({
             data: {
               today: b.today,
@@ -1051,9 +1063,9 @@ export function buildTools(rc: RunCtx, counter: Counter) {
         let orderId = i.order.toLowerCase();
         if (!orderId.startsWith("ord_")) {
           // A visible order number: find its id through the same list handler the UI uses.
-          const r = await runEndpoint(rc, listOrders, undefined, {});
+          const r = await runEndpointAll(rc, listOrders);
           if (isError(r)) return err(r.status, "lookup_failed", "Could not look up that order.");
-          const found = (r.body as { data: Order[] }).data.find(
+          const found = (r.body as { data: OrderSummary[] }).data.find(
             (o) => o.number.toLowerCase() === i.order.toLowerCase(),
           );
           if (!found) return err(404, "not_found", "No order with that number");
@@ -1083,29 +1095,29 @@ export function buildTools(rc: RunCtx, counter: Counter) {
       execute: guarded(async (i: { kind: string }) => {
         switch (i.kind) {
           case "account":
-            return call<{ data: Account[] }>(listAccounts, undefined, {}, (b) => ({
+            return callAll<{ data: Account[] }>(listAccounts, undefined, (b) => ({
               data: b.data.slice(-20).map(accountView),
             }));
           case "order":
-            return call<{ data: Order[] }>(listOrders, undefined, {}, (b) => ({
+            return callAll<{ data: OrderSummary[] }>(listOrders, undefined, (b) => ({
               data: b.data.slice(-20).map((o) => ({
                 id: o.id,
                 number: o.number,
                 owner: userName(o.ownerId),
                 status: o.status,
-                lines: o.lines.length,
+                lines: o.lineCount,
               })),
             }));
           case "contract":
-            return call<{ data: Contract[] }>(listContracts, undefined, {}, (b) => ({
+            return callAll<{ data: Contract[] }>(listContracts, undefined, (b) => ({
               data: b.data.slice(-20).map(contractView),
             }));
           case "asset":
-            return call<{ data: Asset[] }>(listAssets, {}, {}, (b) => ({
+            return callAll<{ data: Asset[] }>(listAssets, undefined, (b) => ({
               data: b.data.slice(-30).map(assetView),
             }));
           default:
-            return call<{ data: Amendment[] }>(listAmendments, undefined, {}, (b) => ({
+            return callAll<{ data: Amendment[] }>(listAmendments, undefined, (b) => ({
               data: b.data.slice(-20).map(amendmentView),
             }));
         }

@@ -18,7 +18,7 @@ import type { Account } from "@/lib/accounts/schema";
 import { computeDelta } from "@/lib/amendments/engine";
 import { prorationText } from "@/lib/amendments/format";
 import type { Amendment, AmendmentDelta, AmendmentOp, DeltaLine } from "@/lib/amendments/types";
-import { ApiClientError, apiFetch } from "@/lib/api/client";
+import { ApiClientError, apiFetch, apiFetchAll } from "@/lib/api/client";
 import type { Asset } from "@/lib/assets/types";
 import { getProduct, localizeProduct, PRODUCTS } from "@/lib/catalog";
 import type { Contract } from "@/lib/contracts/types";
@@ -141,10 +141,10 @@ export function AmendmentView({ amendmentId }: { amendmentId: string }) {
       try {
         const a = await apiFetch<Amendment>(`/api/v1/amendments/${amendmentId}`);
         const [ledger, acc, p, list] = await Promise.all([
-          apiFetch<{ data: Asset[] }>(`/api/v1/assets?orderId=${a.orderId}`),
+          apiFetchAll<Asset>(`/api/v1/assets?orderId=${a.orderId}`),
           apiFetch<Account>(`/api/v1/accounts/${a.accountId}`),
           apiFetch<Contract>(`/api/v1/contracts/${a.parentContractId}`),
-          apiFetch<{ data: Amendment[] }>("/api/v1/amendments"),
+          apiFetchAll<Amendment>("/api/v1/amendments"),
         ]);
         if (cancelled) return;
         setAmendment(a);

@@ -152,8 +152,9 @@ test.describe("3D desk configurator", () => {
     await bundle.getByRole("button", { name: /Add desk and 2 items to order/ }).click();
     await expect(page.getByTestId("bundle-added")).toContainText("Added the desk and 2 more items");
 
+    // The list carries summaries; the order itself has the lines.
     const orders = (await (await page.request.get("/api/v1/orders")).json()).data as any[];
-    const order = orders.at(-1);
+    const order = await (await page.request.get(`/api/v1/orders/${orders.at(-1).id}`)).json();
     expect(order.lines.map((l: any) => l.productId)).toEqual([
       "altis-desk",
       "altis-chair",

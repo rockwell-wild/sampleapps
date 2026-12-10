@@ -20,6 +20,8 @@ import { adjustSchema, groupName, lineInputSchema } from "./schemas";
 import { orderNet } from "@/lib/orders/totals";
 import { idPattern } from "@/lib/ids";
 import { SEQ, nextNumber } from "@/lib/data/sequence";
+import { paginate, pageParams } from "@/lib/data/page";
+import { orderSummary } from "@/lib/orders/summary";
 
 const now = () => new Date().toISOString();
 
@@ -27,8 +29,12 @@ export const listOrders = defineEndpoint({
   name: "orders.list",
   method: "GET",
   path: "/api/v1/orders",
-  async run(ctx) {
-    return json({ data: await listRecords<Order>(ctx, "order") });
+  input: z.strictObject(pageParams),
+  async run(ctx, input) {
+    // Summaries: an order's lines can be hundreds of KB, so the list carries their count and net total
+    // and `GET /api/v1/orders/:id` the lines themselves.
+    const page = paginate(await listRecords<Order>(ctx, "order"), input);
+    return json({ ...page, data: page.data.map(orderSummary) });
   },
 });
 
