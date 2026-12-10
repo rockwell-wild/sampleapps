@@ -26,6 +26,8 @@ export const POLICIES = {
   workspaceJoin: { limit: 10, windowSeconds: 600 },
   /** The shared-workspace poll, per device. Kept apart from apiSession so polling cannot starve real work. */
   workspacePoll: { limit: 40, windowSeconds: 60 },
+  /** Content-Security-Policy violation reports, per IP. A batch of reports is one request. */
+  cspReportIp: { limit: 30, windowSeconds: 60 },
   /** Chatbot, per IP. */
   chatIpHour: { limit: 10, windowSeconds: 3600 },
   chatIpDay: { limit: 40, windowSeconds: 86400 },
@@ -39,4 +41,5 @@ export const BODY_LIMITS = {
   default: 64 * 1024,
   document: 256 * 1024,
   chat: 8 * 1024,
+  cspReport: 32 * 1024,
 } as const;

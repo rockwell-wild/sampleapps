@@ -13,7 +13,7 @@ import {
   readSessionCookie,
   signSessionId,
 } from "@/lib/session/sign";
-import { appCsp, cspHeaderName, themeScriptSource } from "@/lib/csp";
+import { CSP_REPORT_PATH, appCsp, cspHeaderName, themeScriptSource } from "@/lib/csp";
 import { requestIdFrom } from "@/lib/api/request-id";
 
 /**
@@ -36,8 +36,10 @@ export async function proxy(req: NextRequest) {
 
   const path = req.nextUrl.pathname;
   const isPage = !path.startsWith("/api/");
-  // Only the app itself has a session; the pop-out API panel page just needs the policy.
-  const hasSession = path.startsWith("/api/") || path.startsWith("/quote-to-cash");
+  // Only the app itself has a session; the pop-out API panel page just needs the policy, and browsers
+  // post violation reports without cookies, so a report must not mint one.
+  const hasSession =
+    (path.startsWith("/api/") && path !== CSP_REPORT_PATH) || path.startsWith("/quote-to-cash");
   let csp: string | null = null;
   if (isPage) {
     const nonce = btoa(crypto.randomUUID());
