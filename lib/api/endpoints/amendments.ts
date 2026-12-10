@@ -1,5 +1,5 @@
-import type { Order } from "@/lib/orders/types";
 import "server-only";
+import type { Order } from "@/lib/orders/types";
 import { withLock } from "@/lib/data/lock";
 import { z } from "zod";
 import type { Account } from "@/lib/accounts/schema";
@@ -22,10 +22,11 @@ import {
   revField,
 } from "@/lib/data/records";
 import { selectionSchema } from "./schemas";
+import { idPattern } from "@/lib/ids";
 
 const now = () => new Date().toISOString();
 const iso = z.string().refine(isIsoDate, "Use a valid date (YYYY-MM-DD)");
-const assetId = z.string().regex(/^ast_[a-z0-9]{8}$/);
+const assetId = z.string().regex(idPattern("ast"));
 
 export const opSchema = z.discriminatedUnion("op", [
   z.strictObject({
