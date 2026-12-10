@@ -38,7 +38,10 @@ export function ObligationsPanel({
         <h2 id={`obl-${id}`} className="text-base font-semibold">
           Obligations
         </h2>
-        <Link href="/quote-to-cash/obligations" className="text-sm text-link underline">
+        <Link
+          href="/quote-to-cash/obligations"
+          className="inline-flex min-h-6 items-center text-sm text-link underline"
+        >
           All obligations
         </Link>
       </div>

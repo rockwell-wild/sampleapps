@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test } from "@playwright/test";
 
 test("bulk actions on the recycle bin", async ({ page }) => {
@@ -81,7 +81,7 @@ test("bulk actions on catalog tiles and order lines", async ({ page }) => {
   const catBar = page.getByTestId("catalog-bulk-bar");
   await expect(catBar).toContainText("3 selected");
   const axeCat = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
   expect(axeCat.violations.map((v) => v.id)).toEqual([]);
   await catBar.getByRole("button", { name: "Add to order" }).click();
@@ -101,7 +101,7 @@ test("bulk actions on catalog tiles and order lines", async ({ page }) => {
   const bar = page.getByTestId("line-bulk-bar");
   await expect(bar).toBeVisible();
   const axeOrder = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
   expect(axeOrder.violations.map((v) => v.id)).toEqual([]);
   await bar.getByLabel("Discount percent for selected lines").fill("25");
@@ -140,7 +140,7 @@ test("bulk actions on overview widget rows and related records", async ({ page }
     .nth(1)
     .check();
   const axeDash = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
   expect(
     axeDash.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`),

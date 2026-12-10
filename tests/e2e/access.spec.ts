@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
 
 const nav = (page: Page) => page.getByRole("navigation", { name: "Quote-to-Cash" });
@@ -51,7 +51,9 @@ test("Customer Support loses the sidebar items it cannot read, and the admin pag
 test("a permission set adds a permission to a profile, enforced on the API", async ({ page }) => {
   await page.goto("/quote-to-cash/admin/access");
   await expect(page.getByTestId("no-permsets")).toBeVisible();
-  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const r = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(r.violations.map((v) => v.id)).toEqual([]);
 
   await page.getByTestId("new-permset").click();
@@ -168,7 +170,9 @@ test("a rep sends a large contract for approval; Approve is disabled with the re
   );
   await expect(approve).toHaveAttribute("aria-describedby", /(^| )approve-blocked( |$)/);
   await expect(approve).toHaveAccessibleDescription(/Sales Rep is not allowed to approve/);
-  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const r = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(r.violations.map((v) => v.id)).toEqual([]);
   const refused = await page.request.post(`/api/v1/contracts/${c.id}/transition`, {
     data: { to: "approved" },
@@ -250,7 +254,9 @@ test.describe("ownership", () => {
     const amend = page.getByRole("button", { name: "Amend", exact: true });
     await expect(amend).toBeDisabled();
     await expect(page.locator("#amend-blocked")).toContainText("belongs to");
-    const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    const r = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+      .analyze();
     expect(r.violations.map((v) => v.id)).toEqual([]);
     const refused = await page.request.post(`/api/v1/contracts/${theirs.id}/amendments`, {
       data: { mode: "terms" },

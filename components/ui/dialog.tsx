@@ -39,8 +39,12 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={onClose}
-      onCancel={onClose}
+      // Escape fires "cancel" and then "close", so listening to close alone calls onClose once.
+      // The browser fires "close" a task after close(); if the dialog was opened again in between
+      // (a quick second click), that event belongs to the old dialog and must not shut the new one.
+      onClose={() => {
+        if (!ref.current?.open) onClose();
+      }}
       className={cn(
         "m-auto w-[min(92vw,34rem)] rounded-lg border border-border bg-card p-0 text-foreground backdrop:bg-black/50",
         className,

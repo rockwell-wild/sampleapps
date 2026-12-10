@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test } from "@playwright/test";
 
 test.use({ viewport: { width: 390, height: 780 } });
@@ -42,7 +42,7 @@ test("pages do not scroll sideways on a phone and pass axe", async ({ page }) =>
     );
     expect(extra, `${u} scrolls sideways by ${extra}px`).toBeLessThanOrEqual(1);
     const axe = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
       .analyze();
     expect(axe.violations.map((v) => `${u} ${v.id}`)).toEqual([]);
   }

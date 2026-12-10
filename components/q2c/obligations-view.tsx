@@ -277,7 +277,7 @@ export function ObligationsView() {
       text: (o) => o.link?.label ?? "",
       cell: (o) =>
         o.link ? (
-          <Link href={o.link.href} className="text-link underline">
+          <Link href={o.link.href} className="inline-flex min-h-6 items-center text-link underline">
             {o.link.label}
           </Link>
         ) : (
