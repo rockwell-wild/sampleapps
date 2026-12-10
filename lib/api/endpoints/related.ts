@@ -6,6 +6,7 @@ import type { Asset } from "@/lib/assets/types";
 import { loadAccess, need } from "@/lib/access/enforce";
 import { notFound } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
+import { relatedList } from "@/lib/api/responses/records";
 import { STATUS_LABEL } from "@/lib/contracts/state";
 import type { Contract } from "@/lib/contracts/types";
 import { getRecord, listRecords } from "@/lib/data/records";
@@ -70,6 +71,7 @@ export const listRelated = defineEndpoint({
   name: "related.list",
   method: "GET",
   path: "/api/v1/related",
+  output: relatedList,
   input: z.strictObject({
     type: z.enum(["account", "order", "contract", "asset", "amendment"]),
     id: z.string().regex(/^[a-z]{3}_[a-z0-9]{8}$/),

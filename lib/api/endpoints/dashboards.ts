@@ -3,6 +3,13 @@ import { z } from "zod";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
 import {
+  dashboard,
+  dashboardList,
+  dashboardRun,
+  savedDashboard,
+} from "@/lib/api/responses/insight";
+import { ok } from "@/lib/api/responses/kit";
+import {
   deleteRecord,
   getRecord,
   listRecords,
@@ -75,6 +82,7 @@ export const listDashboards = defineEndpoint({
   name: "dashboards.list",
   method: "GET",
   path: "/api/v1/dashboards",
+  output: dashboardList,
   async run(ctx) {
     const mine = (await listRecords<StoredDashboard>(ctx, "dashboard")).map((d) => ({
       id: d.id,
@@ -98,6 +106,7 @@ export const createDashboard = defineEndpoint({
   name: "dashboards.create",
   method: "POST",
   path: "/api/v1/dashboards",
+  output: savedDashboard,
   input: z.strictObject(body),
   async run(ctx, input) {
     if ((await listRecords<StoredDashboard>(ctx, "dashboard")).length >= MAX_USER_DASHBOARDS)
@@ -114,6 +123,7 @@ export const getDashboard = defineEndpoint({
   name: "dashboards.get",
   method: "GET",
   path: "/api/v1/dashboards/:id",
+  output: dashboard,
   async run(ctx) {
     const d = await findDashboard(ctx, ctx.params.id!);
     if (!d) throw notFound("Dashboard");
@@ -125,6 +135,7 @@ export const patchDashboard = defineEndpoint({
   name: "dashboards.patch",
   method: "PATCH",
   path: "/api/v1/dashboards/:id",
+  output: savedDashboard,
   input: z.strictObject({
     name: body.name.optional(),
     description: body.description.optional(),
@@ -154,6 +165,7 @@ export const deleteDashboard = defineEndpoint({
   name: "dashboards.delete",
   method: "DELETE",
   path: "/api/v1/dashboards/:id",
+  output: ok,
   async run(ctx) {
     const id = ctx.params.id!;
     if (isStandardId(id))
@@ -179,6 +191,7 @@ export const runDashboard = defineEndpoint({
   name: "dashboards.run",
   method: "POST",
   path: "/api/v1/dashboards/:id/run",
+  output: dashboardRun,
   input: z.strictObject({
     /** Field id to a chosen value. Applied to every report that has the field. */
     filters: z.record(z.string().max(40), z.string().max(80)).optional(),

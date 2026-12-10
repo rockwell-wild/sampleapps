@@ -3,6 +3,14 @@ import { z } from "zod";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
 import {
+  report,
+  reportList,
+  reportRun,
+  reportSourceList,
+  savedReport,
+} from "@/lib/api/responses/insight";
+import { ok } from "@/lib/api/responses/kit";
+import {
   deleteRecord,
   getRecord,
   listRecords,
@@ -104,6 +112,7 @@ export const reportSources = defineEndpoint({
   name: "reports.sources",
   method: "GET",
   path: "/api/v1/reports/sources",
+  output: reportSourceList,
   async run(ctx) {
     const defs = await objects(ctx);
     const data = await loadReportData(ctx);
@@ -135,6 +144,7 @@ export const listReports = defineEndpoint({
   name: "reports.list",
   method: "GET",
   path: "/api/v1/reports",
+  output: reportList,
   async run(ctx) {
     const defs = await objects(ctx);
     const label = (s: string) => sourceMeta(s, defs)?.label ?? "Deleted object";
@@ -179,6 +189,7 @@ export const createReport = defineEndpoint({
   name: "reports.create",
   method: "POST",
   path: "/api/v1/reports",
+  output: savedReport,
   input: reportSchema,
   async run(ctx, input) {
     if ((await listRecords<StoredReport>(ctx, "report")).length >= MAX_USER_REPORTS)
@@ -195,6 +206,7 @@ export const getReport = defineEndpoint({
   name: "reports.get",
   method: "GET",
   path: "/api/v1/reports/:id",
+  output: report,
   async run(ctx) {
     const r = await findReport(ctx, ctx.params.id!);
     if (!r) throw notFound("Report");
@@ -206,6 +218,7 @@ export const patchReport = defineEndpoint({
   name: "reports.patch",
   method: "PATCH",
   path: "/api/v1/reports/:id",
+  output: savedReport,
   input: z.strictObject({
     ...(Object.fromEntries(Object.entries(body).map(([k, v]) => [k, v.optional()])) as {
       [K in keyof typeof body]: z.ZodOptional<(typeof body)[K]>;
@@ -234,6 +247,7 @@ export const deleteReport = defineEndpoint({
   name: "reports.delete",
   method: "DELETE",
   path: "/api/v1/reports/:id",
+  output: ok,
   async run(ctx) {
     const id = ctx.params.id!;
     if (isStandardId(id))
@@ -283,6 +297,7 @@ export const runAdHoc = defineEndpoint({
   name: "reports.run",
   method: "POST",
   path: "/api/v1/reports/run",
+  output: reportRun,
   input: z.strictObject({
     report: reportSchema,
     drill: z.array(filterSchema).max(MAX_FILTERS).optional(),
@@ -298,6 +313,7 @@ export const runSaved = defineEndpoint({
   name: "reports.run_saved",
   method: "GET",
   path: "/api/v1/reports/:id/run",
+  output: reportRun,
   input: z.strictObject({ scope: scopeSchema.optional() }),
   async run(ctx, input) {
     const r = await findReport(ctx, ctx.params.id!);

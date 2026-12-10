@@ -370,7 +370,7 @@ export function DashboardView({
               id="dash-pick"
               value={id}
               onChange={(e) => router.push(`/quote-to-cash?d=${e.target.value}`)}
-              className="h-9 max-w-[16rem] rounded-lg border border-border bg-card px-3 text-sm font-medium"
+              className="h-9 w-64 max-w-full rounded-lg border border-border bg-card px-3 text-sm font-medium"
             >
               {list.some((d) => !d.standard) ? (
                 <optgroup label="My dashboards">
@@ -393,8 +393,11 @@ export function DashboardView({
                   ))}
               </optgroup>
             </select>
-            <p className="text-sm text-muted-foreground">{dash?.description}</p>
           </div>
+          {/* Two lines are reserved on phones and one on wider screens, so the buttons below do not move when it loads. */}
+          <p className="mt-2 min-h-10 text-sm text-muted-foreground sm:min-h-5">
+            {dash?.description}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
@@ -534,6 +537,9 @@ export function DashboardView({
         </div>
       ) : null}
 
+      {/* Above the filters, so the filters and cards arriving with the run do not push it around. */}
+      <ObligationsGlance />
+
       {dash && !editing ? (
         <div
           className="mt-4 flex flex-wrap items-end gap-3"
@@ -624,15 +630,14 @@ export function DashboardView({
         </div>
       ) : null}
 
-      <ObligationsGlance />
-
       {error ? (
         <p role="alert" className="mt-3 text-danger">
           {error}
         </p>
       ) : null}
       {!data && !error ? (
-        <p role="status" className="mt-3 text-muted-foreground">
+        // A screen tall, so the footer stays below the fold until the cards replace it.
+        <p role="status" className="mt-3 min-h-screen text-muted-foreground">
           Loading the overview…
         </p>
       ) : null}
