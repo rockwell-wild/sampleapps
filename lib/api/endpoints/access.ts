@@ -2,6 +2,8 @@ import "server-only";
 import { z } from "zod";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
+import { ok } from "@/lib/api/responses/kit";
+import { accessView, permissionSetList, storedPermissionSet } from "@/lib/api/responses/setup";
 import { accessIdFor, loadAccess, type StoredPermset } from "@/lib/access/enforce";
 import {
   ALL_PERMISSIONS,
@@ -42,6 +44,7 @@ export const getAccess = defineEndpoint({
   name: "access.get",
   method: "GET",
   path: "/api/v1/access",
+  output: accessView,
   async run(ctx) {
     return json(await view(ctx));
   },
@@ -56,6 +59,7 @@ export const putAccess = defineEndpoint({
   name: "access.put",
   method: "PUT",
   path: "/api/v1/access",
+  output: accessView,
   input: z.strictObject({
     /** Either one: a person implies their profile, and a profile alone means that profile's person. */
     profile: z.string().max(20).optional(),
@@ -98,6 +102,7 @@ export const listPermsets = defineEndpoint({
   name: "access.permsets.list",
   method: "GET",
   path: "/api/v1/access/permission-sets",
+  output: permissionSetList,
   async run(ctx) {
     return json({ data: (await view(ctx)).permissionSets });
   },
@@ -107,6 +112,7 @@ export const createPermset = defineEndpoint({
   name: "access.permsets.create",
   method: "POST",
   path: "/api/v1/access/permission-sets",
+  output: storedPermissionSet,
   input: z.strictObject({ ...body, description: body.description.default("") }),
   async run(ctx, input) {
     const l = await loadAccess(ctx);
@@ -130,6 +136,7 @@ export const patchPermset = defineEndpoint({
   name: "access.permsets.patch",
   method: "PATCH",
   path: "/api/v1/access/permission-sets/:id",
+  output: storedPermissionSet,
   input: z.strictObject({
     name: body.name.optional(),
     description: body.description.optional(),
@@ -157,6 +164,7 @@ export const deletePermset = defineEndpoint({
   name: "access.permsets.delete",
   method: "DELETE",
   path: "/api/v1/access/permission-sets/:id",
+  output: ok,
   async run(ctx) {
     if (!(await getRecord(ctx, "permset", ctx.params.id!))) throw notFound("Permission set");
     await deleteRecord(ctx, "permset", ctx.params.id!);

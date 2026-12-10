@@ -2,6 +2,12 @@ import "server-only";
 import { z } from "zod";
 import { ApiError } from "@/lib/api/errors";
 import { defineEndpoint, json, tooMany } from "@/lib/api/endpoint";
+import {
+  workspaceCode,
+  workspaceJoined,
+  workspaceLeft,
+  workspaceState,
+} from "@/lib/api/responses/setup";
 import { loadAccess } from "@/lib/access/enforce";
 import { userName } from "@/lib/access/model";
 import { consume } from "@/lib/rate-limit";
@@ -22,6 +28,7 @@ export const workspaceStatus = defineEndpoint({
   name: "workspace.status",
   method: "GET",
   path: "/api/v1/workspace",
+  output: workspaceState,
   async run(ctx) {
     const meta = await ctx.store.hget(`s:${ctx.sid}:meta`, "shared");
     if (meta !== "1") return json({ shared: false, rev: "", peers: [] });
@@ -35,6 +42,7 @@ export const workspaceShare = defineEndpoint({
   name: "workspace.share",
   method: "POST",
   path: "/api/v1/workspace/share",
+  output: workspaceCode,
   async run(ctx) {
     const code = await createJoinCode(ctx);
     return json({ code, expiresInSeconds: JOIN_TTL_SECONDS });
@@ -49,6 +57,7 @@ export const workspaceJoin = defineEndpoint({
   name: "workspace.join",
   method: "POST",
   path: "/api/v1/workspace/join",
+  output: workspaceJoined,
   input: z.strictObject({
     code: z.string().trim().toUpperCase().regex(JOIN_CODE_RE, "Codes are 6 letters and numbers"),
   }),
@@ -75,6 +84,7 @@ export const workspaceLeave = defineEndpoint({
   name: "workspace.leave",
   method: "POST",
   path: "/api/v1/workspace/leave",
+  output: workspaceLeft,
   async run() {
     return { status: 200, body: { left: true }, moveTo: newSessionId() };
   },

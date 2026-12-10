@@ -55,7 +55,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Access"
                 }
               }
             }
@@ -150,7 +150,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Access"
                 }
               }
             }
@@ -196,7 +196,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AccessPermsetsListResponse"
                 }
               }
             }
@@ -295,7 +295,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/SavedPermissionSet"
                 }
               }
             }
@@ -372,7 +372,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Ok"
                 }
               }
             }
@@ -482,7 +482,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/SavedPermissionSet"
                 }
               }
             }
@@ -1181,7 +1181,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Navigation"
                 }
               }
             }
@@ -1225,7 +1225,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Navigation"
                 }
               }
             }
@@ -1336,7 +1336,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Navigation"
                 }
               }
             }
@@ -5523,7 +5523,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ExportAllResponse"
                 }
               }
             }
@@ -9461,7 +9461,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/OrdersSyncPreviewResponse"
                 }
               }
             }
@@ -9561,7 +9561,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/OrdersSyncResponse"
                 }
               }
             }
@@ -9672,7 +9672,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/RecordsTransferResponse"
                 }
               }
             }
@@ -11730,7 +11730,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/SamplesLoadResponse"
                 }
               }
             }
@@ -12450,7 +12450,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/WebhooksListResponse"
                 }
               }
             }
@@ -12496,7 +12496,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/WorkspaceStatusResponse"
                 }
               }
             }
@@ -12583,7 +12583,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/WorkspaceJoinResponse"
                 }
               }
             }
@@ -12649,7 +12649,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/WorkspaceLeaveResponse"
                 }
               }
             }
@@ -12715,7 +12715,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/WorkspaceShareResponse"
                 }
               }
             }
@@ -12875,6 +12875,76 @@
       }
     },
     "schemas": {
+      "Access": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "string",
+            "description": "The profile this session runs as."
+          },
+          "user": {
+            "type": "string",
+            "description": "The person this session runs as; their profile is `profile`."
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemoUser"
+            }
+          },
+          "sets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Permission set ids assigned on top of the profile."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Everything the profile and sets allow, sorted."
+          },
+          "profiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Profile"
+            }
+          },
+          "permissionSets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionSet"
+            }
+          }
+        },
+        "required": [
+          "profile",
+          "user",
+          "users",
+          "sets",
+          "permissions",
+          "profiles",
+          "permissionSets"
+        ],
+        "additionalProperties": false
+      },
+      "AccessPermsetsListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionSet"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
       "Account": {
         "type": "object",
         "properties": {
@@ -14710,6 +14780,122 @@
         ],
         "additionalProperties": false
       },
+      "CrmOpportunity": {
+        "type": "object",
+        "properties": {
+          "sobject": {
+            "type": "string",
+            "const": "Opportunity"
+          },
+          "operation": {
+            "type": "string",
+            "const": "upsert"
+          },
+          "externalIdField": {
+            "type": "string"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "record": {
+            "type": "object",
+            "properties": {
+              "Name": {
+                "type": "string"
+              },
+              "AccountExternalId__c": {
+                "type": "string"
+              },
+              "StageName": {
+                "type": "string"
+              },
+              "CloseDate": {
+                "type": "string"
+              },
+              "Amount": {
+                "type": "number",
+                "description": "Major units, for example 1250.5."
+              },
+              "CurrencyIsoCode": {
+                "type": "string",
+                "enum": [
+                  "USD",
+                  "EUR",
+                  "GBP",
+                  "JPY"
+                ]
+              },
+              "Type": {
+                "type": "string",
+                "enum": [
+                  "New Business",
+                  "Existing Business"
+                ]
+              },
+              "Description": {
+                "type": "string"
+              },
+              "OpportunityLineItems": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "ProductCode": {
+                      "type": "string"
+                    },
+                    "Name": {
+                      "type": "string"
+                    },
+                    "Quantity": {
+                      "type": "number"
+                    },
+                    "TotalPrice": {
+                      "type": "number",
+                      "description": "Major units, for example 1250.5."
+                    },
+                    "UnitPrice": {
+                      "type": "number",
+                      "description": "Major units, for example 1250.5."
+                    },
+                    "Description": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ProductCode",
+                    "Name",
+                    "Quantity",
+                    "TotalPrice",
+                    "UnitPrice",
+                    "Description"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "Name",
+              "AccountExternalId__c",
+              "StageName",
+              "CloseDate",
+              "Amount",
+              "CurrencyIsoCode",
+              "Type",
+              "Description",
+              "OpportunityLineItems"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "sobject",
+          "operation",
+          "externalIdField",
+          "externalId",
+          "record"
+        ],
+        "additionalProperties": false
+      },
       "CustomObject": {
         "type": "object",
         "properties": {
@@ -15046,6 +15232,205 @@
         ],
         "additionalProperties": false
       },
+      "DemoUser": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "profile": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "profile"
+        ],
+        "additionalProperties": false
+      },
+      "ErpSalesOrder": {
+        "type": "object",
+        "properties": {
+          "recordType": {
+            "type": "string",
+            "const": "salesOrder"
+          },
+          "operation": {
+            "type": "string",
+            "const": "create"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "body": {
+            "type": "object",
+            "properties": {
+              "tranId": {
+                "type": "string"
+              },
+              "tranDate": {
+                "type": "string"
+              },
+              "entity": {
+                "type": "object",
+                "properties": {
+                  "externalId": {
+                    "type": "string"
+                  },
+                  "refName": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "externalId",
+                  "refName"
+                ],
+                "additionalProperties": false
+              },
+              "currency": {
+                "type": "object",
+                "properties": {
+                  "refName": {
+                    "type": "string",
+                    "enum": [
+                      "USD",
+                      "EUR",
+                      "GBP",
+                      "JPY"
+                    ]
+                  }
+                },
+                "required": [
+                  "refName"
+                ],
+                "additionalProperties": false
+              },
+              "terms": {
+                "type": "object",
+                "properties": {
+                  "refName": {
+                    "type": "string",
+                    "enum": [
+                      "Net 15",
+                      "Net 30",
+                      "Net 45",
+                      "Net 60"
+                    ]
+                  }
+                },
+                "required": [
+                  "refName"
+                ],
+                "additionalProperties": false
+              },
+              "orderStatus": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "enum": [
+                      "A",
+                      "B"
+                    ]
+                  },
+                  "refName": {
+                    "type": "string",
+                    "enum": [
+                      "Pending Approval",
+                      "Pending Fulfillment"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "refName"
+                ],
+                "additionalProperties": false
+              },
+              "memo": {
+                "type": "string"
+              },
+              "item": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "item": {
+                          "type": "object",
+                          "properties": {
+                            "externalId": {
+                              "type": "string"
+                            },
+                            "refName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "externalId",
+                            "refName"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "quantity": {
+                          "type": "number"
+                        },
+                        "amount": {
+                          "type": "number",
+                          "description": "Major units, for example 1250.5."
+                        },
+                        "rate": {
+                          "type": "number",
+                          "description": "Major units, for example 1250.5."
+                        },
+                        "description": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "item",
+                        "quantity",
+                        "amount",
+                        "rate",
+                        "description"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "tranId",
+              "tranDate",
+              "entity",
+              "currency",
+              "terms",
+              "orderStatus",
+              "memo",
+              "item"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "recordType",
+          "operation",
+          "externalId",
+          "body"
+        ],
+        "additionalProperties": false
+      },
       "Evaluation": {
         "type": "object",
         "properties": {
@@ -15113,6 +15498,60 @@
           "normalized",
           "violations",
           "optionState"
+        ],
+        "additionalProperties": false
+      },
+      "ExportAllResponse": {
+        "type": "object",
+        "properties": {
+          "exportedAt": {
+            "type": "string"
+          },
+          "notice": {
+            "type": "string"
+          },
+          "counts": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Records per list."
+          },
+          "records": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "createdAt"
+                ],
+                "additionalProperties": {}
+              }
+            },
+            "description": "Every live record by list (accounts, orders, contracts and so on), as the store keeps it."
+          }
+        },
+        "required": [
+          "exportedAt",
+          "notice",
+          "counts",
+          "records"
         ],
         "additionalProperties": false
       },
@@ -15544,6 +15983,113 @@
         },
         "required": [
           "added"
+        ],
+        "additionalProperties": false
+      },
+      "NavItem": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "reports",
+              "accounts",
+              "orders",
+              "catalog",
+              "contracts",
+              "assets",
+              "amendments",
+              "obligations",
+              "tasks",
+              "bin",
+              "settings",
+              "object"
+            ]
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "defaultLabel": {
+            "type": "string",
+            "description": "The label before any rename."
+          },
+          "custom": {
+            "type": "boolean",
+            "description": "A custom object's list, not a standard page."
+          }
+        },
+        "required": [
+          "key",
+          "href",
+          "label",
+          "icon",
+          "hidden",
+          "defaultLabel",
+          "custom"
+        ],
+        "additionalProperties": false
+      },
+      "Navigation": {
+        "type": "object",
+        "properties": {
+          "config": {
+            "type": "object",
+            "properties": {
+              "order": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Item keys, first to last."
+              },
+              "hidden": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "labels": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Item key to the label shown instead."
+              }
+            },
+            "required": [
+              "order",
+              "hidden",
+              "labels"
+            ],
+            "additionalProperties": false
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NavItem"
+            }
+          },
+          "customized": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "config",
+          "items",
+          "customized"
         ],
         "additionalProperties": false
       },
@@ -16583,6 +17129,190 @@
         ],
         "additionalProperties": false
       },
+      "OrdersSyncPreviewResponse": {
+        "type": "object",
+        "properties": {
+          "crm": {
+            "$ref": "#/components/schemas/CrmOpportunity"
+          },
+          "erp": {
+            "$ref": "#/components/schemas/ErpSalesOrder"
+          },
+          "auth": {
+            "type": "object",
+            "properties": {
+              "note": {
+                "type": "string"
+              },
+              "token": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "body": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "url",
+                  "body"
+                ],
+                "additionalProperties": false
+              },
+              "request": {
+                "type": "object",
+                "properties": {
+                  "crm": {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "type": "string"
+                      },
+                      "url": {
+                        "type": "string"
+                      },
+                      "headers": {
+                        "type": "object",
+                        "properties": {
+                          "Authorization": {
+                            "type": "string"
+                          },
+                          "Content-Type": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "Authorization",
+                          "Content-Type"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "url",
+                      "headers"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "erp": {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "type": "string"
+                      },
+                      "url": {
+                        "type": "string"
+                      },
+                      "headers": {
+                        "type": "object",
+                        "properties": {
+                          "Authorization": {
+                            "type": "string"
+                          },
+                          "Content-Type": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "Authorization",
+                          "Content-Type"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "url",
+                      "headers"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "crm",
+                  "erp"
+                ],
+                "additionalProperties": false
+              },
+              "idempotency": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "note",
+              "token",
+              "request",
+              "idempotency"
+            ],
+            "additionalProperties": false,
+            "description": "How a real integration would authenticate. The hosts are fictional."
+          }
+        },
+        "required": [
+          "crm",
+          "erp",
+          "auth"
+        ],
+        "additionalProperties": false
+      },
+      "OrdersSyncResponse": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "crm.opportunity.upsert",
+                "erp.sales_order.create"
+              ]
+            }
+          },
+          "target": {
+            "type": "string",
+            "const": "Demo inbox"
+          }
+        },
+        "required": [
+          "sent",
+          "target"
+        ],
+        "additionalProperties": false
+      },
+      "PermissionSet": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Permission ids such as \"order:edit\"."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "permissions"
+        ],
+        "additionalProperties": false
+      },
       "PriceAdjust": {
         "type": "object",
         "properties": {
@@ -17602,6 +18332,33 @@
         ],
         "additionalProperties": false
       },
+      "Profile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "description",
+          "permissions"
+        ],
+        "additionalProperties": false
+      },
       "RecordLink": {
         "type": "object",
         "properties": {
@@ -17630,6 +18387,48 @@
           "id",
           "label",
           "href"
+        ],
+        "additionalProperties": false
+      },
+      "RecordsTransferResponse": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string"
+          },
+          "ownerName": {
+            "type": "string"
+          },
+          "moved": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "account",
+                    "order",
+                    "contract"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "id"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Records whose owner changed; those the person already owned are left out."
+          }
+        },
+        "required": [
+          "owner",
+          "ownerName",
+          "moved"
         ],
         "additionalProperties": false
       },
@@ -18565,6 +19364,28 @@
         ],
         "additionalProperties": false
       },
+      "SamplesLoadResponse": {
+        "type": "object",
+        "properties": {
+          "accountIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "orderIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountIds",
+          "orderIds"
+        ],
+        "additionalProperties": false
+      },
       "SavedDashboard": {
         "type": "object",
         "properties": {
@@ -18613,6 +19434,41 @@
           "standard",
           "createdAt",
           "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "SavedPermissionSet": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Permission ids such as \"order:edit\"."
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "rev": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "permissions",
+          "createdAt"
         ],
         "additionalProperties": false
       },
@@ -19258,6 +20114,156 @@
           "kind",
           "message",
           "options"
+        ],
+        "additionalProperties": false
+      },
+      "WebhookDelivery": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "flowName": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string",
+            "description": "\"Demo inbox\", or the host the request went to."
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "delivered",
+              "failed"
+            ]
+          },
+          "httpStatus": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "flowName",
+          "target",
+          "outcome",
+          "signature",
+          "timestamp",
+          "body"
+        ],
+        "additionalProperties": false
+      },
+      "WebhooksListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookDelivery"
+            }
+          },
+          "allowedHosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Hosts a flow's webhook may call besides the inbox."
+          }
+        },
+        "required": [
+          "data",
+          "allowedHosts"
+        ],
+        "additionalProperties": false
+      },
+      "WorkspaceJoinResponse": {
+        "type": "object",
+        "properties": {
+          "joined": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "joined"
+        ],
+        "additionalProperties": false
+      },
+      "WorkspaceLeaveResponse": {
+        "type": "object",
+        "properties": {
+          "left": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "left"
+        ],
+        "additionalProperties": false
+      },
+      "WorkspaceShareResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "expiresInSeconds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "expiresInSeconds"
+        ],
+        "additionalProperties": false
+      },
+      "WorkspaceStatusResponse": {
+        "type": "object",
+        "properties": {
+          "shared": {
+            "type": "boolean"
+          },
+          "rev": {
+            "type": "string",
+            "description": "Changes when another device writes; empty when not shared."
+          },
+          "peers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Other devices here now."
+          }
+        },
+        "required": [
+          "shared",
+          "rev",
+          "peers"
         ],
         "additionalProperties": false
       },

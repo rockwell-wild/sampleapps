@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { Contract } from "@/lib/contracts/types";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
+import { transferred } from "@/lib/api/responses/setup";
 import { notFound } from "@/lib/api/errors";
 import { USERS, userById } from "@/lib/access/model";
 import { getRecord, listRecords, putRecord } from "@/lib/data/records";
@@ -19,6 +20,7 @@ export const transferOwner = defineEndpoint({
   name: "records.transfer",
   method: "POST",
   path: "/api/v1/owner",
+  output: transferred,
   input: z.strictObject({
     kind: z.enum(["account", "order", "contract"]),
     id: z.string().regex(/^[a-z]{3}_[a-z0-9]{8}$/),

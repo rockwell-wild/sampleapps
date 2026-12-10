@@ -36,6 +36,14 @@ const ep = {
   ...(await import("@/lib/api/endpoints/activity")),
   ...(await import("@/lib/api/endpoints/related")),
   ...(await import("@/lib/api/endpoints/search")),
+  ...(await import("@/lib/api/endpoints/access")),
+  ...(await import("@/lib/api/endpoints/navigation")),
+  ...(await import("@/lib/api/endpoints/samples")),
+  ...(await import("@/lib/api/endpoints/sync")),
+  ...(await import("@/lib/api/endpoints/transfer")),
+  ...(await import("@/lib/api/endpoints/webhooks")),
+  ...(await import("@/lib/api/endpoints/workspace")),
+  ...(await import("@/lib/api/endpoints/export")),
 };
 const { docText, parseDoc } = await import("@/lib/editor/changes");
 const { hashDocument } = await import("@/lib/hash");
@@ -530,6 +538,59 @@ describe("responses match public/openapi.json", () => {
     await hit(ep.binPurge, `/api/v1/bin/contract/${cid}`, undefined, { kind: "contract", id: cid });
     const emptied = await hit(ep.binEmpty, "/api/v1/bin");
     expect(emptied.removed).toBeGreaterThan(0);
+  });
+
+  it("for access, navigation, samples, sync, ownership, webhooks, workspaces and export", async () => {
+    cookie = `sid=${await signSessionId(newSessionId(), "s".repeat(40))}`;
+    const access = await hit(ep.getAccess, "/api/v1/access");
+    let set = await hit(ep.createPermset, "/api/v1/access/permission-sets", {
+      name: "Exports",
+      permissions: ["data:export"],
+    });
+    const psid = set.id as string;
+    set = await hit(
+      ep.patchPermset,
+      `/api/v1/access/permission-sets/${psid}`,
+      { description: "Lets a rep export.", rev: set.rev },
+      { id: psid },
+    );
+    await hit(ep.listPermsets, "/api/v1/access/permission-sets");
+    const rep = access.users.find((u: Json) => u.profile === "rep");
+    const asRep = await hit(ep.putAccess, "/api/v1/access", { user: rep.id, sets: [psid] });
+    expect(asRep.permissions).toContain("data:export");
+    await hit(ep.putAccess, "/api/v1/access", { user: access.user });
+    await hit(ep.deletePermset, `/api/v1/access/permission-sets/${psid}`, undefined, { id: psid });
+
+    const nav = await hit(ep.getNavigation, "/api/v1/admin/navigation");
+    const keys = nav.items.map((i: Json) => i.key) as string[];
+    await hit(ep.putNavigation, "/api/v1/admin/navigation", {
+      order: [...keys].reverse(),
+      hidden: ["bin"],
+      labels: { orders: "Deals" },
+    });
+    await hit(ep.resetNavigation, "/api/v1/admin/navigation");
+
+    const sample = await hit(ep.loadSample, "/api/v1/samples", { kind: "portfolio" });
+    const oid = sample.orderIds[0] as string;
+    await hit(ep.previewOrderSync, `/api/v1/orders/${oid}/sync`, undefined, { id: oid });
+    await hit(ep.sendOrderSync, `/api/v1/orders/${oid}/sync`, {}, { id: oid });
+    const hooks = await hit(ep.listWebhooks, "/api/v1/webhooks");
+    expect(hooks.data.length).toBe(2);
+    const seller = access.users.find((u: Json) => u.profile === "rep" && u.id !== rep.id);
+    await hit(ep.transferOwner, "/api/v1/owner", {
+      kind: "account",
+      id: sample.accountIds[0],
+      owner: seller.id,
+      cascade: true,
+    });
+
+    const dump = await hit(ep.exportEndpoint, "/api/v1/export");
+    expect(dump.counts.orders).toBe(dump.records.orders.length);
+
+    await hit(ep.workspaceStatus, "/api/v1/workspace");
+    const share = await hit(ep.workspaceShare, "/api/v1/workspace/share");
+    await hit(ep.workspaceJoin, "/api/v1/workspace/join", { code: share.code });
+    await hit(ep.workspaceLeave, "/api/v1/workspace/leave");
   });
 
   it("every operation the document types was called", () => {
