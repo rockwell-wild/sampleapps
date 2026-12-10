@@ -15,6 +15,7 @@ import {
 import { assertDraft, buildLine, repriceLine } from "@/lib/orders/lines";
 import { smartPrice, solveTarget, toWonDeal, type SmartEvidence } from "@/lib/orders/price-plan";
 import { assertOwner, need } from "@/lib/access/enforce";
+import { userName } from "@/lib/access/model";
 import { adjustSchema, groupName, lineInputSchema } from "./schemas";
 import { orderNet } from "@/lib/orders/totals";
 
@@ -370,7 +371,8 @@ export const decideOrderApproval = defineEndpoint({
           : input.action === "approve"
             ? "approved"
             : "rejected",
-      actor: input.action === "request" ? "Sales rep (you)" : "Deal desk approver (demo)",
+      // The person Run as is set to: approval history shows who asked and who decided.
+      actor: userName(ctx.userId),
       ...(input.comment ? { comment: input.comment } : {}),
       fingerprint: fingerprint(order),
     };

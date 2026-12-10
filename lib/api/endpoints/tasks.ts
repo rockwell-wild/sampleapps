@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
+import { loadAccess } from "@/lib/access/enforce";
 import type { Amendment } from "@/lib/amendments/types";
 import type { Asset } from "@/lib/assets/types";
 import type { Contract } from "@/lib/contracts/types";
@@ -107,9 +108,19 @@ export const listTasks = defineEndpoint({
       listRecords<Asset>(ctx, "asset"),
       listRecords<Amendment>(ctx, "amendment"),
     ]);
-    const auto = deriveTasks({ orders, contracts, assets, amendments, today: todayIso() });
+    // A task is about a record: a profile that cannot read that kind sees neither the suggested
+    // task nor the link on a manual one (the task itself is still theirs to read).
+    const { permissions } = await loadAccess(ctx);
+    const readable = (l: { kind: string } | null) => !l || permissions.has(`${l.kind}:read`);
+    const auto = deriveTasks({ orders, contracts, assets, amendments, today: todayIso() }).filter(
+      (t) => readable(t.link),
+    );
+    const mine = await Promise.all(manual.map((t) => view(ctx, t)));
     return json({
-      data: [...auto, ...(await Promise.all(manual.map((t) => view(ctx, t))))],
+      data: [
+        ...auto,
+        ...mine.map((t) => (readable(t.link) ? t : { ...t, link: null, accountId: null })),
+      ],
       today: todayIso(),
     });
   },
