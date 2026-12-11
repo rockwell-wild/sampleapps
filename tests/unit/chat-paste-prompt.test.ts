@@ -50,7 +50,7 @@ describe("a paste turn", () => {
     for (const other of ["report_fields", "build_desk_setup", "create_obligation", "change_owner"])
       expect(PASTE_PROMPT).not.toContain(other);
     expect(PASTE_PROMPT).toContain("only build_quote_from_request and explain_line_price");
-    expect(PASTE_PROMPT).not.toMatch(/[–—]/);
+    expect(PASTE_PROMPT).not.toMatch(new RegExp(`[${String.fromCharCode(0x2013, 0x2014)}]`));
   });
 
   it("sends under half the tokens per step that the keyword selection did", async () => {
