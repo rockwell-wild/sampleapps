@@ -45,7 +45,8 @@ export function numbersIn(quote: string): number[] {
   return out;
 }
 
-const WORDS: Record<string, number> = {
+const UNITS: Record<string, number> = {
+  zero: 0,
   one: 1,
   two: 2,
   three: 3,
@@ -56,19 +57,79 @@ const WORDS: Record<string, number> = {
   eight: 8,
   nine: 9,
   ten: 10,
+  eleven: 11,
   twelve: 12,
-  twenty: 20,
-  fifty: 50,
-  hundred: 100,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
 };
+const TENS: Record<string, number> = {
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  sixty: 60,
+  seventy: 70,
+  eighty: 80,
+  ninety: 90,
+};
+const SCALES: Record<string, number> = { dozen: 12, hundred: 100, thousand: 1_000 };
+const WORD = `(?:${[...Object.keys(UNITS), ...Object.keys(TENS), ...Object.keys(SCALES)].join("|")})`;
+
+/**
+ * Numbers written in words: each word ("three", "twelve") and each run of them ("twenty-four", "two
+ * hundred fifty", "one thousand two hundred"). Up to 999,999, which covers quantities and terms.
+ */
+export function wordNumbersIn(quote: string): number[] {
+  const out: number[] = [];
+  const run = new RegExp(`\\b${WORD}(?:(?:[\\s-]+|\\s+and\\s+)${WORD})*\\b`, "gi");
+  for (const m of quote.matchAll(run)) {
+    const words = m[0]
+      .toLowerCase()
+      .split(/[\s-]+/)
+      .filter((w) => w !== "and");
+    let total = 0;
+    let current = 0;
+    for (const w of words) {
+      if (w in UNITS) current += UNITS[w]!;
+      else if (w in TENS) current += TENS[w]!;
+      else if (w === "dozen" || w === "hundred") current = (current || 1) * SCALES[w]!;
+      else if (w === "thousand") {
+        total += (current || 1) * 1_000;
+        current = 0;
+      }
+      if (w !== "thousand") out.push((UNITS[w] ?? TENS[w] ?? SCALES[w])!);
+    }
+    out.push(total + current);
+  }
+  return out;
+}
+
+/**
+ * Terms written as a phrase, in months. Only phrases that name a duration: "for a year" is a term, while a
+ * bare "a year" is usually a price rate ("$50 a year") and is not taken as one.
+ */
+const TERM_PHRASES: Array<[RegExp, number]> = [
+  [/\b(?:a|one) year and a half\b|\ba year and six months\b/i, 18],
+  [/\b(?:for|over|of)\s+half a year\b/i, 6],
+  [/\b(?:for|over|of)\s+(?:a|one)\s+(?:full\s+|whole\s+)?year\b|\ba year[- ]long\b/i, 12],
+  [
+    /\b(?:a|one)[- ]year\s+(?:term|contract|subscription|commitment|agreement|deal|renewal|licen[cs]e)\b/i,
+    12,
+  ],
+];
 
 /** Is `n` written in the quote? Terms also match when the quote says years ("3-year" is 36 months). */
 export function numberInQuote(n: number, quote: string, opts: { months?: boolean } = {}): boolean {
-  const found = numbersIn(quote);
-  for (const [w, v] of Object.entries(WORDS))
-    if (new RegExp(`\\b${w}\\b`, "i").test(quote)) found.push(v);
+  const found = [...numbersIn(quote), ...wordNumbersIn(quote)];
   if (found.some((x) => Math.abs(x - n) < 1e-9)) return true;
-  if (opts.months && /\b(years?|yrs?|annual|annually)\b|-year/i.test(quote))
+  if (!opts.months) return false;
+  if (TERM_PHRASES.some(([re, months]) => months === n && re.test(quote))) return true;
+  if (/\b(years?|yrs?|annual|annually)\b|-year/i.test(quote))
     return (
       found.some((x) => Math.abs(x * 12 - n) < 1e-9) || (n === 12 && /annual|one-year/i.test(quote))
     );
