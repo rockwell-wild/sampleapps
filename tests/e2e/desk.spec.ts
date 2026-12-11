@@ -152,14 +152,8 @@ test.describe("3D desk configurator", () => {
     await bundle.getByRole("button", { name: /Add desk and 2 items to cart/ }).click();
     await expect(page.getByTestId("bundle-added")).toContainText("Added the desk and 2 more items");
     await expect(page.getByTestId("product-cart")).toContainText("5% Workspace bundle");
-    await page
-      .getByTestId("product-cart")
-      .getByRole("button", { name: "Go to pricing sheet" })
-      .click();
-    await page
-      .getByTestId("sheet-cart")
-      .getByRole("button", { name: "Add 3 items to the order" })
-      .click();
+    await page.getByTestId("product-cart").getByRole("button", { name: "Go to cart" }).click();
+    await expect(page.getByText("Added 3 lines from the catalog to the cart.")).toBeVisible();
     await expect(page.getByTestId("sheet-cart")).toHaveCount(0);
 
     // The list carries summaries; the order itself has the lines.

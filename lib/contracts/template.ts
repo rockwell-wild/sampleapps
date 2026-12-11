@@ -91,9 +91,7 @@ export function contractVariables({
 
 function lineRows(order: OrderLine[], currency: Order["currency"]): Json[] {
   const header = row(
-    ["#", "Product", "Configuration", "Qty", "Term", "Schedule", "Net price"].map((h) =>
-      cell("table_header", [h]),
-    ),
+    ["#", "Product", "Qty", "Term", "Schedule", "Net price"].map((h) => cell("table_header", [h])),
   );
   const body = order.map((l, i) => {
     const product = getProduct(l.productId);
@@ -111,8 +109,7 @@ function lineRows(order: OrderLine[], currency: Order["currency"]): Json[] {
       );
     return row([
       cell("table_cell", [String(i + 1)]),
-      cell("table_cell", [`${l.productName} (${l.sku})`]),
-      cell("table_cell", [config]),
+      cell("table_cell", [`${l.productName} (${l.sku})`, config]),
       cell("table_cell", [String(l.qty)]),
       cell("table_cell", [formatTerm(l.termMonths)]),
       cell("table_cell", schedule),

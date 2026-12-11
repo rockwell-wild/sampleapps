@@ -73,6 +73,7 @@ test.describe("contract generation", () => {
     });
 
     await page.goto(`/quote-to-cash/orders/${order.id}`);
+    await page.getByRole("button", { name: "Finalize order" }).click();
     await page.getByRole("button", { name: "Generate contract" }).click();
     await page.waitForURL(/\/contracts\/ctr_/);
 
@@ -494,6 +495,7 @@ test.describe("optional terms picklist", () => {
       data: { productId: "marlowe-care", qty: 250, termMonths: 12 },
     });
     await page.goto(`/quote-to-cash/orders/${order.id}`);
+    await page.getByRole("button", { name: "Finalize order" }).click();
   }
 
   test("chosen terms appear in the generated document, others do not", async ({ page }) => {

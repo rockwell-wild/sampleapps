@@ -168,7 +168,7 @@ export function CatalogView({
     }
     setPicked(new Set());
     setResult({
-      text: `${items.length} product${items.length === 1 ? "" : "s"} added to the cart${o ? ` for ${o.number}` : ""}. Set quantities and add them to the order on the pricing sheet.`,
+      text: `${items.length} product${items.length === 1 ? "" : "s"} added to the cart${o ? ` for ${o.number}` : ""}. Go to the cart to price them.`,
       href: `/quote-to-cash/orders/${target}/sheet`,
     });
   }
@@ -221,8 +221,8 @@ export function CatalogView({
       <h1 className="text-2xl font-semibold tracking-tight">Catalog</h1>
       {orderId ? (
         <p className="mt-2 text-sm text-muted-foreground" data-testid="catalog-for-order">
-          Items you add go to the cart for the order above. Add the cart to the order on the pricing
-          sheet.
+          Items you add go to the cart for the order above. Price and adjust them in the cart, then
+          finalize the order.
         </p>
       ) : null}
       <p className="mt-1 text-sm text-muted-foreground">
@@ -377,7 +377,7 @@ export function CatalogView({
           {result.text}{" "}
           {result.href ? (
             <Link href={result.href} className="text-link underline">
-              Go to pricing sheet
+              Go to cart
             </Link>
           ) : null}
         </p>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ShoppingCart, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
@@ -104,9 +104,14 @@ export function CartList({
   );
 }
 
+/** Carts being added right now, by their items, so a second render or effect run cannot add one twice. */
+const inFlight = new Set<string>();
+
 /**
- * The cart on the pricing sheet: what was configured for this order, priced as a preview, added to the
- * order in one batch call. Bundle discounts follow as one line edit, the same edit the sheet makes.
+ * What was configured in the catalog for this order arrives in its cart on its own: opening the cart adds
+ * the staged items to the order in one batch call, priced by the server, so they can be priced and
+ * adjusted here straight away. Bundle discounts follow as one line edit, the same edit the cart makes.
+ * The calls carry idempotency keys made from the items, so a retry or a second run cannot add twice.
  */
 export function SheetCart({
   order,
@@ -128,17 +133,18 @@ export function SheetCart({
   const move = useCartStore((s) => s.move);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  if (!items.length && !accountItems.length) return null;
+  const signature = items.map((i) => i.id).join(",");
 
   async function commit() {
-    if (!key || !items.length) return;
+    if (!key || !items.length || inFlight.has(signature)) return;
+    inFlight.add(signature);
     setBusy(true);
     setError(null);
+    const idem = `cart:${order.id}:${hashIds(signature)}`;
     try {
       const r = await apiFetch<{ rev: number; added: OrderLine[] }>(
         `/api/v1/orders/${order.id}/lines/batch`,
-        { method: "POST", body: { lines: toLineInputs(items) } },
+        { method: "POST", body: { lines: toLineInputs(items) }, idempotencyKey: `${idem}:add` },
       );
       const edits = items.flatMap((it, i) =>
         it.discountBps && r.added[i]
@@ -154,6 +160,7 @@ export function SheetCart({
         ? await apiFetch<Order>(`/api/v1/orders/${order.id}/lines`, {
             method: "PATCH",
             body: { edits },
+            idempotencyKey: `${idem}:edit`,
           })
         : await apiFetch<Order>(`/api/v1/orders/${order.id}`);
       clear(key);
@@ -170,12 +177,26 @@ export function SheetCart({
       setError(
         e instanceof ApiClientError && e.status === 429
           ? "Too many requests. Please wait a moment."
-          : `${e instanceof Error ? e.message : "Could not add the cart"}${first ? `: ${first}` : ""}`,
+          : `${e instanceof Error ? e.message : "Could not add the items"}${first ? `: ${first}` : ""}`,
       );
     } finally {
+      inFlight.delete(signature);
       setBusy(false);
     }
   }
+
+  // Staged items go straight into the cart; nothing for the visitor to click.
+  const auto = !locked && items.length > 0;
+  useEffect(() => {
+    if (!auto) return;
+    // After this render, and cancelled if the effect is torn down first (a second development run).
+    const t = setTimeout(() => void commit(), 0);
+    return () => clearTimeout(t);
+    // Once per set of staged items: a failure waits for Try again rather than retrying in a loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, signature]);
+
+  if (!items.length && !accountItems.length) return null;
 
   return (
     <section
@@ -184,22 +205,24 @@ export function SheetCart({
       className="mt-4 rounded-xl border border-primary/40 bg-card p-4"
     >
       <h2 id="cart-h" className="flex items-center gap-2 text-base font-semibold">
-        <ShoppingCart aria-hidden className="size-4" /> Cart for {order.number}
+        <ShoppingCart aria-hidden className="size-4" />
+        {items.length ? `Adding ${itemCount(items.length)} from the catalog` : "From the catalog"}
       </h2>
       {accountItems.length && accountKey && key ? (
         <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
           {itemCount(accountItems.length)} configured for this account without an order.
           <Button variant="outline" size="sm" onClick={() => move(accountKey, key)}>
-            Bring {accountItems.length === 1 ? "it" : "them"} into this cart
+            Add {accountItems.length === 1 ? "it" : "them"} to this cart
           </Button>
         </p>
       ) : null}
       {items.length ? (
         <>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Prices are a preview from the same engine. The server reprices every line when you add
-            the cart to the order.
-          </p>
+          {busy ? (
+            <p role="status" className="mt-1 text-sm text-muted-foreground">
+              Pricing them on the server…
+            </p>
+          ) : null}
           <div className="mt-3">
             <CartList
               items={items}
@@ -208,14 +231,14 @@ export function SheetCart({
               onRemove={(id) => key && remove(key, id)}
             />
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button onClick={() => void commit()} disabled={busy || locked}>
-              {busy ? "Adding…" : `Add ${itemCount(items.length)} to the order`}
-            </Button>
-            <Button variant="outline" onClick={() => key && clear(key)} disabled={busy}>
-              Empty the cart
-            </Button>
-          </div>
+          {!busy ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {!locked && error ? <Button onClick={() => void commit()}>Try again</Button> : null}
+              <Button variant="outline" onClick={() => key && clear(key)}>
+                Discard {items.length === 1 ? "it" : "them"}
+              </Button>
+            </div>
+          ) : null}
           {locked ? (
             <p className="mt-2 text-sm text-muted-foreground">
               This order has a contract, so lines cannot be added. Start a new order for these
@@ -231,4 +254,11 @@ export function SheetCart({
       ) : null}
     </section>
   );
+}
+
+/** A short, stable key for a set of cart item ids (FNV-1a), for idempotency keys. */
+function hashIds(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+  return `${s.split(",").length}-${h.toString(16).padStart(8, "0")}`;
 }

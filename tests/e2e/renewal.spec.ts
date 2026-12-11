@@ -25,7 +25,7 @@ test("an active contract can start a renewal quote that links back to it", async
   await dialog.getByRole("button", { name: "Create renewal quote" }).click();
 
   await expect(page).toHaveURL(/\/orders\/ord_/);
-  await expect(page.getByTestId("order-stage")).toHaveText("Pricing");
+  await expect(page.getByTestId("order-stage")).toHaveText("In the cart");
   await expect(page.getByTestId("related-records")).toContainText("Renews");
 
   // Back on the contract, the renewal is listed and a second one reopens the same draft.

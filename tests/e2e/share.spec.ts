@@ -110,7 +110,7 @@ test.describe("page titles and canonical URLs", () => {
       "/quote-to-cash": "Overview | Quote-to-Cash | Sample Apps",
       "/quote-to-cash/orders": "Orders | Quote-to-Cash | Sample Apps",
       "/quote-to-cash/orders/ord_aaaaaaaa": "Order | Quote-to-Cash | Sample Apps",
-      "/quote-to-cash/orders/ord_aaaaaaaa/sheet": "Pricing sheet | Quote-to-Cash | Sample Apps",
+      "/quote-to-cash/orders/ord_aaaaaaaa/sheet": "Cart | Quote-to-Cash | Sample Apps",
       "/quote-to-cash/contracts": "Contracts | Quote-to-Cash | Sample Apps",
       "/quote-to-cash/admin/access": "Profiles and permission sets | Quote-to-Cash | Sample Apps",
       "/quote-to-cash/catalog": "Catalog | Quote-to-Cash | Sample Apps",

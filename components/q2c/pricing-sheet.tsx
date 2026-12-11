@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronsDownUp,
@@ -21,6 +22,7 @@ import { PricePlanner } from "@/components/q2c/price-planner";
 import { LinePricingDialog } from "@/components/q2c/line-pricing-dialog";
 import { Button } from "@/components/ui/button";
 import { ApiClientError, apiFetch } from "@/lib/api/client";
+import { isFinalized } from "@/lib/orders/finalize";
 import { isOrderOpen } from "@/lib/orders/lock";
 import { loadContractRefs, type ContractRef } from "@/components/q2c/order-contracts";
 import { getProduct } from "@/lib/catalog";
@@ -119,6 +121,8 @@ export function PricingSheet({ orderId }: { orderId: string }) {
   };
   const scroller = useRef<HTMLDivElement>(null);
   const push = useToasts((s) => s.push);
+  const router = useRouter();
+  const [finalizing, setFinalizing] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -503,7 +507,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
   if (!order)
     return (
       <p role="status" className="text-muted-foreground">
-        Loading pricing sheet…
+        Loading the cart…
       </p>
     );
 
@@ -516,6 +520,25 @@ export function PricingSheet({ orderId }: { orderId: string }) {
     .map((it, index) => ({ it, index }))
     .filter(({ it }) => it.top + itemHeight(it) >= winTop && it.top <= winBottom);
   const activeId = `ps-${active.r}-${active.c}`;
+  const finalized = isFinalized(order);
+
+  /** Done pricing: finalize, and go to the order record, where documents are made. */
+  async function finalize() {
+    if (!order) return;
+    setFinalizing(true);
+    setError(null);
+    try {
+      await apiFetch<Order>(`/api/v1/orders/${order.id}/finalize`, {
+        method: "POST",
+        body: { rev: order.rev },
+      });
+      push({ message: `${order.number} is finalized. Generate the proposal or contract.` });
+      router.push(`/quote-to-cash/orders/${order.id}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not finalize the order");
+      setFinalizing(false);
+    }
+  }
 
   return (
     <>
@@ -524,21 +547,44 @@ export function PricingSheet({ orderId }: { orderId: string }) {
           { label: "Quote-to-Cash" },
           { label: "Orders", href: "/quote-to-cash/orders" },
           { label: order.number, href: `/quote-to-cash/orders/${order.id}` },
-          { label: "Pricing sheet" },
+          { label: "Cart" },
         ]}
       />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Pricing sheet</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Cart</h1>
           <p className="mt-1 hidden max-w-2xl text-sm text-muted-foreground sm:block">
-            {order.number} for {accountName}, priced in {cur}. Edit quantity, term and discount in
-            place. Every change is repriced on the server with the full trace.{" "}
-            {locked ? "This order has a contract, so pricing is locked." : ""}
+            {order.number} for {accountName}, priced in {cur}. Price and adjust every line here:
+            quantity, term and discount, edited in place and repriced on the server with the full
+            trace. When the deal is right, finalize it to the order to generate the proposal or
+            contract. {locked ? "This order has a contract, so pricing is locked." : ""}
           </p>
         </div>
-        <Button asChild variant="outline" size="sm">
-          <Link href={`/quote-to-cash/orders/${order.id}`}>Back to order</Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/quote-to-cash/catalog?order=${order.id}`}>Add products</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/quote-to-cash/orders/${order.id}`}>Back to order</Link>
+          </Button>
+          {locked ? null : finalized ? (
+            <span
+              className="inline-flex h-8 items-center rounded-full bg-success/15 px-3 text-sm font-medium text-success"
+              data-testid="cart-finalized"
+            >
+              Finalized
+            </span>
+          ) : (
+            <Button
+              size="sm"
+              onClick={() => void finalize()}
+              disabled={finalizing || busy || order.lines.length === 0}
+              data-testid="cart-finalize"
+            >
+              {finalizing ? "Finalizing…" : "Finalize order"}
+            </Button>
+          )}
+        </div>
       </div>
 
       <SheetCart
@@ -547,7 +593,7 @@ export function PricingSheet({ orderId }: { orderId: string }) {
         locked={locked}
         onAdded={(o, n) => {
           setOrder(o);
-          push({ message: `Added ${n} line${n === 1 ? "" : "s"} from the cart.` });
+          push({ message: `Added ${n} line${n === 1 ? "" : "s"} from the catalog to the cart.` });
         }}
       />
 

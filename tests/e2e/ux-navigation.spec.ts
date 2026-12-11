@@ -31,17 +31,21 @@ test("journey bar shows the current step and one clear next action", async ({ pa
   ).toHaveAttribute("aria-current", "step");
 });
 
-test("adding to the cart offers a large Go to pricing sheet button", async ({ page }) => {
+test("adding to the cart offers a large Go to cart button, and the cart prices it at once", async ({
+  page,
+}) => {
   await page.goto("/quote-to-cash/account");
   await expect(page.getByLabel("Company name")).not.toHaveValue("");
   await page.goto("/quote-to-cash/catalog/marlowe-care");
   await page.getByRole("button", { name: "Add to cart" }).click();
   await expect(page.getByTestId("added-banner")).toBeVisible();
-  const go = page.getByTestId("product-cart").getByRole("button", { name: "Go to pricing sheet" });
+  const go = page.getByTestId("product-cart").getByRole("button", { name: "Go to cart" });
   expect((await go.boundingBox())!.height).toBeGreaterThanOrEqual(40);
   await go.click();
   await expect(page).toHaveURL(/\/orders\/ord_[a-z0-9]+\/sheet$/);
-  await expect(page.getByTestId("sheet-cart")).toContainText("Marlowe Care Plan");
+  await expect(page.getByText("Added 1 line from the catalog to the cart.")).toBeVisible();
+  await expect(page.getByTestId("sheet-cart")).toHaveCount(0);
+  await expect(page.getByRole("grid")).toContainText("Marlowe Care Plan");
 });
 
 test("a new order from the account never flashes a later step", async ({ page }) => {
@@ -54,7 +58,7 @@ test("a new order from the account never flashes a later step", async ({ page })
     data: { productId: "marlowe-care", qty: 250, termMonths: 12 },
   });
   await page.goto(`/quote-to-cash/orders/${old.id}`);
-  await expect(page.getByTestId("order-stage")).toHaveText("Pricing");
+  await expect(page.getByTestId("order-stage")).toHaveText("In the cart");
   await page.goto("/quote-to-cash/account");
   await expect(page.getByLabel("Company name")).not.toHaveValue("");
   // Record every step the bar marks as current while the new order loads.

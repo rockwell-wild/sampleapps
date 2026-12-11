@@ -242,7 +242,9 @@ export function CommandPalette() {
         </ul>
         {items.length === 0 && !failed ? (
           <p role="status" className="py-2 text-sm text-muted-foreground">
-            {q.trim() ? `No matches for "${q.trim()}".` : "Nothing here yet. Create an order to get started."}
+            {q.trim()
+              ? `No matches for "${q.trim()}".`
+              : "Nothing here yet. Create an order to get started."}
           </p>
         ) : null}
       </Dialog>

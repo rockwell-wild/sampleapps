@@ -225,7 +225,7 @@ export function WorkspaceBundle({
       <div aria-live="polite">
         {staged ? (
           <p role="status" data-testid="bundle-added" className="text-sm text-success">
-            {staged} Go to the pricing sheet to add it to the order.
+            {staged} Go to the cart to price it.
           </p>
         ) : null}
       </div>

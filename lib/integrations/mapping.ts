@@ -17,6 +17,7 @@ const SF_STAGE: Record<OrderStage, string> = {
   proposal: "Prospecting",
   pricing: "Proposal/Price Quote",
   approval: "Negotiation/Review",
+  ready: "Proposal/Price Quote",
   document: "Negotiation/Review",
   review: "Negotiation/Review",
   signing: "Negotiation/Review",

@@ -89,14 +89,8 @@ test("bulk actions on catalog tiles and order lines", async ({ page }) => {
   await expect(page.getByTestId("catalog-bulk-result")).toContainText(
     "3 products added to the cart",
   );
-  await page
-    .getByTestId("catalog-bulk-result")
-    .getByRole("link", { name: "Go to pricing sheet" })
-    .click();
-  await page
-    .getByTestId("sheet-cart")
-    .getByRole("button", { name: "Add 3 items to the order" })
-    .click();
+  await page.getByTestId("catalog-bulk-result").getByRole("link", { name: "Go to cart" }).click();
+  await expect(page.getByText("Added 3 lines from the catalog to the cart.")).toBeVisible();
   await expect(page.getByTestId("sheet-cart")).toHaveCount(0);
 
   // order lines: select two, discount them, then remove one

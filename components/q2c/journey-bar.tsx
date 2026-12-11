@@ -24,7 +24,7 @@ const STEPS = [
 const HINT = [
   "Pick an account, then start its order.",
   "Open an order, or start one from an account.",
-  "Configure products into the cart, then add the cart to the order on the pricing sheet.",
+  "Configure products into the order's cart, then go to the cart to price them.",
   "Check prices and margin, then generate the document.",
   "Choose a proposal or a contract.",
   "Send for approval if required, then review and sign.",

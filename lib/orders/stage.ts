@@ -1,5 +1,6 @@
 import type { ContractStatus } from "@/lib/contracts/types";
 import { approvalState } from "./approval";
+import { isFinalized } from "./finalize";
 import type { Order } from "./types";
 
 /**
@@ -8,8 +9,9 @@ import type { Order } from "./types";
  */
 export type OrderStage =
   | "proposal" // started, nothing configured yet
-  | "pricing" // has lines, being priced and analysed
+  | "pricing" // has lines in the cart, being priced and adjusted
   | "approval" // a discount needs a decision before a document can be made
+  | "ready" // finalized: documents are made from it
   | "document" // a contract exists and is still a draft
   | "review" // contract out for review
   | "signing" // contract approved, ready to sign
@@ -17,8 +19,9 @@ export type OrderStage =
 
 export const STAGE_LABEL: Record<OrderStage, string> = {
   proposal: "Proposal",
-  pricing: "Pricing",
+  pricing: "In the cart",
   approval: "Discount approval",
+  ready: "Finalized",
   document: "Document ready",
   review: "In review",
   signing: "Ready to sign",
@@ -35,7 +38,8 @@ export function orderStage(order: Order, contractStatus?: ContractStatus | null)
   if (order.contractId) return "signed";
   if (order.lines.length === 0) return "proposal";
   const a = approvalState(order);
-  return a === "not_required" || a === "approved" ? "pricing" : "approval";
+  if (a !== "not_required" && a !== "approved") return "approval";
+  return isFinalized(order) ? "ready" : "pricing";
 }
 
 /** The one thing to do next, in plain words. */
@@ -44,7 +48,9 @@ export function stageNext(stage: OrderStage): string {
     case "proposal":
       return "Choose products to configure for this order.";
     case "pricing":
-      return "Check prices and margin, then generate the proposal or contract.";
+      return "Price and adjust the lines in the cart, then finalize the order.";
+    case "ready":
+      return "Finalized. Generate the proposal or contract.";
     case "approval":
       return "A discount is over the limit. Request approval before generating a document.";
     case "document":

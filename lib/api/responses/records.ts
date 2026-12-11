@@ -232,6 +232,10 @@ export const relatedList = z.strictObject({
         status: z.string().optional(),
         relation: z.string(),
         href: z.string(),
+        detail: z
+          .string()
+          .optional()
+          .describe("Key facts for the row: a total, a date, a quantity."),
       }),
     ),
   ),

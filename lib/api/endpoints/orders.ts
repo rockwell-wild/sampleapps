@@ -18,6 +18,7 @@ import { assertOwner, need } from "@/lib/access/enforce";
 import { userName } from "@/lib/access/model";
 import { adjustSchema, groupName, lineInputSchema } from "./schemas";
 import { orderNet } from "@/lib/orders/totals";
+import { linesKey } from "@/lib/orders/finalize";
 import { idPattern } from "@/lib/ids";
 import { SEQ, nextNumber } from "@/lib/data/sequence";
 import { paginate, pageParams } from "@/lib/data/page";
@@ -406,6 +407,35 @@ export const decideOrderApproval = defineEndpoint({
     const updated: Order = {
       ...order,
       approvals: [...history, entry],
+      rev: order.rev + 1,
+      updatedAt: now(),
+    };
+    await putRecord(ctx, "order", updated, false);
+    return json(updated);
+  },
+});
+
+/**
+ * POST /api/v1/orders/:id/finalize: the visitor is done pricing in the cart. Records a key of the lines as
+ * they are now; documents are made from the finalized order, and any later change to a line reopens the
+ * cart (lib/orders/finalize.ts). Takes the order's owner (or a manager), like any order change.
+ */
+export const finalizeOrder = defineEndpoint({
+  name: "orders.finalize",
+  method: "POST",
+  path: "/api/v1/orders/:id/finalize",
+  output: orderSchema,
+  input: z.strictObject({ rev: revField }),
+  async run(ctx, input) {
+    const order = await getRecord<Order>(ctx, "order", ctx.params.id!);
+    if (!order) throw notFound("Order");
+    expectRev(ctx, "order", order, input.rev);
+    await assertDraft(ctx, order);
+    if (!order.lines.length)
+      throw new ApiError(409, "invalid_state", "Add at least one line to the cart first.");
+    const updated: Order = {
+      ...order,
+      finalized: { at: now(), by: userName(ctx.userId), key: linesKey(order.lines) },
       rev: order.rev + 1,
       updatedAt: now(),
     };

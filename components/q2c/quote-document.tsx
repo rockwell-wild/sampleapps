@@ -15,12 +15,9 @@ import { DeskFigure } from "@/components/q2c/desk/desk-figure";
 import { deskVisuals } from "@/lib/desk/order-visual";
 import { listOf } from "@/lib/pricing/list";
 import { totalsOf } from "@/lib/orders/totals";
+import { addDaysIso, DocLabel, docDate, Letterhead } from "@/components/q2c/doc/letterhead";
 
 const VALID_DAYS = 30;
-const SELLER = {
-  name: "Fernvale Commercial",
-  lines: ["100 Example Way", "Sampleton, EX 00000", "sales@fernvale.example"],
-};
 
 const describe = (l: OrderLine) =>
   optionRows(l)
@@ -28,12 +25,6 @@ const describe = (l: OrderLine) =>
     .join(", ");
 
 const term = (l: OrderLine) => (l.termMonths ? `${l.termMonths} mo` : "One-time");
-
-const addDays = (iso: string, days: number) => {
-  const d = new Date(iso);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-};
 
 /**
  * A print-ready quote for an order. The app chrome is hidden when printing, so the browser's
@@ -112,31 +103,17 @@ export function QuoteDocument({ orderId }: { orderId: string }) {
       <article
         aria-label={`Quote ${quoteNo}`}
         data-testid="quote-document"
-        className="mx-auto max-w-4xl rounded-2xl border border-border bg-card p-8 text-sm print:max-w-none print:rounded-none print:border-0 print:p-0"
+        className="doc-paper mx-auto max-w-4xl rounded-2xl border border-border bg-card p-8 text-sm print:max-w-none print:rounded-none print:border-0 print:p-0"
       >
-        <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
-          <div>
-            <p className="text-lg font-semibold">{SELLER.name}</p>
-            {SELLER.lines.map((l) => (
-              <p key={l} className="text-muted-foreground">
-                {l}
-              </p>
-            ))}
-          </div>
-          <div className="text-right">
-            <h1 className="text-2xl font-semibold tracking-tight">Quote</h1>
-            <dl className="mt-1 grid grid-cols-[auto_auto] justify-end gap-x-3 text-muted-foreground">
-              <dt>Number</dt>
-              <dd className="text-foreground">{quoteNo}</dd>
-              <dt>Date</dt>
-              <dd className="text-foreground">{date}</dd>
-              <dt>Valid until</dt>
-              <dd className="text-foreground">{addDays(order.createdAt, VALID_DAYS)}</dd>
-              <dt>Currency</dt>
-              <dd className="text-foreground">{cur}</dd>
-            </dl>
-          </div>
-        </header>
+        <Letterhead
+          kind="Quote"
+          facts={[
+            { label: "Number", value: quoteNo },
+            { label: "Date", value: docDate(date) },
+            { label: "Valid until", value: docDate(addDaysIso(order.createdAt, VALID_DAYS)) },
+            { label: "Currency", value: cur },
+          ]}
+        />
 
         {pending ? (
           <p
@@ -150,9 +127,7 @@ export function QuoteDocument({ orderId }: { orderId: string }) {
 
         <section aria-label="Customer" className="mt-5 grid gap-6 sm:grid-cols-2">
           <div>
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Prepared for
-            </h2>
+            <DocLabel>Prepared for</DocLabel>
             <p className="mt-1 font-medium">{account.name}</p>
             <p>{account.address.line1}</p>
             <p>
@@ -161,9 +136,7 @@ export function QuoteDocument({ orderId }: { orderId: string }) {
             </p>
           </div>
           <div>
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Billing contact
-            </h2>
+            <DocLabel>Billing contact</DocLabel>
             <p className="mt-1 font-medium">{account.billingContact.name}</p>
             <p>{account.billingContact.email}</p>
             <p>Payment terms: {account.paymentTerms}</p>
