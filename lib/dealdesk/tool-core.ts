@@ -172,7 +172,7 @@ const price_line = def({
 
 const find_or_create_account = def({
   description: same(
-    "Find a customer account by name (case, punctuation and legal suffixes such as Inc or GmbH are ignored), or create it once with generated fictional details when none matches. Optional hints set the new account's industry, currency and customer type; an existing account is never changed.",
+    "Find a customer account by name (case, punctuation and legal suffixes such as Inc or GmbH are ignored), or create it once with generated fictional details when none matches. A close spelling (a typo, Intl for International, a missing space) matches too and says so in notes; two equally close accounts return account_ambiguous instead of a guess. Optional hints set the new account's industry, currency and customer type; an existing account is never changed.",
   ),
   input: z.strictObject({
     name: z.string().trim().min(1).max(80),
@@ -492,13 +492,21 @@ const build_quote_from_request_chat = def({
     return withDiscountCard(
       k,
       r,
-      k.ok(buildView(r), r.order ? buildCard(r, orderCard(r.order)) : undefined, r.order ? 201 : 200),
+      k.ok(
+        buildView(r),
+        r.order ? buildCard(r, orderCard(r.order)) : undefined,
+        r.order ? 201 : 200,
+      ),
     );
   },
 });
 
 /** Next steps the confirmation card made by code replaces. */
-const DISCOUNT_NEXT = new Set(["check_deal_health", "adjust_order_pricing", "propose_target_discount"]);
+const DISCOUNT_NEXT = new Set([
+  "check_deal_health",
+  "adjust_order_pricing",
+  "propose_target_discount",
+]);
 
 /**
  * Chat: turns the customer's discount ask into the confirmation card in code, in the same tool result as
