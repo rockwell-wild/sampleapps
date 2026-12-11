@@ -15,6 +15,24 @@ const load = async (page: Page) => {
   expect((await page.request.post("/api/v1/samples", { data: { kind: "deals" } })).ok()).toBe(true);
 };
 
+test("overview on a phone: charts below the fold draw only when scrolled near", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await load(page);
+  await page.goto("/quote-to-cash");
+  const frames = page.locator('[data-testid="dashboard-widget"] div[role="img"]');
+  await expect(frames.first()).toBeAttached();
+  // Every chart starts below the fold, its space held. Once the page has settled (when the charting
+  // library would have loaded and drawn them), none is drawn.
+  expect((await frames.first().boundingBox())!.y).toBeGreaterThan(844);
+  await page.waitForLoadState("networkidle");
+  await expect(frames.locator("svg")).toHaveCount(0);
+  const last = frames.last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last.locator("svg").first()).toBeVisible();
+});
+
 test("overview: standard dashboards, filters, refresh, customize a copy, Excel export", async ({
   page,
 }) => {
