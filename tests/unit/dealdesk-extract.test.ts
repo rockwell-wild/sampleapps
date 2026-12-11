@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMockChatModel } from "@/lib/chat/mock-model";
-import { numberInQuote, numbersIn, verify } from "@/lib/dealdesk/evidence";
+import { numberInQuote, numbersIn, verify, wordNumbersIn } from "@/lib/dealdesk/evidence";
 import { ExtractionFailed, extractDealRequest, outputModeFor } from "@/lib/dealdesk/extract";
 import { mockExtract } from "@/lib/dealdesk/mock-extract";
 import { sanitizePaste, WIRE_JSON_SCHEMA, wireSchema, type Wire } from "@/lib/dealdesk/request";
@@ -124,6 +124,34 @@ describe("deal desk extraction", () => {
     expect(numberInQuote(36, "a 3-year term", { months: true })).toBe(true);
     expect(numberInQuote(36, "3 seats")).toBe(false);
     expect(numberInQuote(1200, "1 200 seats")).toBe(true);
+  });
+
+  it("reads numbers and terms written in words", () => {
+    expect(wordNumbersIn("twenty-four months for two hundred and fifty seats")).toEqual(
+      expect.arrayContaining([24, 250]),
+    );
+    expect(wordNumbersIn("one thousand two hundred users, three dozen kiosks")).toEqual(
+      expect.arrayContaining([1200, 36]),
+    );
+    // Single words still count on their own, as before.
+    expect(wordNumbersIn("seventeen seats")).toEqual([17, 17]);
+    expect(wordNumbersIn("someone gave money to a canine")).toEqual([]);
+
+    const term = (n: number, quote: string) => numberInQuote(n, quote, { months: true });
+    expect(term(12, "we would like it for a year")).toBe(true);
+    expect(term(12, "a one-year subscription")).toBe(true);
+    expect(term(12, "a year-long pilot")).toBe(true);
+    expect(term(18, "for a year and a half")).toBe(true);
+    expect(term(18, "eighteen months")).toBe(true);
+    expect(term(6, "just for half a year")).toBe(true);
+    expect(term(36, "three years")).toBe(true);
+    expect(term(24, "a twenty-four month commitment")).toBe(true);
+    expect(numberInQuote(250, "two hundred fifty seats")).toBe(true);
+    // A bare "a year" is a price rate, not a term; nothing else is read into a term.
+    expect(term(12, "$50 a year per seat")).toBe(false);
+    expect(term(6, "for a year")).toBe(false);
+    expect(term(24, "for a year")).toBe(false);
+    expect(numberInQuote(12, "for a year")).toBe(false);
   });
 
   it("strips control and invisible characters from a paste", () => {
