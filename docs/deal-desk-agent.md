@@ -93,5 +93,5 @@ _To fill in from the live run: for each failure, the scenario, what the model di
 - Replace the held-out drafts with emails from real-shaped deals, written without looking at the agent, and publish their aggregate next to the public results.
 - Use the failure analysis above to drive changes, one fix per failure class, each with a scenario that would have caught it.
 - Learn from approvals: record which flagged deals were approved, and test whether the policy table matches what people actually decide.
-- Let a connected agent hand a deal to a person: an MCP result that links to a review page where a human applies the discount the agent could only request.
+- Let a connected agent hand a deal to a person. Built: an MCP build that needs a discount returns a review link, and a person applies the discount there through the engine and the approval rules.
 - Measure extraction on real-shaped, anonymized emails from a design partner, with their numbers removed and re-priced by the engine.

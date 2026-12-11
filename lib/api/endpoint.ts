@@ -376,6 +376,8 @@ export async function invoke<S extends z.ZodType | undefined, O>(
   ctx: Omit<HandlerCtx, "source">,
   rawInput: unknown,
   resolvedPath: string = def.path,
+  /** Who the change is attributed to: the assistant, or a person acting through a page (a hand-off review). */
+  source: ApiSource = "chatbot",
 ): Promise<{ result: HandlerResult<O | ApiErrorBody>; event: ApiLogEvent }> {
   const at = Date.now();
   let result: HandlerResult<O | ApiErrorBody>;
@@ -393,7 +395,7 @@ export async function invoke<S extends z.ZodType | undefined, O>(
       }
       input = parsed.data;
     }
-    const full = { ...ctx, source: "chatbot" as const };
+    const full = { ...ctx, source };
     await authorize(full, def.name);
     result = await def.run(full, input as never);
     checkOutput(def, result);
@@ -422,7 +424,7 @@ export async function invoke<S extends z.ZodType | undefined, O>(
       path: resolvedPath,
       status: result.status,
       latencyMs: Date.now() - at,
-      source: "chatbot",
+      source,
       request: rawInput ?? null,
       response: result.body,
     },

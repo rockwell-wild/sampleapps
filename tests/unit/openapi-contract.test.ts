@@ -47,9 +47,11 @@ const ep = {
   ...(await import("@/lib/api/endpoints/export")),
   ...(await import("@/lib/api/endpoints/chat")),
   ...(await import("@/lib/api/endpoints/dealdesk")),
+  ...(await import("@/lib/api/endpoints/handoff")),
 };
 const { POST: chatTurn } = await import("@/app/api/chat/route");
 const { saveRequest } = await import("@/lib/dealdesk/store");
+const { createHandoff } = await import("@/lib/dealdesk/handoff");
 const { getStore } = await import("@/lib/store");
 const { docText, parseDoc } = await import("@/lib/editor/changes");
 const { hashDocument } = await import("@/lib/hash");
@@ -673,6 +675,27 @@ describe("responses match public/openapi.json", () => {
       { rev: view.version, request: { ...request, discountAsk: { kind: "none" } } },
       { id: saved.id },
     );
+
+    // A connected agent's hand-off, here pointing at this session's own order.
+    const h = await createHandoff(getStore(), {
+      sid,
+      orderId: order.id,
+      orderNumber: order.number,
+      asks: ["Discount ask: 12% off"],
+      explanation: "The customer asks for 12% off.",
+      suggestedBps: 1200,
+    });
+    await hit(ep.getHandoff, `/api/v1/dealdesk/handoffs/${h.id}`, undefined, { id: h.id });
+    await hit(ep.getHandoff, `/api/v1/dealdesk/handoffs/${h.id}?percent=5`, undefined, {
+      id: h.id,
+    });
+    await hit(
+      ep.applyHandoff,
+      `/api/v1/dealdesk/handoffs/${h.id}/apply`,
+      { percent: 12 },
+      { id: h.id },
+    );
+    await hit(ep.openHandoff, `/api/v1/dealdesk/handoffs/${h.id}/open`, undefined, { id: h.id });
   });
 
   it("every operation is typed, and every one was called", () => {

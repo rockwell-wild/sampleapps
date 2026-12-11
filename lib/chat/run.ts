@@ -10,6 +10,8 @@ export interface RunCtx {
   did?: string;
   ip: string;
   store: Store;
+  /** The site's origin as the caller reached it (MCP only), for links a result hands to a person. */
+  origin?: string;
   /** Receives one log event per handler call, streamed to the browser for the API panel. */
   emit: (e: ApiLogEvent) => void;
 }

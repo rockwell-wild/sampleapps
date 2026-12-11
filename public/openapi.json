@@ -5050,6 +5050,250 @@
         }
       }
     },
+    "/api/v1/dealdesk/handoffs/{id}": {
+      "get": {
+        "operationId": "dealdesk.getHandoff",
+        "summary": "Dealdesk: get handoff",
+        "tags": [
+          "dealdesk"
+        ],
+        "description": "Open to every profile.",
+        "x-permission": null,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "percent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "2XX": {
+            "description": "Success.",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoffView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dealdesk/handoffs/{id}/apply": {
+      "post": {
+        "operationId": "dealdesk.applyHandoff",
+        "summary": "Dealdesk: apply handoff",
+        "tags": [
+          "dealdesk"
+        ],
+        "description": "Open to every profile.",
+        "x-permission": null,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "percent": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 40,
+                    "multipleOf": 0.01
+                  }
+                },
+                "required": [
+                  "percent"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-max-body-bytes": 65536,
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/WrongType"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "2XX": {
+            "description": "Success.",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "idempotent-replayed": {
+                "$ref": "#/components/headers/Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoffView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dealdesk/handoffs/{id}/open": {
+      "post": {
+        "operationId": "dealdesk.openHandoff",
+        "summary": "Dealdesk: open handoff",
+        "tags": [
+          "dealdesk"
+        ],
+        "description": "Open to every profile.",
+        "x-permission": null,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/WrongType"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "2XX": {
+            "description": "Success.",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "idempotent-replayed": {
+                "$ref": "#/components/headers/Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealdeskOpenHandoffResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/dealdesk/requests/{id}": {
       "get": {
         "operationId": "dealdesk.getRequest",
@@ -15998,6 +16242,18 @@
         ],
         "additionalProperties": false
       },
+      "DealdeskOpenHandoffResponse": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderId"
+        ],
+        "additionalProperties": false
+      },
       "DemoUser": {
         "type": "object",
         "properties": {
@@ -16749,6 +17005,255 @@
         },
         "required": [
           "added"
+        ],
+        "additionalProperties": false
+      },
+      "HandoffView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "applied"
+            ]
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "order": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "number": {
+                "type": "string"
+              },
+              "account": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string",
+                "enum": [
+                  "USD",
+                  "EUR",
+                  "GBP",
+                  "JPY"
+                ]
+              },
+              "editable": {
+                "type": "boolean"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "product": {
+                      "type": "string"
+                    },
+                    "qty": {
+                      "type": "integer"
+                    },
+                    "termMonths": {
+                      "type": "integer"
+                    },
+                    "discountPercent": {
+                      "type": "number"
+                    },
+                    "net": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "product",
+                    "qty",
+                    "termMonths",
+                    "discountPercent",
+                    "net"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "account",
+              "currency",
+              "editable",
+              "lines"
+            ],
+            "additionalProperties": false
+          },
+          "asks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "approvalAbovePercent": {
+                "type": "number"
+              },
+              "maxPercent": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "approvalAbovePercent",
+              "maxPercent"
+            ],
+            "additionalProperties": false
+          },
+          "suggestedPercent": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "current": {
+            "type": "object",
+            "properties": {
+              "percent": {
+                "type": "number",
+                "description": "The flat discount this outcome is for, in percent."
+              },
+              "net": {
+                "type": "string",
+                "description": "Order net, formatted from the engine's figure."
+              },
+              "margin": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "review",
+                  "approval"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "percent",
+              "net",
+              "margin",
+              "path",
+              "label",
+              "reasons"
+            ],
+            "additionalProperties": false
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "percent": {
+                    "type": "number",
+                    "description": "The flat discount this outcome is for, in percent."
+                  },
+                  "net": {
+                    "type": "string",
+                    "description": "Order net, formatted from the engine's figure."
+                  },
+                  "margin": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "path": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "review",
+                      "approval"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "reasons": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "percent",
+                  "net",
+                  "margin",
+                  "path",
+                  "label",
+                  "reasons"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "applied": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "percent": {
+                    "type": "number"
+                  },
+                  "at": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "percent",
+                  "at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "expiresAt",
+          "order",
+          "asks",
+          "explanation",
+          "limits",
+          "suggestedPercent",
+          "current",
+          "preview",
+          "applied"
         ],
         "additionalProperties": false
       },

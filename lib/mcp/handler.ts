@@ -12,6 +12,7 @@ import { consume, type LimitResult } from "@/lib/rate-limit";
 import { BODY_LIMITS, type PolicyName } from "@/lib/rate-limit/policies";
 import { ensureBootstrapped } from "@/lib/seed/bootstrap";
 import { newSessionId, readMcpSessionId, signMcpSessionId } from "@/lib/session/sign";
+import { siteUrl } from "@/lib/site";
 import { getStore, NotConfiguredError } from "@/lib/store";
 import { createMcpServer } from "./server";
 
@@ -78,6 +79,23 @@ interface RpcMessage {
   params?: { name?: unknown };
 }
 
+/**
+ * The origin the agent connected to, for links in results (a hand-off review page). The Host header the
+ * client sent, as the platform forwards it; a malformed one falls back to the site's configured URL. A
+ * client that lies about it only gets a broken link for itself.
+ */
+export function requestOrigin(req: Request): string {
+  const host = (req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "")
+    .split(",")[0]!
+    .trim();
+  const proto = (req.headers.get("x-forwarded-proto") ?? new URL(req.url).protocol.replace(":", ""))
+    .split(",")[0]!
+    .trim();
+  if (!/^[a-z0-9.-]{1,253}(:\d{1,5})?$/i.test(host) || !/^https?$/.test(proto))
+    return siteUrl().origin;
+  return `${proto}://${host}`;
+}
+
 export async function handleMcpPost(req: Request): Promise<Response> {
   const requestId = requestIdFrom(req.headers);
   let id: JsonRpcId = null;
@@ -139,7 +157,13 @@ export async function handleMcpPost(req: Request): Promise<Response> {
     }
     await limit("apiSession", sid);
 
-    const rc: RunCtx = { sid, ip, store: getStore(), emit: () => undefined };
+    const rc: RunCtx = {
+      sid,
+      ip,
+      store: getStore(),
+      origin: requestOrigin(req),
+      emit: () => undefined,
+    };
     if (msg.method === "tools/call") {
       const name = typeof msg.params?.name === "string" ? msg.params.name : "";
       const tool = (MCP_TOOLS as Record<string, { readOnly: boolean }>)[name];
