@@ -8,7 +8,7 @@ import { lineInputSchema } from "@/lib/api/endpoints/schemas";
 import { getProduct } from "@/lib/catalog";
 import { CHAT } from "@/lib/chat/config";
 import { readAs } from "@/lib/chat/read";
-import { isError, runEndpointAll } from "@/lib/chat/run";
+import { isError, runEndpointAll, type RunCtx } from "@/lib/chat/run";
 import { orderCard, orderDetailView, quoteCard, quoteView, safeText } from "@/lib/chat/summarize";
 import type { ChatCard, ToolOutput } from "@/lib/chat/types";
 import { percentDiscountCard, targetDiscountCard } from "@/lib/chat/tools/discount-card";
@@ -26,6 +26,7 @@ import {
   findOrCreateAccount,
   type BuildReport,
 } from "./build-quote";
+import { createHandoff, HANDOFF_PATH, suggestedDiscountBps } from "./handoff";
 import { injectionSignals } from "./injection";
 import {
   CUSTOMER_TYPES,
@@ -476,6 +477,36 @@ export function mcpBuildView(r: BuildReport, request: DealRequest) {
     : { status: "ok" as const, ...out };
 }
 
+/**
+ * A build that needs a person gets a review link: the page shows the order, the asks and the engine's
+ * preview, and a person applies the discount there (lib/dealdesk/handoff.ts). Only with an order to
+ * review and an origin to link to.
+ */
+export async function withReviewLink<V extends ReturnType<typeof mcpBuildView>>(
+  rc: RunCtx,
+  view: V,
+  r: BuildReport,
+  request: DealRequest,
+) {
+  if (view.status !== "approval_required" || !r.order?.lines.length || !rc.origin) return view;
+  const { id, expiresInSeconds } = await createHandoff(rc.store, {
+    sid: rc.sid,
+    orderId: r.order.id,
+    orderNumber: r.order.number,
+    asks: view.approvalRequired.asks,
+    explanation: view.approvalRequired.explanation,
+    suggestedBps: suggestedDiscountBps(request.discountAsk, r.order),
+  });
+  return {
+    ...view,
+    review: {
+      url: `${rc.origin}${HANDOFF_PATH}/${id}`,
+      expiresInSeconds,
+      note: "Give this link to a person. They see the order and the asks, and can apply the discount through the approval rules. Read the order again afterwards with get_order.",
+    },
+  };
+}
+
 /** Chat: a request pasted and reviewed in the chat, named by id and version. */
 const build_quote_from_request_chat = def({
   description: same(
@@ -492,13 +523,21 @@ const build_quote_from_request_chat = def({
     return withDiscountCard(
       k,
       r,
-      k.ok(buildView(r), r.order ? buildCard(r, orderCard(r.order)) : undefined, r.order ? 201 : 200),
+      k.ok(
+        buildView(r),
+        r.order ? buildCard(r, orderCard(r.order)) : undefined,
+        r.order ? 201 : 200,
+      ),
     );
   },
 });
 
 /** Next steps the confirmation card made by code replaces. */
-const DISCOUNT_NEXT = new Set(["check_deal_health", "adjust_order_pricing", "propose_target_discount"]);
+const DISCOUNT_NEXT = new Set([
+  "check_deal_health",
+  "adjust_order_pricing",
+  "propose_target_discount",
+]);
 
 /**
  * Chat: turns the customer's discount ask into the confirmation card in code, in the same tool result as
@@ -579,7 +618,7 @@ export const mcpDealRequestSchema = z.strictObject({
 
 const build_quote_from_request_mcp = def({
   description: same(
-    "Build a draft quote from a customer request you have already read and structured as a DealRequest: the customer, the products they ask for in their own words, any discount ask, and any non-standard terms. Code resolves the account and products, creates a draft order with every resolvable line, and returns engine prices, lines that need a decision, approval flags and a policy decision for each non-standard ask. Never send a price you worked out: only figures the customer wrote. A discount or approval ask comes back as approval_required; this server never applies a discount.",
+    "Build a draft quote from a customer request you have already read and structured as a DealRequest: the customer, the products they ask for in their own words, any discount ask, and any non-standard terms. Code resolves the account and products, creates a draft order with every resolvable line, and returns engine prices, lines that need a decision, approval flags and a policy decision for each non-standard ask. Never send a price you worked out: only figures the customer wrote. A discount or approval ask comes back as approval_required with review.url, a link to give a person, who can apply the discount there through the approval rules; this server never applies a discount itself.",
   ),
   input: mcpDealRequestSchema,
   readOnly: false,
@@ -598,7 +637,7 @@ const build_quote_from_request_mcp = def({
     const r = await buildQuote(k.rc, rec);
     if (!r.ok) return k.err(r.status, r.code, r.message);
     return k.ok(
-      mcpBuildView(r, request),
+      await withReviewLink(k.rc, mcpBuildView(r, request), r, request),
       r.order ? buildCard(r, orderCard(r.order)) : undefined,
       r.order ? 201 : 200,
     );

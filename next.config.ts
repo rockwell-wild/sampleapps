@@ -60,6 +60,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // A hand-off review link is a capability: its id must not leave in a Referer header.
+        source: "/quote-to-cash/review/:id",
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      },
+      {
         source: "/family-tree",
         headers: [
           { key: cspHeaderName(), value: familyTreeCsp },

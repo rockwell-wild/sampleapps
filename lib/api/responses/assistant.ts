@@ -3,6 +3,7 @@ import { z } from "zod";
 import { GUARDRAIL_KINDS } from "@/lib/chat/trace";
 import type { ChatUIMessage } from "@/lib/chat/types";
 import { dealRequestSchema } from "@/lib/dealdesk/request";
+import { CURRENCIES } from "@/lib/money";
 import { isoTime, named } from "./kit";
 
 /* The assistant (status, history, run traces, pending actions) and the deal desk. */
@@ -212,3 +213,49 @@ export const dealRequestView = named(
   }),
   "A saved deal request and its review summary.",
 );
+
+/* A connected agent's hand-off to a person (lib/dealdesk/handoff.ts) */
+
+const handoffOutcome = z.strictObject({
+  percent: z.number().describe("The flat discount this outcome is for, in percent."),
+  net: z.string().describe("Order net, formatted from the engine's figure."),
+  margin: z.string().nullable(),
+  path: z.enum(["none", "review", "approval"]),
+  label: z.string(),
+  reasons: z.array(z.string()),
+});
+
+export const handoffView = named(
+  "HandoffView",
+  z.strictObject({
+    id: z.string(),
+    status: z.enum(["open", "applied"]),
+    expiresAt: isoTime,
+    order: z.strictObject({
+      id: z.string(),
+      number: z.string(),
+      account: z.string(),
+      currency: z.enum(CURRENCIES),
+      /** False once the order has a contract: pricing is locked. */
+      editable: z.boolean(),
+      lines: z.array(
+        z.strictObject({
+          product: z.string(),
+          qty: z.number().int(),
+          termMonths: z.number().int(),
+          discountPercent: z.number(),
+          net: z.string(),
+        }),
+      ),
+    }),
+    asks: z.array(z.string()),
+    explanation: z.string(),
+    limits: z.strictObject({ approvalAbovePercent: z.number(), maxPercent: z.number() }),
+    suggestedPercent: z.number().nullable(),
+    current: handoffOutcome,
+    preview: handoffOutcome.nullable(),
+    applied: z.strictObject({ percent: z.number(), at: isoTime }).nullable(),
+  }),
+);
+
+export const handoffOpened = z.strictObject({ orderId: z.string() });

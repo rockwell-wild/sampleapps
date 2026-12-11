@@ -13,7 +13,8 @@ export const MCP_INSTRUCTIONS =
   "Your connection has its own workspace with example data, kept for 24 hours. " +
   "To quote a customer email: read it yourself, then call build_quote_from_request with what the customer asks for, " +
   "in their own words. Prices come only from this server's pricing engine: never send or state a price you worked out. " +
-  "This server never applies a discount, signs, amends or deletes anything; such asks come back as approval_required.";
+  "This server never applies a discount, signs, amends or deletes anything; such asks come back as approval_required. " +
+  "A build that needs a person also returns review.url: give it to a person, who can apply the discount there.";
 
 /** A tool result as MCP content: the same data the chat model gets, as JSON text and structured content. */
 export function toCallToolResult(out: ToolOutput): CallToolResult {

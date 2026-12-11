@@ -33,6 +33,11 @@ export const RULES: Record<string, Rule> = {
   // through the order endpoints, which check order:create and order:edit as usual.
   "dealdesk.getRequest": null,
   "dealdesk.reviseRequest": null,
+  // A hand-off link is the capability: it names one order in a connected agent's workspace. Applying the
+  // discount runs the order line handler there, which checks order:edit as usual.
+  "dealdesk.getHandoff": null,
+  "dealdesk.applyHandoff": null,
+  "dealdesk.openHandoff": null,
 
   "accounts.list": "account:read",
   "accounts.get": "account:read",
