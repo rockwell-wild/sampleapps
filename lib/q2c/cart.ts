@@ -8,7 +8,8 @@ import type { Selection } from "@/lib/rules";
 
 /**
  * The cart: configured products waiting to be added to an order. Configuring adds to the cart; the
- * pricing sheet shows the cart priced by the same engine and adds it to the order in one batch call.
+ * order's cart page adds the staged items to the order in one batch call when it opens, where they are
+ * priced and adjusted.
  * It lives in this tab's sessionStorage, keyed by the order it is for (or by the account until an order
  * is chosen), and is checked strictly when read back. Nothing here is sent anywhere until the visitor adds the cart to the order, and the server
  * validates and reprices every line then, so a tampered cart can at worst be refused.

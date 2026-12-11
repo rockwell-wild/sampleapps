@@ -210,12 +210,19 @@ describe("responses match public/openapi.json", () => {
       },
       { id },
     );
-    await hit(
+    const requested = await hit(
       ep.decideOrderApproval,
       `/api/v1/orders/${id}/approval`,
       { action: "request" },
       { id },
     );
+    const done = await hit(
+      ep.finalizeOrder,
+      `/api/v1/orders/${id}/finalize`,
+      { rev: requested.rev },
+      { id },
+    );
+    expect(done.finalized.key).toBeTruthy();
     await hit(
       ep.planOrderPricing,
       `/api/v1/orders/${id}/price-plan`,

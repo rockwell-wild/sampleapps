@@ -14,7 +14,6 @@ import {
   FileText,
   Plus,
   SlidersHorizontal,
-  Table2,
   Trash2,
 } from "lucide-react";
 import { KeyFigures, RecordHeader, RecordLayout } from "@/components/q2c/record-layout";
@@ -41,8 +40,9 @@ import { ApiClientError, apiFetch } from "@/lib/api/client";
 import { isOrderOpen } from "@/lib/orders/lock";
 import { loadContractRefs, type ContractRef } from "@/components/q2c/order-contracts";
 import type { Contract } from "@/lib/contracts/types";
-import { FileSignature } from "lucide-react";
+import { FileSignature, ShoppingCart } from "lucide-react";
 import { canGenerateContract } from "@/lib/orders/approval";
+import { isFinalized } from "@/lib/orders/finalize";
 import { ARRANGE_CONFLICT, applyArranged, arrangeLines } from "@/lib/orders/arrange-client";
 import {
   groupLines,
@@ -127,7 +127,28 @@ export function OrderDetail({ orderId }: { orderId: string }) {
     if (order) publish({ orderId: order.id, orderNumber: order.number, stage });
   }, [order, stage, publish]);
   const addGuide = useGuideProps(stage === "proposal");
-  const generateGuide = useGuideProps(stage === "pricing");
+  const generateGuide = useGuideProps(stage === "ready");
+  const cartGuide = useGuideProps(stage === "pricing");
+  const [finalizing, setFinalizing] = useState(false);
+
+  /** The same step as Finalize order in the cart: documents are made from the finalized order. */
+  async function finalize() {
+    if (!order) return;
+    setFinalizing(true);
+    setError(null);
+    try {
+      setOrder(
+        await apiFetch<Order>(`/api/v1/orders/${order.id}/finalize`, {
+          method: "POST",
+          body: { rev: order.rev },
+        }),
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not finalize the order");
+    } finally {
+      setFinalizing(false);
+    }
+  }
 
   async function generateContract() {
     setGenerating(true);
@@ -310,6 +331,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
       ? contracts?.find((c) => c.orderId === order.id && c.kind === "master")
       : undefined;
   const { net: total, rebate, cost } = totalsOf(order.lines);
+  const finalized = isFinalized(order);
 
   return (
     <>
@@ -356,9 +378,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                 </Link>
               </Button>
             ) : null}
-            <Button asChild variant="outline" size="sm">
+            <Button asChild variant="outline" size="sm" {...cartGuide}>
               <Link href={`/quote-to-cash/orders/${order.id}/sheet`}>
-                <Table2 aria-hidden className="size-4" /> Pricing sheet
+                <ShoppingCart aria-hidden className="size-4" /> Cart
               </Link>
             </Button>
             <Button asChild variant="outline" size="sm">
@@ -432,7 +454,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                   href={`/quote-to-cash/orders/${order.id}/sheet`}
                   className="mt-3 inline-flex h-8 items-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground"
                 >
-                  Open the pricing sheet
+                  Open the cart
                 </Link>
               </div>
             ) : (
@@ -801,33 +823,73 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                   </p>
                 </>
               ) : (
-                <Button
-                  size="lg"
-                  className="mt-3 w-full"
-                  {...generateGuide}
-                  onClick={generateContract}
-                  disabled={
-                    generating ||
-                    order.lines.length === 0 ||
-                    !canGenerateContract(order) ||
-                    Boolean(generateBlocked)
-                  }
-                  aria-describedby={generateBlocked ? "generate-blocked" : undefined}
-                >
-                  <FileSignature aria-hidden className="size-4" />
-                  {generating ? "Generating…" : "Generate contract"}
-                </Button>
+                <>
+                  {order.lines.length && open ? (
+                    finalized ? (
+                      <p className="mt-3 text-sm" data-testid="order-finalized">
+                        Finalized
+                        {order.finalized
+                          ? ` by ${order.finalized.by} on ${new Date(order.finalized.at).toLocaleDateString("en-US", { timeZone: "UTC" })}`
+                          : ""}
+                        . Changing a line reopens the cart.
+                      </p>
+                    ) : (
+                      <div
+                        className="mt-3 rounded-lg bg-muted p-3 text-sm"
+                        data-testid="order-in-cart"
+                      >
+                        <p>
+                          These lines are still in the cart. Price and adjust them there, then
+                          finalize the order to generate the proposal or contract.
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <Button
+                            size="sm"
+                            onClick={() => void finalize()}
+                            disabled={finalizing || Boolean(generateBlocked)}
+                          >
+                            {finalizing ? "Finalizing…" : "Finalize order"}
+                          </Button>
+                          <Button asChild size="sm" variant="outline">
+                            <Link href={`/quote-to-cash/orders/${order.id}/sheet`}>Open cart</Link>
+                          </Button>
+                        </div>
+                      </div>
+                    )
+                  ) : null}
+                  <Button
+                    size="lg"
+                    className="mt-3 w-full"
+                    {...generateGuide}
+                    onClick={generateContract}
+                    disabled={
+                      generating ||
+                      order.lines.length === 0 ||
+                      !finalized ||
+                      !canGenerateContract(order) ||
+                      Boolean(generateBlocked)
+                    }
+                    aria-describedby={generateBlocked ? "generate-blocked" : undefined}
+                  >
+                    <FileSignature aria-hidden className="size-4" />
+                    {generating ? "Generating…" : "Generate contract"}
+                  </Button>
+                </>
               )}
               {!generated && generateBlocked ? (
                 <p id="generate-blocked" className="mt-2 text-sm text-muted-foreground">
                   {generateBlocked}
                 </p>
               ) : null}
-              {order.lines.length ? (
+              {order.lines.length && (finalized || generated) ? (
                 <Button asChild variant="outline" className="mt-2 w-full">
                   <Link href={`/quote-to-cash/orders/${order.id}/quote`}>
                     <FileText aria-hidden className="size-4" /> Preview as a proposal
                   </Link>
+                </Button>
+              ) : order.lines.length ? (
+                <Button variant="outline" className="mt-2 w-full" disabled>
+                  <FileText aria-hidden className="size-4" /> Preview as a proposal
                 </Button>
               ) : null}
               {order.lines.length ? (

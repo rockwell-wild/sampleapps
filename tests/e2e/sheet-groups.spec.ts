@@ -20,7 +20,7 @@ async function sheet(page: Page) {
   });
   expect(add.status()).toBe(201);
   await page.goto(`/quote-to-cash/orders/${order.id}/sheet`);
-  await expect(page.getByRole("heading", { level: 1, name: "Pricing sheet" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Cart" })).toBeVisible();
   return order.id as string;
 }
 const names = (page: Page) =>

@@ -57,11 +57,8 @@ test("golden path walkthrough and stills", async ({ page }) => {
   await bundle.getByRole("button", { name: /Add desk and 2 items to cart/ }).click();
   await expect(page.getByTestId("bundle-added")).toBeVisible();
   await pause(page);
-  await page.getByTestId("order-rail").getByRole("link", { name: "Go to pricing sheet" }).click();
-  await page
-    .getByTestId("sheet-cart")
-    .getByRole("button", { name: "Add 3 items to the order" })
-    .click();
+  await page.getByTestId("order-rail").getByRole("link", { name: "Go to cart" }).click();
+  await expect(page.getByText("Added 3 lines from the catalog to the cart.")).toBeVisible();
   await expect(page.getByTestId("sheet-cart")).toHaveCount(0);
   await page.getByRole("link", { name: "Back to order" }).click();
   await expect(page.getByTestId("deal-health")).toBeVisible();
@@ -83,6 +80,7 @@ test("golden path walkthrough and stills", async ({ page }) => {
   await page.screenshot({ path: path.join(OUT, "crm-sync.png") });
   await sync.getByRole("button", { name: "Send to demo inbox" }).click();
   await pause(page, 1200);
+  await page.getByRole("button", { name: "Finalize order" }).click();
   await page.getByRole("button", { name: "Generate contract" }).click();
   await expect(page).toHaveURL(/\/contracts\/ctr_/);
   await pause(page, 2000);

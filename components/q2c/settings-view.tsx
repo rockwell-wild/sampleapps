@@ -322,7 +322,7 @@ export function SettingsView() {
                 Load a 240 line order
               </Button>
               <p className="mt-2 text-sm text-muted-foreground">
-                A draft order across the whole catalog, opened in the pricing sheet.
+                A draft order across the whole catalog, opened in its cart.
               </p>
             </div>
             {sampleError ? (

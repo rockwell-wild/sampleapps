@@ -46,8 +46,8 @@ export const TOURS: TourDef[] = [
       },
       {
         id: "order",
-        title: "Pricing sheet, then the order",
-        body: `Choose Go to pricing sheet: the cart is priced as a preview, and one click adds every item to the order in one batch call. The order is now in pricing. Quantity breaks and promotions show in the trace. On a draft order choose Edit pricing to add a negotiated discount (above ${APPROVAL_LIMIT_TEXT} is flagged for approval), change a renewal uplift or reshape a ramp, with a live preview before you save.`,
+        title: "Price in the cart, then finalize",
+        body: `Choose Go to cart: everything you configured is added to the order's cart in one batch call, priced by the server. Price and adjust it there, then Finalize order to make the proposal or contract from it. Quantity breaks and promotions show in the trace. On a draft order choose Edit pricing to add a negotiated discount (above ${APPROVAL_LIMIT_TEXT} is flagged for approval), change a renewal uplift or reshape a ramp, with a live preview before you save.`,
         href: "/quote-to-cash/orders",
         cta: "Open Orders",
         seconds: 30,
@@ -55,7 +55,7 @@ export const TOURS: TourDef[] = [
       {
         id: "sheet",
         title: "Price hundreds of lines in a spreadsheet",
-        body: "Load the 240 line order from Settings and open its pricing sheet. Edit quantity, term and discount in place with the keyboard, select many lines and discount them at once, filter to the lines that need approval or sit below cost, paste rows by SKU, and export to CSV. Choose Columns to add renewal uplift, margin amount or billing, set a discount on a whole subtotal, try Smart Price (discounts backed by prior won deals) or enter a target price and see what fits inside your margin floor. Every change is repriced on the server.",
+        body: "Load the 240 line order from Settings and open its cart. Edit quantity, term and discount in place with the keyboard, select many lines and discount them at once, filter to the lines that need approval or sit below cost, paste rows by SKU, and export to CSV. Choose Columns to add renewal uplift, margin amount or billing, set a discount on a whole subtotal, try Smart Price (discounts backed by prior won deals) or enter a target price and see what fits inside your margin floor. Every change is repriced on the server.",
         href: "/quote-to-cash/settings",
         cta: "Open Settings",
         seconds: 40,

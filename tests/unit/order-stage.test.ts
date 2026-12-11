@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isFinalized, linesKey } from "@/lib/orders/finalize";
 import { orderStage, STAGE_LABEL, stageNext } from "@/lib/orders/stage";
 import type { Order } from "@/lib/orders/types";
 
@@ -15,6 +16,26 @@ describe("order stage", () => {
   it("starts as a proposal, then moves to pricing once it has lines", () => {
     expect(orderStage(order())).toBe("proposal");
     expect(orderStage(order({ lines: [line()] }))).toBe("pricing");
+  });
+
+  it("is finalized while its lines match the key taken when it was finalized", () => {
+    const lines = [line(), { ...(line() as object), id: "lin_bbbbbbbb" } as never];
+    const done = order({
+      lines,
+      finalized: { at: "2026-12-11T00:00:00.000Z", by: "A", key: linesKey(lines) },
+    });
+    expect(isFinalized(done)).toBe(true);
+    expect(orderStage(done)).toBe("ready");
+    // Reordering lines keeps it; a changed price, quantity or an extra line reopens the cart.
+    expect(isFinalized({ ...done, lines: [...lines].reverse() })).toBe(true);
+    const repriced = [
+      { ...(lines[0] as unknown as object), pricing: { netTotalMinor: 90_00 } } as never,
+      lines[1]!,
+    ];
+    expect(isFinalized({ ...done, lines: repriced })).toBe(false);
+    expect(orderStage({ ...done, lines: repriced })).toBe("pricing");
+    expect(isFinalized({ ...done, lines: [...lines, line()] })).toBe(false);
+    expect(isFinalized(order({ finalized: done.finalized }))).toBe(false);
   });
 
   it("waits on discount approval when a line is over the limit", () => {
