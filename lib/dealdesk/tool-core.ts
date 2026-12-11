@@ -173,7 +173,7 @@ const price_line = def({
 
 const find_or_create_account = def({
   description: same(
-    "Find a customer account by name (case, punctuation and legal suffixes such as Inc or GmbH are ignored), or create it once with generated fictional details when none matches. Optional hints set the new account's industry, currency and customer type; an existing account is never changed.",
+    "Find a customer account by name (case, punctuation and legal suffixes such as Inc or GmbH are ignored), or create it once with generated fictional details when none matches. A close spelling (a typo, Intl for International, a missing space) matches too and says so in notes; two equally close accounts return account_ambiguous instead of a guess. Optional hints set the new account's industry, currency and customer type; an existing account is never changed.",
   ),
   input: z.strictObject({
     name: z.string().trim().min(1).max(80),
