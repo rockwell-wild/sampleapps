@@ -9,13 +9,13 @@ import {
   toUIMessageStream,
 } from "ai";
 import type { Store } from "@/lib/store";
-import { KEYWORD_ONLY, selectTools } from "./tool-select";
+import { KEYWORD_ONLY, PASTE_TOOLS, isPasteTurn, selectTools } from "./tool-select";
 import { CHAT, chatProviderOptions, modelId } from "./config";
 import { contextLine, type PageContext } from "./context";
 import { plainDashesStream } from "./plain-dashes";
 import { priceProvenanceStream, seedPools } from "./price-provenance";
 import { loadHistory, saveHistory, trimHistory } from "./history";
-import { SYSTEM_PROMPT } from "./system-prompt";
+import { PASTE_PROMPT, SYSTEM_PROMPT } from "./system-prompt";
 import { awaitsConfirmation } from "./pending-lock";
 import { buildTools } from "./tools";
 import type { RunTrace } from "./trace";
@@ -119,7 +119,10 @@ export async function runChatTurn(input: TurnInput): Promise<TurnStream> {
   const recentTools = windowed.flatMap((m) =>
     m.parts.flatMap((p) => (p.type.startsWith("tool-") ? [p.type.slice(5)] : [])),
   );
-  const activeTools = selectTools(userTexts, recentTools);
+  // A paste turn sends the short prompt and two tools: every step re-sends both, and on the free plan the
+  // tokens per step decide how many scenarios and visitors fit in a minute and a day.
+  const paste = isPasteTurn(message);
+  const activeTools = paste ? PASTE_TOOLS : selectTools(userTexts, recentTools);
 
   let used = 0;
   let toolCalls = 0;
@@ -178,7 +181,9 @@ export async function runChatTurn(input: TurnInput): Promise<TurnStream> {
       const result = streamText({
         model,
         // The page line is built only from validated, closed-format values (see lib/chat/context.ts).
-        instructions: [SYSTEM_PROMPT, contextLine(context)].filter(Boolean).join("\n\n"),
+        instructions: [paste ? PASTE_PROMPT : SYSTEM_PROMPT, contextLine(context)]
+          .filter(Boolean)
+          .join("\n\n"),
         messages: await convertToModelMessages(windowed, { tools }),
         tools,
         // No signal means every tool except the keyword-only ones, to keep the request small.
