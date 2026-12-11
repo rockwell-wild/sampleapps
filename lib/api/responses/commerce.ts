@@ -336,6 +336,14 @@ const orderHead = {
       }),
     )
     .optional(),
+  finalized: z
+    .strictObject({
+      at: isoTime,
+      by: z.string(),
+      key: z.string().describe("The lines as they were when finalized; a change reopens the cart."),
+    })
+    .nullable()
+    .optional(),
   history: z.array(fieldChange).optional(),
   rev: z.number().int(),
   createdAt: isoTime,

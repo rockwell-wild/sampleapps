@@ -74,7 +74,7 @@ test.describe("catalog", () => {
     const empty = page.getByTestId("catalog-empty");
     await expect(empty).toContainText("No products found");
     await expect(empty).toContainText(
-      'Nothing in the catalog matches “zzzz” with category Hardware',
+      "Nothing in the catalog matches “zzzz” with category Hardware",
     );
     await empty.getByRole("button", { name: "Clear search and filters" }).click();
     await expect(page.getByLabel("Search products")).toHaveValue("");
@@ -205,12 +205,9 @@ test.describe("order flow", () => {
     await page.getByRole("button", { name: "Add to cart" }).click();
     await expect(page.getByTestId("added-banner")).toContainText("Added to the cart (1 item)");
     await expect(page.getByTestId("product-cart")).toContainText("Marlowe Care Plan");
-    await page.getByRole("button", { name: "Go to pricing sheet" }).click();
+    await page.getByRole("button", { name: "Go to cart" }).click();
     await expect(page).toHaveURL(/\/orders\/ord_[a-z0-9]+\/sheet$/);
-    await page
-      .getByTestId("sheet-cart")
-      .getByRole("button", { name: "Add 1 item to the order" })
-      .click();
+    await expect(page.getByText("Added 1 line from the catalog to the cart.")).toBeVisible();
     await expect(page.getByTestId("sheet-cart")).toHaveCount(0);
     await page.getByRole("link", { name: "Back to order" }).click();
 

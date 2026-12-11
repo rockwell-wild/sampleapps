@@ -209,11 +209,11 @@ export function ProductView({
           ...(product!.config ? { selection } : {}),
         },
       ],
-      `Added to the cart (${itemCount(n)}). Configure more, or go to the pricing sheet to add the cart to the order.`,
+      `Added to the cart (${itemCount(n)}). Configure more, or go to the cart to price it.`,
     );
   }
 
-  /** Finds or creates the order, hands it this account's cart, and opens its pricing sheet. */
+  /** Finds or creates the order, hands it this account's cart, and opens the cart. */
   async function goToSheet() {
     if (!account || !key) return;
     setGoing(true);
@@ -592,7 +592,7 @@ export function ProductView({
                   {...(cart.length ? guideProps : {})}
                 >
                   <Table2 aria-hidden className="size-4" />
-                  {going ? "Opening…" : "Go to pricing sheet"}
+                  {going ? "Opening…" : "Go to cart"}
                   <ArrowRight aria-hidden className="size-4" />
                 </Button>
                 <p className="mt-2 text-xs text-muted-foreground">

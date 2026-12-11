@@ -16,6 +16,25 @@ import { formatMoney } from "@/lib/money";
 import { APPROVAL_LABEL, approvalState, canGenerateContract } from "@/lib/orders/approval";
 import type { Order } from "@/lib/orders/types";
 import { totalsOf } from "@/lib/orders/totals";
+import { userName } from "@/lib/access/model";
+import { getProduct } from "@/lib/catalog";
+import { formatTerm, summarizeSelection } from "@/lib/contracts/summary";
+import { longestTermMonths } from "@/lib/contracts/template";
+import { SELLER } from "@/lib/q2c/seller";
+import { addDaysIso, DocLabel, docDate, Letterhead } from "@/components/q2c/doc/letterhead";
+
+const VALID_DAYS = 30;
+
+function SummaryFact({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className="bg-card px-4 py-3">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className={strong ? "mt-0.5 text-lg font-semibold tabular-nums" : "mt-0.5 font-medium"}>
+        {value}
+      </dd>
+    </div>
+  );
+}
 
 /**
  * The proposal as the buyer would see it: what they are getting, the price, and two choices.
@@ -68,6 +87,8 @@ export function ProposalView({ orderId }: { orderId: string }) {
   const { net, list } = totalsOf(order.lines);
   const visuals = deskVisuals(order.lines);
   const ready = order.lines.length > 0 && canGenerateContract(order);
+  const longest = longestTermMonths(order.lines);
+  const termText = longest ? `up to ${formatTerm(longest)}` : "one-time";
 
   async function accept() {
     setBusy(true);
@@ -132,15 +153,47 @@ export function ProposalView({ orderId }: { orderId: string }) {
       <article
         aria-label={`Proposal for ${account.name}`}
         data-testid="proposal"
-        className="mx-auto max-w-4xl rounded-2xl border border-border bg-card p-8"
+        className="doc-paper mx-auto max-w-4xl rounded-2xl border border-border bg-card p-8"
       >
-        <p className="text-sm text-muted-foreground">Proposal {order.number}</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">A setup for {account.name}</h1>
+        <Letterhead
+          kind="Proposal"
+          facts={[
+            { label: "Reference", value: order.number },
+            { label: "Prepared", value: docDate(order.createdAt) },
+            { label: "Valid until", value: docDate(addDaysIso(order.createdAt, VALID_DAYS)) },
+          ]}
+        />
+
+        <section aria-labelledby="prop-h" className="mt-8">
+          <p className="text-sm font-medium text-primary">Prepared for {account.name}</p>
+          <h1 id="prop-h" className="mt-1 text-3xl font-semibold tracking-tight">
+            Proposal for {account.name}
+          </h1>
+          <p className="mt-2 max-w-2xl text-muted-foreground">
+            {order.lines.length === 1
+              ? `One product, ${termText}, as configured with your team.`
+              : `${order.lines.length} products, ${termText}, as configured with your team.`}{" "}
+            Pricing below is final for this proposal and stays valid for {VALID_DAYS} days.
+          </p>
+        </section>
+
+        <dl
+          aria-label="Summary"
+          className="mt-6 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-4"
+        >
+          <SummaryFact label="Total investment" value={formatMoney(net, order.currency)} strong />
+          <SummaryFact label="Term" value={longest ? formatTerm(longest) : "One-time"} />
+          <SummaryFact
+            label="Your savings"
+            value={list > net ? formatMoney(list - net, order.currency) : "None"}
+          />
+          <SummaryFact label="Payment terms" value={account.paymentTerms} />
+        </dl>
 
         {visuals.length ? (
           <section
             aria-label="Your configuration"
-            className={`mt-6 grid gap-4 ${visuals.length > 1 ? "sm:grid-cols-2" : ""}`}
+            className={`mt-8 grid gap-4 ${visuals.length > 1 ? "sm:grid-cols-2" : ""}`}
           >
             {visuals.map((v) => (
               <DeskFigure key={v.lineId} visual={v} />
@@ -148,34 +201,73 @@ export function ProposalView({ orderId }: { orderId: string }) {
           </section>
         ) : null}
 
-        <section aria-labelledby="inc-h" className="mt-6">
-          <h2 id="inc-h" className="text-lg font-semibold">
-            What is included
-          </h2>
-          <ul className="mt-2 divide-y divide-border">
-            {order.lines.map((l) => (
-              <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-3 py-2">
-                <span>
-                  <span className="font-medium">{l.productName}</span>
-                  <span className="ml-2 text-sm text-muted-foreground">
-                    {l.qty.toLocaleString("en-US")} {l.qty === 1 ? "unit" : "units"}
-                    {l.termMonths ? `, ${l.termMonths} months` : ""}
-                  </span>
-                </span>
-                <span className="tabular-nums">
-                  {formatMoney(l.pricing.netTotalMinor, order.currency)}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <dl className="mt-3 ml-auto grid max-w-xs gap-1">
+        <section aria-labelledby="inc-h" className="mt-8">
+          <DocLabel id="inc-h">What is included</DocLabel>
+          <div
+            className="relative mt-2 overflow-x-auto"
+            tabIndex={0}
+            role="region"
+            aria-label="Included items, scrollable"
+          >
+            <table className="w-full border-collapse text-sm">
+              <caption className="sr-only">Included items</caption>
+              <thead>
+                <tr className="border-b-2 border-foreground/80 text-left text-xs uppercase tracking-wider text-muted-foreground">
+                  <th scope="col" className="py-2 pr-3 font-semibold">
+                    Item
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right font-semibold">
+                    Qty
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-semibold">
+                    Term
+                  </th>
+                  <th scope="col" className="py-2 pl-3 text-right font-semibold">
+                    Price
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {order.lines.map((l) => {
+                  const product = getProduct(l.productId);
+                  const config = product ? summarizeSelection(product, l.selection) : "";
+                  return (
+                    <tr key={l.id} className="border-b border-border align-top">
+                      <td className="py-3 pr-3">
+                        <span className="font-medium">{l.productName}</span>
+                        {config && config !== "Standard configuration" ? (
+                          <span className="block text-xs text-muted-foreground">{config}</span>
+                        ) : null}
+                      </td>
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        {l.qty.toLocaleString("en-US")}
+                      </td>
+                      <td className="px-3 py-3 whitespace-nowrap">
+                        {l.termMonths ? `${l.termMonths} months` : "One-time"}
+                      </td>
+                      <td className="py-3 pl-3 text-right font-medium tabular-nums">
+                        {formatMoney(l.pricing.netTotalMinor, order.currency)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <dl className="mt-4 ml-auto grid max-w-xs gap-1 text-sm">
             {list > net ? (
-              <div className="flex justify-between gap-6 text-muted-foreground">
-                <dt>You save</dt>
-                <dd className="tabular-nums" data-testid="proposal-saving">
-                  {formatMoney(list - net, order.currency)}
-                </dd>
-              </div>
+              <>
+                <div className="flex justify-between gap-6 text-muted-foreground">
+                  <dt>List price</dt>
+                  <dd className="tabular-nums">{formatMoney(list, order.currency)}</dd>
+                </div>
+                <div className="flex justify-between gap-6 text-muted-foreground">
+                  <dt>You save</dt>
+                  <dd className="tabular-nums" data-testid="proposal-saving">
+                    {formatMoney(list - net, order.currency)}
+                  </dd>
+                </div>
+              </>
             ) : null}
             <div className="flex justify-between gap-6 border-t border-border pt-2 text-lg font-semibold">
               <dt>Total</dt>
@@ -186,14 +278,37 @@ export function ProposalView({ orderId }: { orderId: string }) {
           </dl>
         </section>
 
+        <section aria-labelledby="terms-h" className="mt-8 grid gap-6 sm:grid-cols-2">
+          <div>
+            <DocLabel id="terms-h">Terms</DocLabel>
+            <ul className="mt-2 grid gap-1 text-sm text-muted-foreground">
+              <li>Prices are in {order.currency} and exclude taxes.</li>
+              <li>Invoices are payable {account.paymentTerms} from the invoice date.</li>
+              <li>Multi-year terms are billed annually in advance.</li>
+              <li>
+                Subject to the Master Services Agreement with {SELLER.name}
+                {SELLER.name.endsWith(".") ? "" : "."}
+              </li>
+            </ul>
+          </div>
+          <div>
+            <DocLabel>Next steps</DocLabel>
+            <ol className="mt-2 grid list-decimal gap-1 pl-5 text-sm text-muted-foreground">
+              <li>Accept this proposal, or ask for changes below.</li>
+              <li>We send the agreement for review and electronic signature.</li>
+              <li>Service starts on the agreement&apos;s effective date.</li>
+            </ol>
+          </div>
+        </section>
+
         {!ready && order.lines.length > 0 ? (
-          <p role="note" className="mt-4 rounded-lg border border-border px-3 py-2 text-sm">
+          <p role="note" className="mt-6 rounded-lg border border-border px-3 py-2 text-sm">
             This proposal cannot be accepted yet: discounts are waiting on approval (
             {APPROVAL_LABEL[approvalState(order)]}).
           </p>
         ) : null}
 
-        <div className="mt-6 flex flex-wrap gap-3">
+        <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-border pt-6">
           <Button size="lg" onClick={accept} disabled={busy || !ready}>
             <Check aria-hidden className="size-4" /> Accept and continue
           </Button>
@@ -206,6 +321,9 @@ export function ProposalView({ orderId }: { orderId: string }) {
           >
             <MessageSquareText aria-hidden className="size-4" /> Request changes
           </Button>
+          <p className="text-xs text-muted-foreground sm:ml-auto">
+            Questions? Contact {userName(order.ownerId)} at {SELLER.email}.
+          </p>
         </div>
 
         {asking ? (
@@ -234,6 +352,9 @@ export function ProposalView({ orderId }: { orderId: string }) {
             Thanks. Your request was sent to the seller as a task.
           </p>
         ) : null}
+        <p className="mt-8 text-xs text-muted-foreground">
+          Sample document with fictional data. Not affiliated with any employer or vendor.
+        </p>
       </article>
     </>
   );

@@ -13,7 +13,7 @@ test("pricing sheet: hundreds of lines, in-place edits, bulk discount, filters, 
     await page.request.post("/api/v1/orders", { data: { accountId: accounts.data[0].id } })
   ).json();
   await page.goto(`/quote-to-cash/orders/${order.id}/sheet`);
-  await expect(page.getByRole("heading", { level: 1, name: "Pricing sheet" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Cart" })).toBeVisible();
 
   // 200 lines via the sample button (twice)
   await page.getByRole("button", { name: "Add 100 sample lines" }).click();

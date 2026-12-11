@@ -44,6 +44,8 @@ export interface Order {
   lines: OrderLine[];
   /** Discount approval history, oldest first. */
   approvals?: ApprovalEntry[];
+  /** When the cart was finalized, with a key of the lines then (see lib/orders/finalize.ts). */
+  finalized?: { at: string; by: string; key: string } | null;
   /** Field level change history, oldest first. */
   history?: FieldChange[];
   rev: number;

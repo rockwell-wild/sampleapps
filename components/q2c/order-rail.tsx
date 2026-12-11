@@ -14,7 +14,7 @@ import { orderNet } from "@/lib/orders/totals";
 
 /**
  * Shown while configuring for an order: which order, its stage, what is on it and the running total,
- * how many items wait in its cart, and one way on: the pricing sheet when the cart has items, else the
+ * how many items wait in its cart, and one way on: the cart when items are waiting, else the
  * order. Reloads when `refreshKey` changes so the total is never stale.
  */
 export function OrderRail({ orderId, refreshKey = 0 }: { orderId: string; refreshKey?: number }) {
@@ -70,7 +70,7 @@ export function OrderRail({ orderId, refreshKey = 0 }: { orderId: string; refres
           href={`/quote-to-cash/orders/${order.id}/sheet`}
           className={buttonVariants({ size: "sm" })}
         >
-          Go to pricing sheet <ArrowRight aria-hidden className="size-4" />
+          Go to cart <ArrowRight aria-hidden className="size-4" />
         </Link>
       ) : (
         <Link

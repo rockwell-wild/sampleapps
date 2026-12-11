@@ -34,6 +34,8 @@ test("a discount over 20% blocks the contract until requested and approved", asy
 
   await card.getByRole("button", { name: "Approve" }).click();
   await expect(card).toContainText("Approved");
+  await expect(generate).toBeDisabled();
+  await page.getByRole("button", { name: "Finalize order" }).click();
   await expect(generate).toBeEnabled();
 
   // the decision is on the timeline

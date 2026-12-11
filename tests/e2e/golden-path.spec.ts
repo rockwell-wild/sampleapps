@@ -25,23 +25,27 @@ test("order first: account, proposal order, configure, back to price, then a con
   // Staged, not yet on the order.
   await expect(page.getByTestId("rail-lines")).toHaveText("0 lines");
   await expect(page.getByTestId("rail-cart")).toHaveText("1 in cart");
-  await page
-    .getByTestId("product-cart")
-    .getByRole("button", { name: "Go to pricing sheet" })
-    .click();
+  await page.getByTestId("product-cart").getByRole("button", { name: "Go to cart" }).click();
   await expect(page).toHaveURL(`${orderUrl}/sheet`);
-  await page
-    .getByTestId("sheet-cart")
-    .getByRole("button", { name: "Add 1 item to the order" })
-    .click();
-  await expect(page.getByTestId("sheet-stats")).toContainText("1");
+  // Opening the cart adds what was configured: nothing else to click before pricing it.
+  await expect(page.getByRole("heading", { level: 1, name: "Cart" })).toBeVisible();
+  await expect(page.getByText("Added 1 line from the catalog to the cart.")).toBeVisible();
   await expect(page.getByTestId("sheet-cart")).toHaveCount(0);
   await page.getByRole("link", { name: "Back to order" }).click();
   await expect(page).toHaveURL(orderUrl);
 
-  // Pricing stage, and the guide points at the document step.
-  await expect(page.getByTestId("order-stage")).toHaveText("Pricing");
+  // In the cart: documents wait for Finalize, and the guide points at the cart.
+  await expect(page.getByTestId("order-stage")).toHaveText("In the cart");
   const generate = page.getByRole("button", { name: "Generate contract" });
+  await expect(generate).toBeDisabled();
+  await expect(page.getByRole("link", { name: "Cart", exact: true })).toHaveAttribute(
+    "data-guide",
+    "next",
+  );
+  await page.getByRole("link", { name: "Cart", exact: true }).click();
+  await page.getByTestId("cart-finalize").click();
+  await expect(page).toHaveURL(orderUrl);
+  await expect(page.getByTestId("order-stage")).toHaveText("Finalized");
   await expect(generate).toHaveAttribute("data-guide", "next");
   await expect(page.getByRole("link", { name: "Preview as a proposal" })).toBeVisible();
 
@@ -103,7 +107,7 @@ test("the order rail follows the desk bundle: the total and line count update af
   await bundle.getByRole("checkbox", { name: /Altis Desk Mat/ }).check();
   await bundle.getByRole("button", { name: /Add desk and 1 item to cart/ }).click();
   await expect(rail.getByTestId("rail-cart")).toHaveText("2 in cart");
-  await expect(rail.getByRole("link", { name: "Go to pricing sheet" })).toBeVisible();
+  await expect(rail.getByRole("link", { name: "Go to cart" })).toBeVisible();
   // Scrolled far down, the rail is still on screen.
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect(rail).toBeInViewport();
