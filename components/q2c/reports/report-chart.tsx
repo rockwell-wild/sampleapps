@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { totals } from "@/lib/reports/chart";
 import { formatValue } from "@/lib/reports/format";
 import type { ChartData } from "@/lib/reports/types";
+import { useNearViewport } from "@/components/q2c/use-near-viewport";
 
 export { SERIES_COLORS, colorOf } from "./chart-colors";
 import { colorOf } from "./chart-colors";
@@ -223,11 +224,15 @@ export function ChartFrame({
 
 const LazyPlot = dynamic(() => import("./plot-chart").then((m) => m.PlotChart), { ssr: false });
 
-/** Columns, lines and donuts. The charting library is a large download, so it loads after the page is usable. */
+/**
+ * Columns, lines and donuts. The charting library is a large download, so it loads after the page is
+ * usable, and each chart draws when it nears the viewport (its space is held until then).
+ */
 export function PlotChart(props: React.ComponentProps<typeof LazyPlot>) {
+  const [ref, near] = useNearViewport<HTMLDivElement>();
   return (
-    <div style={{ minHeight: props.height ?? 220 }} className="w-full">
-      <LazyPlot {...props} />
+    <div ref={ref} style={{ minHeight: props.height ?? 220 }} className="w-full">
+      {near ? <LazyPlot {...props} /> : null}
     </div>
   );
 }
