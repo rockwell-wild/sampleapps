@@ -284,6 +284,40 @@ describe("build_quote_from_request", () => {
     expect(accounts.filter((a: any) => a.name === "Halden Freight GmbH")).toHaveLength(1);
   });
 
+  it("reuses an account written a little differently, says so, and asks when two are as close", async () => {
+    const first = await tool("build_quote_from_request", {
+      requestId: (await save(request({ account: { name: "Brightmoor Labs" } }))).id,
+      version: 1,
+    });
+    expect(first.data.account).toMatchObject({ how: "created" });
+    const again = await tool("build_quote_from_request", {
+      requestId: (await save(request({ account: { name: "Bright Moor Lab" } }))).id,
+      version: 1,
+    });
+    expect(again.data.account).toMatchObject({ id: first.data.account.id, how: "matched" });
+    expect(again.data.account.notes.join(" ")).toContain('the request says "Bright Moor Lab"');
+
+    // A second account with the same words: a near miss is now ambiguous, so nothing is guessed or made.
+    const made = await call(ep.createAccount, "POST", "/api/v1/accounts", {});
+    await call(
+      ep.patchAccount,
+      "PATCH",
+      `/api/v1/accounts/${made.body.id}`,
+      { name: "Brightmoor Lab Ltd" },
+      {
+        id: made.body.id,
+      },
+    );
+    const before = (await call(ep.listAccounts, "GET", "/api/v1/accounts")).body.data.length;
+    const unsure = await tool("build_quote_from_request", {
+      requestId: (await save(request({ account: { name: "Brigthmoor Labs" } }))).id,
+      version: 1,
+    });
+    expect(unsure).toMatchObject({ ok: false, status: 409, error: { code: "account_ambiguous" } });
+    expect(unsure.error.message).toContain('"Brightmoor Lab Ltd"');
+    expect((await call(ep.listAccounts, "GET", "/api/v1/accounts")).body.data.length).toBe(before);
+  });
+
   it("refuses a stale version and a request id it never saw", async () => {
     const rec = await save(request({}));
     const edit = await call(
@@ -377,7 +411,10 @@ describe("the discount card in the build result", () => {
     const target = Math.floor(netOf(await getOrder(plain.data.order.id)) * 0.9);
     const rec = await save(
       request({
-        discountAsk: { kind: "target_total", targetTotal: { currency: "USD", amountMinor: target } },
+        discountAsk: {
+          kind: "target_total",
+          targetTotal: { currency: "USD", amountMinor: target },
+        },
       }),
     );
     const out = await tool("build_quote_from_request", { requestId: rec.id, version: 1 });

@@ -15,6 +15,7 @@ import type { z } from "zod";
 import { isError, runEndpoint, runEndpointAll, type RunCtx } from "@/lib/chat/run";
 import { policyFor, type PolicyResult } from "./policy";
 import type { DealRequest } from "./request";
+import { matchAccount } from "./account-match";
 import { normalizeAccountName, resolveLine, type LineResolution } from "./resolve";
 import { getRequest, type StoredRequest } from "./store";
 import { summarizeRequest } from "./summary";
@@ -70,9 +71,21 @@ export interface BuildReport {
 /** What names an account: the customer's name and the optional hints a request carries. */
 export type AccountAsk = DealRequest["account"] & { name: string };
 
+const safeName = (n: string) => `"${n.replace(/\s+/g, " ").trim().slice(0, 80)}"`;
+
+/** Two or more existing accounts are about as close: a person picks, nothing is guessed or created. */
+function ambiguousAccount(name: string, candidates: Account[]): BuildFailure {
+  return {
+    ok: false,
+    status: 409,
+    code: "account_ambiguous",
+    message: `${safeName(name)} is close to more than one existing account: ${candidates.map((c) => safeName(c.name)).join(", ")}. Change the customer name on the request to the one meant, or to a new name, and build again.`,
+  };
+}
+
 /**
- * Finds the account by name (case, punctuation and legal suffixes ignored), or creates it once: a retry
- * inside the lock finds the one just made. Shared by build_quote_from_request and find_or_create_account.
+ * Finds the account by name (case, punctuation and legal suffixes ignored, then a close spelling, see
+ * account-match.ts), or creates it once: a retry inside the lock finds the one just made. Shared by build_quote_from_request and find_or_create_account.
  */
 export async function findOrCreateAccount(
   rc: RunCtx,
@@ -88,10 +101,7 @@ export async function findOrCreateAccount(
       ? ({ ok: false, status: r.status, error: r.body.error } as const)
       : ({ ok: true, body: r.body as { data: Account[] } } as const);
     if (!all.ok) return all;
-    return {
-      ok: true as const,
-      hit: all.body.data.find((a) => normalizeAccountName(a.name) === key),
-    };
+    return { ok: true as const, match: matchAccount(name, all.body.data) };
   };
   const notes: string[] = [];
   const existing = await find();
@@ -102,8 +112,13 @@ export async function findOrCreateAccount(
       code: existing.error.code,
       message: existing.error.message,
     };
-  if (existing.hit) {
-    const a = existing.hit;
+  if (existing.match.kind === "ambiguous") return ambiguousAccount(name, existing.match.candidates);
+  if (existing.match.kind === "exact" || existing.match.kind === "fuzzy") {
+    const a = existing.match.account;
+    if (existing.match.kind === "fuzzy")
+      notes.push(
+        `Matched the existing account ${safeName(a.name)}; the request says ${safeName(name)}. If that is a different customer, change the name on the request and build again.`,
+      );
     if (r.account.currencyHint && r.account.currencyHint !== a.currency)
       notes.push(
         `The request names ${r.account.currencyHint}, but ${a.name} is billed in ${a.currency}; the order is in ${a.currency}.`,
@@ -114,12 +129,13 @@ export async function findOrCreateAccount(
     { sid: rc.sid, store: rc.store },
     `dealdesk-account:${key.slice(0, 60)}`,
     async () => {
+      // Another build may have created it while this one waited for the lock: only an exact match counts.
       const again = await find();
-      if (again.ok && again.hit)
+      if (again.ok && again.match.kind === "exact")
         return {
-          id: again.hit.id,
-          name: again.hit.name,
-          currency: again.hit.currency,
+          id: again.match.account.id,
+          name: again.match.account.name,
+          currency: again.match.account.currency,
           how: "matched" as const,
           notes,
         };
