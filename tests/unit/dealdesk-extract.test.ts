@@ -3,7 +3,7 @@ import { createMockChatModel } from "@/lib/chat/mock-model";
 import { numberInQuote, numbersIn, verify } from "@/lib/dealdesk/evidence";
 import { ExtractionFailed, extractDealRequest, outputModeFor } from "@/lib/dealdesk/extract";
 import { mockExtract } from "@/lib/dealdesk/mock-extract";
-import { sanitizePaste, type Wire } from "@/lib/dealdesk/request";
+import { sanitizePaste, WIRE_JSON_SCHEMA, wireSchema, type Wire } from "@/lib/dealdesk/request";
 import { MESSY_EMAIL } from "../helpers/dealdesk";
 
 const run = (email: string) =>
@@ -128,5 +128,37 @@ describe("deal desk extraction", () => {
 
   it("strips control and invisible characters from a paste", () => {
     expect(sanitizePaste("a\u0000b\r\nc​d‮e\tf")).toBe("ab\ncde\tf");
+  });
+
+  // Live smoke 2026-12-10: a strict provider rejected whole answers where the model wrote
+  // { value: null, quote: null } for a field the email did not have.
+  it("takes a field with no value or no quote as absent, instead of failing the whole answer", () => {
+    const base = mockExtract(MESSY_EMAIL);
+    const wire = wireSchema.parse({
+      ...base,
+      account: {
+        ...base.account,
+        industry: { value: null, quote: null },
+        currency: { value: "EUR", quote: null },
+      },
+      startDate: { value: "2027-01-01", quote: null },
+      lines: [{ ...base.lines[0]!, options: [{ value: "Enterprise", quote: null }] }],
+      nonStandardAsks: [{ category: "other", text: "a ride", quote: null }],
+    });
+    expect(wire.account.industry).toBeNull();
+    expect(wire.account.currency).toBeNull();
+    expect(wire.startDate).toBeNull();
+    expect(wire.lines[0]!.options).toEqual([]);
+    expect(wire.nonStandardAsks).toEqual([]);
+    expect(wire.account.name).toEqual(base.account.name);
+
+    // The schema sent to the provider allows the same nulls, so a strict mode accepts the answer.
+    type Field = { properties: { value: { type: string[]; enum?: unknown[] }; quote: unknown } };
+    const account = WIRE_JSON_SCHEMA.properties.account.properties;
+    const industry = account.industry.anyOf[0] as Field;
+    expect(industry.properties.quote).toEqual({ type: ["string", "null"] });
+    expect(industry.properties.value).toEqual({ type: ["string", "null"] });
+    const customerType = account.customerType.anyOf[0] as Field;
+    expect(customerType.properties.value.enum).toContain(null);
   });
 });

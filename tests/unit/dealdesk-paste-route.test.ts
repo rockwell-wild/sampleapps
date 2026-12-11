@@ -90,14 +90,10 @@ describe("from paste to quote in the chat", () => {
     return readChunks(new Response(await res.text()));
   };
 
-  it("builds the order, previews the discount and stops at the confirmation card", async () => {
+  it("builds the order and stops at the confirmation card code made, in one tool call", async () => {
     const { id, version } = (await paste(MESSY_EMAIL)).body.request;
     const chunks = await say(`Build the quote from deal request ${id} version ${version}.`);
-    expect(toolNames(chunks)).toEqual([
-      "build_quote_from_request",
-      "check_deal_health",
-      "adjust_order_pricing",
-    ]);
+    expect(toolNames(chunks)).toEqual(["build_quote_from_request"]);
     const text = textOf(chunks);
     expect(text).toContain("confirmation card");
     expect(text).not.toContain(NOT_VERIFIED);

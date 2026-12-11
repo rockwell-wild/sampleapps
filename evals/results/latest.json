@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "createdAt": "2026-12-10T16:22:55.099Z",
+  "createdAt": "2026-12-10T21:49:46.200Z",
   "sha": null,
   "set": "public",
   "kind": "harness",
@@ -659,14 +659,14 @@
         },
         "latency": {
           "p50": 59,
-          "p95": 107,
-          "firstToolP50": 15
+          "p95": 100,
+          "firstToolP50": 17
         },
         "tokens": {
-          "input": 235080,
-          "output": 63091.5,
+          "input": 226800,
+          "output": 61338,
           "reasoning": 0,
-          "total": 298171.5
+          "total": 288138
         },
         "costUsd": {
           "total": 0,
@@ -677,8 +677,8 @@
       },
       "heldout": null,
       "meanTokens": {
-        "input": 1306,
-        "output": 351,
+        "input": 1260,
+        "output": 341,
         "reasoning": 0
       },
       "topFailureCategories": []

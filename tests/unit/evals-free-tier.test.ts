@@ -1,3 +1,4 @@
+import { wrapLanguageModel } from "ai";
 import { describe, expect, it, vi } from "vitest";
 
 vi.stubEnv("ALLOW_MEMORY_STORE", "1");
@@ -50,6 +51,24 @@ describe("the pacer", () => {
     await r.admit(10);
     await r.admit(10);
     expect(c.now() - start).toBeGreaterThanOrEqual(60_000);
+  });
+
+  // Live smoke 2026-12-10: reserving the whole 2,000-token answer allowance made a chat step after an
+  // extraction wait out most of a minute, inside the turn's 45-second request timeout.
+  it("holds a realistic answer allowance, so a turn step right after an extraction is not held back", async () => {
+    expect(F.OUTPUT_RESERVE).toBeLessThan(1_000);
+    const c = clock();
+    const p = new F.Pacer(LIMITS, c.now, c.sleep);
+    const extraction = 3_200 + F.OUTPUT_RESERVE;
+    await p.admit(extraction);
+    p.settle(extraction, {
+      estimatedInput: 3_200,
+      maxOutput: 2_000,
+      inputTokens: 1_850,
+      outputTokens: 330,
+    });
+    await p.admit(4_500 + F.OUTPUT_RESERVE); // the first chat step: 2,180 + 5,100 fits in 8,000
+    expect(c.slept).toEqual([]);
   });
 
   it("stops at its share of the day and refuses a call larger than the minute cap", async () => {
@@ -123,6 +142,47 @@ describe("a quota stop", () => {
     expect(stopped).toContain("free-tier share");
     expect(runs.map((r) => r.scenarioId)).toEqual([all[0]!.id]);
     expect(runs.every((r) => r.pass)).toBe(true);
+  });
+});
+
+describe("a provider that refuses with its rate limit", () => {
+  /** The mock model behind a provider that answers every call with a 429 carrying `body`. */
+  const refusing = (body: string) => {
+    const refuse = () => {
+      throw Object.assign(new Error("Too Many Requests"), {
+        statusCode: 429,
+        responseBody: body,
+        responseHeaders: {},
+      });
+    };
+    return {
+      id: "mock",
+      model: wrapLanguageModel({
+        model: createMockChatModel() as Parameters<typeof wrapLanguageModel>[0]["model"],
+        middleware: { specificationVersion: "v4", wrapGenerate: refuse, wrapStream: refuse },
+      }),
+    };
+  };
+
+  it("stops the model on a daily cap instead of scoring the scenarios as failures", async () => {
+    const tpd = "Rate limit reached on tokens per day (TPD): Limit 200000, Used 198653";
+    const { runs, stopped } = await runSuite({
+      scenarios: all.slice(0, 3),
+      model: refusing(tpd),
+      limitWaitMs: 1,
+    });
+    expect(stopped).toContain("daily limit");
+    expect(runs).toEqual([]);
+  });
+
+  it("stops, unscored, when the per-minute limit outlasts its retries", async () => {
+    const { runs, stopped } = await runSuite({
+      scenarios: all.slice(0, 3),
+      model: refusing("Rate limit reached on tokens per minute (TPM)"),
+      limitWaitMs: 1,
+    });
+    expect(stopped).toContain("kept refusing");
+    expect(runs).toEqual([]);
   });
 });
 

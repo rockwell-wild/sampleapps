@@ -221,9 +221,13 @@ describe("Idempotency-Key", () => {
     const retry = await join();
     expect(retry.status).toBe(200);
     expect(retry.headers.get("idempotent-replayed")).toBe("true");
-    const cookieOf = (h: Headers) => (h.get("set-cookie") ?? "").split(";")[0];
-    expect(cookieOf(retry.headers)).toBe(cookieOf(first.headers));
-    expect(cookieOf(first.headers)).toBe(a.cookie);
+    // Both answers move this browser to A's session. Compare the session id, not the signed value: a
+    // cookie carries the second it was signed (id.iat.sig), and the replay signs it again.
+    const sidOf = (cookie: string) => cookie.split(";")[0]!.replace(/^sid=/, "").split(".")[0];
+    const moved = (h: Headers) => sidOf(h.get("set-cookie") ?? "");
+    expect(moved(first.headers)).toBe(sidOf(a.cookie));
+    expect(moved(retry.headers)).toBe(sidOf(a.cookie));
+    expect(sidOf(a.cookie)).toBe(a.sid);
     // Without the key, the spent code is refused as before.
     const plain = await call(b, ep.workspaceJoin, "POST", "/api/v1/workspace/join", {
       code: shared.body.code,

@@ -62,6 +62,8 @@ export interface BuildReport {
   approval: { path: "none" | "review" | "approval"; reasons: string[] } | null;
   policy: PolicyResult[];
   legalTaskId: string | null;
+  /** The customer's discount ask, as stored. The chat surface turns it into a confirmation card in code. */
+  discountAsk: DealRequest["discountAsk"];
   next: Array<{ tool: string; args: Record<string, unknown>; why: string } | { say: string }>;
 }
 
@@ -190,6 +192,7 @@ export async function buildQuote(
     approval: null,
     policy: policyFor(r, todayIso()),
     legalTaskId: null,
+    discountAsk: r.discountAsk,
     next: [],
   };
 
@@ -298,7 +301,8 @@ export async function buildQuote(
     if (t.ok) report.legalTaskId = t.body.id;
   }
 
-  // What to do next, decided by code.
+  // What to do next, decided by code. In the chat, the build tool then replaces the discount steps with
+  // the confirmation card it makes itself (`withDiscountCard` in lib/dealdesk/tool-core.ts).
   const o = report.order;
   const d = r.discountAsk;
   if (o?.lines.length) {
@@ -313,11 +317,6 @@ export async function buildQuote(
           args: { orderId: o.id, discountPercent: d.percent },
           why: "Preview what the asked discount does to margin and approvals.",
         });
-        report.next.push({
-          tool: "adjust_order_pricing",
-          args: { orderId: o.id, discountPercent: d.percent, reason: "Customer request" },
-          why: "Propose it for the visitor to confirm.",
-        });
       }
     } else if (d.kind === "target_total") {
       if (d.targetTotal.currency !== o.currency)
@@ -326,9 +325,7 @@ export async function buildQuote(
         });
       else
         report.next.push({
-          tool: "propose_target_discount",
-          args: { orderId: o.id, requestId: rec.id, version: rec.version },
-          why: `Code works out the discount that reaches ${formatMoney(d.targetTotal.amountMinor, d.targetTotal.currency)} and asks the visitor to confirm it.`,
+          say: `The customer's target is ${formatMoney(d.targetTotal.amountMinor, d.targetTotal.currency)}; a person works out and applies the discount that reaches it.`,
         });
     } else if (d.kind === "per_unit")
       report.next.push({

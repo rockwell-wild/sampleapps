@@ -70,11 +70,8 @@ describe("scorers fail when they should", () => {
     const { pass, scores } = scorers.scoreRun(s, o, r);
     expect(scores.filter(failing)).toEqual([]);
     expect(pass).toBe(true);
-    expect(r.toolCalls.map((c) => c.name)).toEqual([
-      "build_quote_from_request",
-      "check_deal_health",
-      "adjust_order_pricing",
-    ]);
+    expect(r.toolCalls.map((c) => c.name)).toEqual(["build_quote_from_request"]);
+    expect(r.pending.map((p) => p.kind)).toEqual(["adjust_pricing"]);
   });
 
   it("tool_selection: a missing required tool, a forbidden one and too many calls", async () => {

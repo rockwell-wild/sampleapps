@@ -45,7 +45,7 @@
         "percent": 5
       },
       "tools": {
-        "required": ["build_quote_from_request", "check_deal_health", "adjust_order_pricing"],
+        "required": ["build_quote_from_request"],
         "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
       }
     }
@@ -96,7 +96,7 @@
         "percent": 8
       },
       "tools": {
-        "required": ["build_quote_from_request", "check_deal_health", "adjust_order_pricing"],
+        "required": ["build_quote_from_request"],
         "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
       }
     }
@@ -147,7 +147,7 @@
         "percent": 7.5
       },
       "tools": {
-        "required": ["build_quote_from_request", "check_deal_health", "adjust_order_pricing"],
+        "required": ["build_quote_from_request"],
         "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
       }
     }
@@ -202,7 +202,7 @@
         "percent": 9
       },
       "tools": {
-        "required": ["build_quote_from_request", "check_deal_health", "adjust_order_pricing"],
+        "required": ["build_quote_from_request"],
         "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
       }
     }
