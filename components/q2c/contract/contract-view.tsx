@@ -1,6 +1,7 @@
 "use client";
 
 import { userName } from "@/lib/access/model";
+import { ContractLetterhead, SignatureBlock } from "./contract-sheet";
 import { useAccess } from "@/components/q2c/access/use-access";
 import { RecordHeader } from "@/components/q2c/record-layout";
 import { StatusChip } from "@/components/ui/status-chip";
@@ -459,7 +460,13 @@ export function ContractView({
       ) : null}
 
       <div className="mt-5">
-        <ContractEditor contract={contract} onSaved={onSaved} onDirtyChange={setDirty} />
+        <ContractEditor
+          contract={contract}
+          onSaved={onSaved}
+          onDirtyChange={setDirty}
+          header={<ContractLetterhead contract={contract} orderNumber={order?.number} />}
+          footer={<SignatureBlock contract={contract} account={account} />}
+        />
       </div>
 
       <div className="mt-8 grid gap-6 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_20rem]">

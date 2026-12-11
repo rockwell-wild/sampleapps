@@ -10,6 +10,8 @@ import { relatedList } from "@/lib/api/responses/records";
 import { STATUS_LABEL } from "@/lib/contracts/state";
 import type { Contract } from "@/lib/contracts/types";
 import { getRecord, listRecords } from "@/lib/data/records";
+import { formatMoney } from "@/lib/money";
+import { orderNet } from "@/lib/orders/totals";
 import type { Order } from "@/lib/orders/types";
 
 export type RelatedType = "account" | "order" | "contract" | "asset" | "amendment";
@@ -21,7 +23,20 @@ export interface RelatedItem {
   status?: string;
   relation: string;
   href: string;
+  /** One line of key facts, as a related list row shows them: a total, a date, a quantity. */
+  detail?: string;
 }
+
+/** 2026-03-01 as Mar 1, 2026: dates in a related list read like the rest of the app. */
+const day = (iso: string | null | undefined) =>
+  iso
+    ? new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-US", {
+        timeZone: "UTC",
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })
+    : "";
 
 const accountItem = (a: Account, relation = "Account"): RelatedItem => ({
   type: "account",
@@ -29,6 +44,7 @@ const accountItem = (a: Account, relation = "Account"): RelatedItem => ({
   label: a.name,
   relation,
   href: `/quote-to-cash/accounts/${a.id}`,
+  detail: `${a.industry}, ${a.currency}`,
 });
 const orderItem = (o: Order, relation = "Order"): RelatedItem => ({
   type: "order",
@@ -37,6 +53,7 @@ const orderItem = (o: Order, relation = "Order"): RelatedItem => ({
   status: o.status,
   relation,
   href: `/quote-to-cash/orders/${o.id}`,
+  detail: `${o.lines.length} line${o.lines.length === 1 ? "" : "s"}, ${formatMoney(orderNet(o), o.currency)}`,
 });
 const contractItem = (c: Contract, relation = "Contract"): RelatedItem => ({
   type: "contract",
@@ -45,6 +62,7 @@ const contractItem = (c: Contract, relation = "Contract"): RelatedItem => ({
   status: STATUS_LABEL[c.status],
   relation: c.kind === "amendment" && relation === "Contract" ? "Amend. contract" : relation,
   href: `/quote-to-cash/contracts/${c.id}`,
+  detail: `${c.kind === "master" ? "Master agreement" : "Amendment"}, effective ${day(c.effectiveDate)}`,
 });
 const assetItem = (a: Asset, relation = "Asset"): RelatedItem => ({
   type: "asset",
@@ -53,6 +71,7 @@ const assetItem = (a: Asset, relation = "Asset"): RelatedItem => ({
   status: a.status,
   relation,
   href: `/quote-to-cash/assets/${a.id}`,
+  detail: `Qty ${a.qty.toLocaleString("en-US")}${a.termEnd ? `, ends ${day(a.termEnd)}` : ", one-time"}`,
 });
 const amendmentItem = (a: Amendment, relation = "Amendment"): RelatedItem => ({
   type: "amendment",
@@ -61,6 +80,7 @@ const amendmentItem = (a: Amendment, relation = "Amendment"): RelatedItem => ({
   status: a.status === "active" ? "applied" : "draft",
   relation,
   href: `/quote-to-cash/amendments/${a.id}`,
+  detail: `Effective ${day(a.effectiveDate)}`,
 });
 
 /**

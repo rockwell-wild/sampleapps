@@ -54,6 +54,10 @@ interface Props {
   contract: Contract;
   onSaved: (c: Contract) => void;
   onDirtyChange?: (dirty: boolean) => void;
+  /** Printed above the document on the same sheet (letterhead). Not part of the editable doc. */
+  header?: React.ReactNode;
+  /** Printed below the document on the same sheet (signature block). Not editable. */
+  footer?: React.ReactNode;
 }
 
 const WIDE = "(min-width: 1024px)";
@@ -75,8 +79,15 @@ const snapshot = (doc: unknown, comments: unknown, threads: unknown) =>
   JSON.stringify([doc, comments, threads]);
 const refreshKey = new PluginKey("contract-refresh");
 
-export default function ContractEditor({ contract, onSaved, onDirtyChange }: Props) {
+export default function ContractEditor({
+  contract,
+  onSaved,
+  onDirtyChange,
+  header,
+  footer,
+}: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const paperRef = useRef<HTMLDivElement>(null);
   const asideRef = useRef<HTMLElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const metaRef = useRef<ChangeMetaMap>({ ...contract.changeMeta });
@@ -252,7 +263,8 @@ export default function ContractEditor({ contract, onSaved, onDirtyChange }: Pro
     const view = viewRef.current;
     const host = hostRef.current;
     if (!view || !host || !wide) return;
-    const hostTop = host.getBoundingClientRect().top;
+    // Measured from the top of the sheet, which lines up with the top of the comments column.
+    const hostTop = (paperRef.current ?? host).getBoundingClientRect().top;
     let cursor = 0;
     const next: Record<string, number> = {};
     for (const it of items) {
@@ -601,15 +613,25 @@ export default function ContractEditor({ contract, onSaved, onDirtyChange }: Pro
       <div className="grid gap-6 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div>
           <div
-            ref={hostRef}
+            ref={paperRef}
             className={cn(
-              "contract-doc rounded-2xl border border-border bg-card",
+              "contract-doc doc-paper rounded-2xl border border-border bg-card",
               !editable && "contract-doc-readonly",
             )}
-            data-testid="contract-editor"
-            data-tracking={tracking}
-            data-editable={editable}
-          />
+          >
+            {header ? <div className="px-[clamp(1.25rem,4vw,3.25rem)] pt-8">{header}</div> : null}
+            <div
+              ref={hostRef}
+              data-testid="contract-editor"
+              data-tracking={tracking}
+              data-editable={editable}
+            />
+            {footer ? (
+              <div className="px-[clamp(1.25rem,4vw,3.25rem)] pb-[clamp(1.25rem,4vw,3.25rem)]">
+                {footer}
+              </div>
+            ) : null}
+          </div>
         </div>
 
         <aside

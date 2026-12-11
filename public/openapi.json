@@ -19296,6 +19296,10 @@
           },
           "href": {
             "type": "string"
+          },
+          "detail": {
+            "description": "Key facts for the row: a total, a date, a quantity.",
+            "type": "string"
           }
         },
         "required": [

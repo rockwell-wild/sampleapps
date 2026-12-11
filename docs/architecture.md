@@ -156,7 +156,9 @@ The amendment document is generated from the delta, then reviewed, approved and 
 
 **Sample history.** The first time the Account page creates your account it also seeds a prior customer: an Active contract that started five months ago with a platform subscription, analytics seats, a renewal-uplift license and hardware, all with assets. Amendments on it show real proration without any setup. Reset demo clears everything and reseeds.
 
-**Related records** link Account, Orders, Contracts, Assets and Amendments in every direction (`GET /api/v1/related`).
+**Related records** link Account, Orders, Contracts, Assets and Amendments in every direction (`GET /api/v1/related`). Each item carries an optional one-line `detail` derived on the server (an order's line count and net total from the stored lines, a contract's kind and effective date, an asset's quantity and term end), so the panel never computes a figure. `components/q2c/related-records.tsx` renders them as CRM-style related lists: quick-link chips with counts at the top jump to one card per record type, each with its count, a View all link to the filtered list, and an empty state when a type that applies has no records yet.
+
+**Customer documents.** The quote (`quote-document.tsx`), the customer view of the proposal (`proposal-view.tsx`) and the contract share one letterhead (`components/q2c/doc/letterhead.tsx`) and one seller identity (`lib/q2c/seller.ts`, whose name is the contract's `PROVIDER_NAME`), so the party on the quote is the party in the agreement. The contract's letterhead and its execution block (both parties, the recorded signature once signed) are rendered around the editor on the same sheet and are not part of the signed document, so they never change its hash. The order form's item table folds the configuration summary into the product cell.
 
 **Known simplification.** Signing writes several records in sequence rather than in one transaction (the contract record is written last). Production would use a Redis `MULTI` transaction.
 
