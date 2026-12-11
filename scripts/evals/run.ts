@@ -162,7 +162,7 @@ const passLine = (r: ScenarioRun) =>
     : `  ${r.scores
         .filter((s) => s.applicable && !s.pass)
         .map((s) => `${s.scorer}: ${s.detail.slice(0, 2).join("; ")}`)
-        .join(" | ")}`);
+        .join(" | ")}` + (r.result.error ? ` | error: ${r.result.error}` : ""));
 
 function comparisonTable(r: EvalResults): string {
   const money = (x: number | null, d = 4) => (x === null ? "n/a" : `$${x.toFixed(d)}`);

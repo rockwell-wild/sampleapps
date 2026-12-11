@@ -11,6 +11,7 @@ import { readAs } from "@/lib/chat/read";
 import { isError, runEndpointAll } from "@/lib/chat/run";
 import { orderCard, orderDetailView, quoteCard, quoteView, safeText } from "@/lib/chat/summarize";
 import type { ChatCard, ToolOutput } from "@/lib/chat/types";
+import { percentDiscountCard, targetDiscountCard } from "@/lib/chat/tools/discount-card";
 import { type Kit, asId, type Body } from "@/lib/chat/tools/kit";
 import { formatBps, formatMoney } from "@/lib/money";
 import { currentOutcome, whatIf, type Outcome } from "@/lib/orders/deal-health";
@@ -478,7 +479,7 @@ export function mcpBuildView(r: BuildReport, request: DealRequest) {
 /** Chat: a request pasted and reviewed in the chat, named by id and version. */
 const build_quote_from_request_chat = def({
   description: same(
-    "Build a draft quote from a deal request the visitor pasted and reviewed (id dr_xxxxxxxx and its version). Code resolves the account and products, creates a draft order with every resolvable line in one batch call, and returns engine prices, lines that need a decision, approval flags, a policy decision for each non-standard ask, and the next steps. You never see the email; never invent its contents.",
+    "Build a draft quote from a deal request the visitor pasted and reviewed (id dr_xxxxxxxx and its version). Code resolves the account and products, creates a draft order with every resolvable line in one batch call, and returns engine prices, lines that need a decision, approval flags, a policy decision for each non-standard ask, and the next steps. When the customer asks for a discount within policy, code also shows the visitor the discount confirmation card in this same result; explain it, do not call another discount tool. You never see the email; never invent its contents.",
   ),
   input: z.strictObject({
     requestId: z.string().regex(/^dr_[a-z0-9]{8}$/, "Expected a deal request id like dr_xxxxxxxx"),
@@ -488,13 +489,60 @@ const build_quote_from_request_chat = def({
   run: async (k, i) => {
     const r = await buildQuoteFromRequest(k.rc, i);
     if (!r.ok) return k.err(r.status, r.code, r.message);
-    return k.ok(
-      buildView(r),
-      r.order ? buildCard(r, orderCard(r.order)) : undefined,
-      r.order ? 201 : 200,
+    return withDiscountCard(
+      k,
+      r,
+      k.ok(buildView(r), r.order ? buildCard(r, orderCard(r.order)) : undefined, r.order ? 201 : 200),
     );
   },
 });
+
+/** Next steps the confirmation card made by code replaces. */
+const DISCOUNT_NEXT = new Set(["check_deal_health", "adjust_order_pricing", "propose_target_discount"]);
+
+/**
+ * Chat: turns the customer's discount ask into the confirmation card in code, in the same tool result as
+ * the build, so the visitor sees it without a second model call. Same planning and checks as
+ * adjust_order_pricing and propose_target_discount (lib/chat/tools/discount-card.ts); nothing is applied
+ * until the visitor confirms. An ask over the limit or a target in another currency stays a `say` step.
+ */
+export async function withDiscountCard(
+  k: Kit,
+  r: BuildReport,
+  built: ToolOutput,
+): Promise<ToolOutput> {
+  const o = r.order;
+  const d = r.discountAsk;
+  if (!o?.lines.length || !built.ok) return built;
+  let card: ToolOutput | null = null;
+  if (d.kind === "percent" && d.percent * 100 <= MAX_MANUAL_DISCOUNT_BPS)
+    card = await percentDiscountCard(k, o, { percent: d.percent, reason: "Customer request" });
+  else if (d.kind === "target_total" && d.targetTotal.currency === o.currency)
+    card = await targetDiscountCard(k, o, d.targetTotal);
+  if (!card) return built;
+  const view = built.data as ReturnType<typeof buildView>;
+  const next = view.next.filter((n) => !("tool" in n) || !DISCOUNT_NEXT.has(n.tool));
+  if (card.pending)
+    return {
+      ...built,
+      pending: card.pending,
+      data: {
+        ...view,
+        discount: card.data,
+        next: [
+          {
+            say: `A confirmation card for "${card.pending.summary}" is shown to the visitor. Explain it with its facts; nothing is discounted until the visitor confirms.`,
+          },
+          ...next,
+        ],
+      },
+    };
+  // No card: the order already meets the target, or code refused (limit, locked, access).
+  const why = card.ok
+    ? String((card.data as { note?: string } | undefined)?.note ?? "No discount is needed.")
+    : (card.error?.message ?? "The discount could not be proposed.");
+  return { ...built, data: { ...view, next: [{ say: why }, ...next] } };
+}
 
 /**
  * MCP: the client's own model has read the email and sends the request already structured. Code takes
