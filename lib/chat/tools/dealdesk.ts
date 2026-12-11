@@ -2,15 +2,11 @@ import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
 import { getRequest } from "@/lib/dealdesk/store";
-import { formatBps, formatMoney } from "@/lib/money";
-import { describePlan, planDiscount } from "@/lib/orders/discount-plan";
-import { impliedDiscountBps } from "@/lib/orders/implied-discount";
-import { assertDraft } from "@/lib/orders/lines";
 import type { Order } from "@/lib/orders/types";
-import { MAX_MANUAL_DISCOUNT_BPS } from "@/lib/pricing/types";
 import { readAs } from "../read";
 import { CHAT_BUILD_QUOTE, SHARED_TOOLS } from "@/lib/dealdesk/tool-core";
 import { chatTool } from "./core";
+import { targetDiscountCard } from "./discount-card";
 import { type Kit, asId } from "./kit";
 
 const dealRequestRef = {
@@ -24,7 +20,7 @@ const dealRequestRef = {
  * the model, and no input carries a price except the customer's own target, read from the stored request.
  */
 export function dealdeskTools(k: Kit) {
-  const { rc, ok, err, guarded, hc, refusedFor, pendingOutput } = k;
+  const { rc, err, guarded } = k;
   return {
     build_quote_from_request: chatTool(k, CHAT_BUILD_QUOTE),
 
@@ -41,53 +37,7 @@ export function dealdeskTools(k: Kit) {
           return err(422, "no_target", "That deal request does not ask for a target total.");
         const o = await readAs<Order>(rc, "order", i.orderId);
         if (!o) return err(404, "not_found", "Order not found");
-        if (ask.targetTotal.currency !== o.currency)
-          return err(
-            422,
-            "currency_mismatch",
-            `The target is in ${ask.targetTotal.currency} and the order is in ${o.currency}.`,
-          );
-        const refused = await refusedFor(["orders.editLinesBatch"], o.id);
-        if (refused) return refused;
-        try {
-          await assertDraft(hc(), o);
-        } catch {
-          return err(409, "order_locked", "Pricing is locked once the order has a contract.");
-        }
-        const target = ask.targetTotal.amountMinor;
-        const want = formatMoney(target, o.currency);
-        const r = impliedDiscountBps(o, target);
-        if (r.kind === "not_priceable")
-          return err(422, "not_priceable", "A line on this order cannot be repriced here.");
-        if (r.kind === "met")
-          return ok({
-            order: o.number,
-            target: want,
-            net: formatMoney(r.netMinor, o.currency),
-            note: "The order is already at or below the customer's target. No discount is needed.",
-          });
-        if (r.kind === "beyond_limit")
-          return err(
-            422,
-            "beyond_limit",
-            `Reaching ${want} needs more than the ${MAX_MANUAL_DISCOUNT_BPS / 100}% limit on a negotiated discount. At ${MAX_MANUAL_DISCOUNT_BPS / 100}% the order is ${formatMoney(r.netAtLimitMinor, o.currency)}.`,
-          );
-        const reason = "Customer target total";
-        const plan = planDiscount(o, r.bps, undefined, reason);
-        if (plan.invalid.length)
-          return err(422, "invalid_adjustment", "The discount does not apply to some lines.", {
-            errors: plan.invalid.slice(0, 5),
-          });
-        const pct = formatBps(r.bps);
-        return pendingOutput({
-          kind: "adjust_pricing",
-          summary: `Apply a ${pct} discount on ${o.number} to reach the customer's target of ${want}`,
-          facts: [
-            `Target from the request: ${want}. Engine net at ${pct}: ${formatMoney(r.netMinor, o.currency)}.`,
-            ...describePlan(plan, o),
-          ],
-          args: { orderId: o.id, discountBps: r.bps, reason },
-        });
+        return targetDiscountCard(k, o, ask.targetTotal);
       }),
     }),
 

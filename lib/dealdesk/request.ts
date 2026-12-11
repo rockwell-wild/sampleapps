@@ -31,8 +31,24 @@ export const CUSTOMER_TYPES = ["new", "existing"] as const;
 
 /* ---------------------------------- wire ---------------------------------- */
 
-/** What the extraction model returns. Types only; lengths and evidence are checked by code afterwards. */
-const quoted = <T extends z.ZodType>(value: T) => z.object({ value, quote: z.string() }).nullable();
+/**
+ * What the extraction model returns. Types only; lengths and evidence are checked by code afterwards.
+ *
+ * A model asked for a field it cannot find often answers `{ value: null, quote: null }` instead of `null`,
+ * and a strict provider rejects the whole answer for it. So the wire takes either part as null, and a
+ * field missing its value or its quote becomes `null`: no evidence, so nothing is kept.
+ */
+const quoted = <T extends z.ZodType>(value: T) =>
+  z
+    .object({ value: value.nullable(), quote: z.string().nullable() })
+    .nullable()
+    .transform((f): { value: z.output<T>; quote: string } | null => {
+      const g = f as { value: z.output<T> | null; quote: string | null } | null;
+      return g && g.value !== null && g.quote !== null ? { value: g.value, quote: g.quote } : null;
+    });
+/** List entries must carry a quote; one without is dropped, the same as a field without evidence. */
+const hasQuote = <X extends { quote: string | null }>(xs: X[]) =>
+  xs.filter((x): x is X & { quote: string } => x.quote !== null);
 
 export const wireSchema = z.object({
   account: z.object({
@@ -47,7 +63,9 @@ export const wireSchema = z.object({
       qty: quoted(z.number()),
       unit: z.string().nullable(),
       termMonths: quoted(z.number()),
-      options: z.array(z.object({ value: z.string(), quote: z.string() })),
+      options: z
+        .array(z.object({ value: z.string(), quote: z.string().nullable() }))
+        .transform(hasQuote),
     }),
   ),
   discountAsk: z.object({
@@ -60,18 +78,31 @@ export const wireSchema = z.object({
   }),
   startDate: quoted(z.string()),
   paymentTermsDays: quoted(z.number()),
-  nonStandardAsks: z.array(
-    z.object({ category: z.enum(NONSTANDARD_CATEGORIES), text: z.string(), quote: z.string() }),
-  ),
+  nonStandardAsks: z
+    .array(
+      z.object({
+        category: z.enum(NONSTANDARD_CATEGORIES),
+        text: z.string(),
+        quote: z.string().nullable(),
+      }),
+    )
+    .transform(hasQuote),
   missing: z.array(z.string()),
 });
-export type Wire = z.infer<typeof wireSchema>;
+/** The wire after validation: every kept field has both its value and its quote. */
+export type Wire = z.output<typeof wireSchema>;
 
-const q = (value: Record<string, unknown>) => ({
+const nullable = (t: string) => ({ type: [t, "null"] });
+const q = (value: { type: string; enum?: readonly string[] }) => ({
   anyOf: [
     {
       type: "object",
-      properties: { value, quote: { type: "string" } },
+      properties: {
+        value: value.enum
+          ? { type: [value.type, "null"], enum: [...value.enum, null] }
+          : nullable(value.type),
+        quote: nullable("string"),
+      },
       required: ["value", "quote"],
       additionalProperties: false,
     },
@@ -80,7 +111,6 @@ const q = (value: Record<string, unknown>) => ({
 });
 const str = { type: "string" };
 const num = { type: "number" };
-const nullable = (t: string) => ({ type: [t, "null"] });
 
 /**
  * The JSON schema sent to the provider. Hand-written to stay inside what strict structured-output modes
@@ -127,7 +157,7 @@ export const WIRE_JSON_SCHEMA = {
               type: "object",
               additionalProperties: false,
               required: ["value", "quote"],
-              properties: { value: str, quote: str },
+              properties: { value: str, quote: nullable("string") },
             },
           },
         },
@@ -157,7 +187,7 @@ export const WIRE_JSON_SCHEMA = {
         properties: {
           category: { type: "string", enum: [...NONSTANDARD_CATEGORIES] },
           text: str,
-          quote: str,
+          quote: nullable("string"),
         },
       },
     },

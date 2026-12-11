@@ -125,10 +125,14 @@ export async function runSuite(opts: {
       await new Promise((r) => setTimeout(r, opts.limitWaitMs ?? 65_000));
       result = await runScenario(s, o ?? null, opts.model, rep);
     }
-    if (providerLimit(result) === "day" || p?.stopReason) {
+    const limit = providerLimit(result);
+    if (limit || p?.stopReason) {
       // The run was cut off by a quota, not by anything the model did: discard it.
       stopped =
-        p?.stopReason ?? "The provider's daily limit was reached; the cycle resumes tomorrow.";
+        p?.stopReason ??
+        (limit === "day"
+          ? "The provider's daily limit was reached; the cycle resumes tomorrow."
+          : "The provider kept refusing with its rate limit; the cycle resumes on the next run.");
       break;
     }
     const { pass, scores } = scoreRun(s, o ?? null, result);

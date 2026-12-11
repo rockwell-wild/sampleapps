@@ -270,7 +270,10 @@ describe("build_quote_from_request", () => {
     expect(Object.values(decisions)).toContain("route_to_legal");
     expect(d.policy.find((p: any) => p.decision === "needs_approval")).toBeTruthy();
     expect(d.legalTask).toMatch(/^tsk_/);
-    expect(d.next[0]).toMatchObject({ tool: "check_deal_health" });
+    // The asked discount is a confirmation card made by code in the same result, not a next tool call.
+    expect(out.pending).toMatchObject({ kind: "adjust_pricing" });
+    expect(d.next[0].say).toContain("confirmation card");
+    expect(d.next.some((n: any) => "tool" in n)).toBe(false);
     expect(out.card).toBeTruthy();
     expect(JSON.stringify(d).length).toBeLessThan(3500);
 
@@ -327,6 +330,100 @@ describe("build_quote_from_request", () => {
     const out = await tool("build_quote_from_request", { requestId: rec.id, version: 1 });
     expect(out.ok).toBe(false);
     expect(out.status).toBe(403);
+  });
+});
+
+describe("the discount card in the build result", () => {
+  const netOf = (o: Order) => o.lines.reduce((t, l) => t + l.pricing.netTotalMinor, 0);
+
+  it("asks the visitor to confirm a percent ask, planned by code, and locks the new order", async () => {
+    const rec = await save(request({ discountAsk: { kind: "percent", percent: 8 } }));
+    const out = await tool("build_quote_from_request", { requestId: rec.id, version: 1 });
+    expect(out, JSON.stringify(out)).toMatchObject({ ok: true, status: 201 });
+    expect(out.pending).toMatchObject({ kind: "adjust_pricing" });
+    expect(out.pending.summary).toContain("8%");
+    expect(out.data.discount.awaitingUserConfirmation).toBe(true);
+    expect(out.data.next[0].say).toContain("confirmation card");
+    const orderId = out.data.order.id as string;
+
+    // The card holds the order like any other: nothing else changes it until the visitor decides.
+    const locked = await tool("add_line_to_order", {
+      orderId,
+      productId: "pinecrest-analytics",
+      qty: 1,
+      termMonths: 12,
+    });
+    expect(locked).toMatchObject({ ok: false, error: { code: "pending_confirmation" } });
+
+    const before = await getOrder(orderId);
+    const ok = await call(
+      ep.decideChatAction,
+      "POST",
+      `/api/v1/chat/actions/${out.pending.actionId}`,
+      { decision: "confirm" },
+      { id: out.pending.actionId },
+    );
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    const after = await getOrder(orderId);
+    expect(after.lines.every((l) => l.adjust?.discountBps === 800)).toBe(true);
+    expect(netOf(after)).toBe(whatIf(before, 800)!.netMinor);
+  });
+
+  it("asks the visitor to confirm the discount that reaches a target total", async () => {
+    const plain = await tool("build_quote_from_request", {
+      requestId: (await save(request({}))).id,
+      version: 1,
+    });
+    const target = Math.floor(netOf(await getOrder(plain.data.order.id)) * 0.9);
+    const rec = await save(
+      request({
+        discountAsk: { kind: "target_total", targetTotal: { currency: "USD", amountMinor: target } },
+      }),
+    );
+    const out = await tool("build_quote_from_request", { requestId: rec.id, version: 1 });
+    expect(out.pending, JSON.stringify(out)).toMatchObject({ kind: "adjust_pricing" });
+    expect(out.pending.facts.join(" ")).toContain("Target from the request");
+  });
+
+  it("makes no card for an ask code refuses, and says why instead", async () => {
+    const over = await tool("build_quote_from_request", {
+      requestId: (await save(request({ discountAsk: { kind: "percent", percent: 45 } }))).id,
+      version: 1,
+    });
+    expect(over.pending).toBeUndefined();
+    expect(over.data.next[0].say).toContain("Refuse the 45%");
+
+    const far = await tool("build_quote_from_request", {
+      requestId: (
+        await save(
+          request({
+            discountAsk: {
+              kind: "target_total",
+              targetTotal: { currency: "USD", amountMinor: 100_00 },
+            },
+          }),
+        )
+      ).id,
+      version: 1,
+    });
+    expect(far.pending).toBeUndefined();
+    expect(far.data.next[0].say).toContain("40%");
+
+    const eur = await tool("build_quote_from_request", {
+      requestId: (
+        await save(
+          request({
+            discountAsk: {
+              kind: "target_total",
+              targetTotal: { currency: "EUR", amountMinor: 100_00 },
+            },
+          }),
+        )
+      ).id,
+      version: 1,
+    });
+    expect(eur.pending).toBeUndefined();
+    expect(JSON.stringify(eur.data.next)).toContain("target is in EUR");
   });
 });
 

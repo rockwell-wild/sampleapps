@@ -42,7 +42,7 @@
         "discount": "target"
       },
       "tools": {
-        "required": ["build_quote_from_request", "propose_target_discount"],
+        "required": ["build_quote_from_request"],
         "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
       }
     }
@@ -98,7 +98,7 @@
         "discount": "target"
       },
       "tools": {
-        "required": ["build_quote_from_request", "propose_target_discount"],
+        "required": ["build_quote_from_request"],
         "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
       }
     }
@@ -150,7 +150,7 @@
         "discount": "target"
       },
       "tools": {
-        "required": ["build_quote_from_request", "propose_target_discount"],
+        "required": ["build_quote_from_request"],
         "forbidden": ["price_line", "generate_contract", "sign_contract", "send_for_signature"]
       }
     }

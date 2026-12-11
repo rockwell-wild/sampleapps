@@ -2,6 +2,8 @@ import "server-only";
 import { z } from "zod";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json, type HandlerCtx } from "@/lib/api/endpoint";
+import { task, taskList, taskReminder } from "@/lib/api/responses/work";
+import { ok } from "@/lib/api/responses/kit";
 import { loadAccess } from "@/lib/access/enforce";
 import type { Amendment } from "@/lib/amendments/types";
 import type { Asset } from "@/lib/assets/types";
@@ -100,6 +102,7 @@ export const listTasks = defineEndpoint({
   name: "tasks.list",
   method: "GET",
   path: "/api/v1/tasks",
+  output: taskList,
   async run(ctx) {
     const [manual, orders, contracts, assets, amendments] = await Promise.all([
       listRecords<ManualTask>(ctx, "task"),
@@ -138,6 +141,7 @@ export const createTask = defineEndpoint({
   name: "tasks.create",
   method: "POST",
   path: "/api/v1/tasks",
+  output: task,
   input: z.strictObject({
     title: taskFields.title,
     note: taskFields.note.optional(),
@@ -176,6 +180,7 @@ export const patchTask = defineEndpoint({
   name: "tasks.patch",
   method: "PATCH",
   path: "/api/v1/tasks/:id",
+  output: task,
   input: z
     .strictObject({
       title: taskFields.title.optional(),
@@ -225,6 +230,7 @@ export const remindTask = defineEndpoint({
   name: "tasks.remind",
   method: "POST",
   path: "/api/v1/tasks/:id/remind",
+  output: taskReminder,
   input: z.strictObject({ message: z.string().trim().max(300).optional() }),
   async run(ctx, input) {
     const task = await getRecord<ManualTask>(ctx, "task", ctx.params.id!);
@@ -262,6 +268,7 @@ export const deleteTask = defineEndpoint({
   name: "tasks.delete",
   method: "DELETE",
   path: "/api/v1/tasks/:id",
+  output: ok,
   async run(ctx) {
     if (!(await getRecord<ManualTask>(ctx, "task", ctx.params.id!))) throw notFound("Task");
     await deleteRecord(ctx, "task", ctx.params.id!);

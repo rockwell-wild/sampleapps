@@ -1,5 +1,6 @@
 import "server-only";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
+import { exportAll } from "@/lib/api/responses/setup";
 import { KINDS, listRecords, type Kind } from "@/lib/data/records";
 
 const FILE_KEY: Record<Kind, string> = {
@@ -27,6 +28,7 @@ export const exportEndpoint = defineEndpoint({
   name: "export.all",
   method: "GET",
   path: "/api/v1/export",
+  output: exportAll,
   async run(ctx) {
     const lists = await Promise.all(KINDS.map((k) => listRecords<{ createdAt: string }>(ctx, k)));
     const records = Object.fromEntries(KINDS.map((k, i) => [FILE_KEY[k], lists[i]]));

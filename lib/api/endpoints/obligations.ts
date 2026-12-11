@@ -2,6 +2,8 @@ import "server-only";
 import { z } from "zod";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
+import { obligation, obligationPage } from "@/lib/api/responses/work";
+import { ok } from "@/lib/api/responses/kit";
 import {
   deleteRecord,
   getRecord,
@@ -47,6 +49,7 @@ export const listObligations = defineEndpoint({
   name: "obligations.list",
   method: "GET",
   path: "/api/v1/obligations",
+  output: obligationPage,
   input: z.strictObject({
     kind: z.enum(LINK_KINDS).optional(),
     id: z.string().regex(idPattern).optional(),
@@ -71,6 +74,7 @@ export const createObligationEndpoint = defineEndpoint({
   name: "obligations.create",
   method: "POST",
   path: "/api/v1/obligations",
+  output: obligation,
   input: z.strictObject({
     title: fields.title,
     description: fields.description.optional(),
@@ -93,6 +97,7 @@ export const patchObligation = defineEndpoint({
   name: "obligations.patch",
   method: "PATCH",
   path: "/api/v1/obligations/:id",
+  output: obligation,
   input: z
     .strictObject({
       title: fields.title.optional(),
@@ -118,6 +123,7 @@ export const deleteObligation = defineEndpoint({
   name: "obligations.delete",
   method: "DELETE",
   path: "/api/v1/obligations/:id",
+  output: ok,
   async run(ctx) {
     if (!(await getRecord<Obligation>(ctx, "obligation", ctx.params.id!)))
       throw notFound("Obligation");

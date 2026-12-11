@@ -2,6 +2,8 @@ import "server-only";
 import { z } from "zod";
 import type { ObjectDef } from "@/lib/objects/types";
 import type { HandlerCtx } from "@/lib/api/endpoint";
+import { ok } from "@/lib/api/responses/kit";
+import { flow, flowList, flowsAdded } from "@/lib/api/responses/records";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
 import {
@@ -142,6 +144,7 @@ export const listFlows = defineEndpoint({
   name: "flows.list",
   method: "GET",
   path: "/api/v1/flows",
+  output: flowList,
   async run(ctx) {
     await runTick(ctx);
     return json({ data: await listRecords<Flow>(ctx, "flow"), log: await listRunLog(ctx) });
@@ -152,6 +155,7 @@ export const createFlow = defineEndpoint({
   name: "flows.create",
   method: "POST",
   path: "/api/v1/flows",
+  output: flow,
   input: z.strictObject({
     ...body,
     enabled: body.enabled.optional(),
@@ -181,6 +185,7 @@ export const patchFlow = defineEndpoint({
   name: "flows.patch",
   method: "PATCH",
   path: "/api/v1/flows/:id",
+  output: flow,
   input: z
     .strictObject({
       name: body.name.optional(),
@@ -212,6 +217,7 @@ export const deleteFlow = defineEndpoint({
   name: "flows.delete",
   method: "DELETE",
   path: "/api/v1/flows/:id",
+  output: ok,
   async run(ctx) {
     if (!(await getRecord<Flow>(ctx, "flow", ctx.params.id!))) throw notFound("Flow");
     await deleteRecord(ctx, "flow", ctx.params.id!);
@@ -224,6 +230,7 @@ export const restoreStarterFlows = defineEndpoint({
   name: "flows.starter",
   method: "POST",
   path: "/api/v1/flows/starter",
+  output: flowsAdded,
   async run(ctx) {
     return json({ added: await seedStarterFlows(ctx, true) }, 201);
   },

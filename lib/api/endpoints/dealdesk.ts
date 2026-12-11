@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { ApiError } from "@/lib/api/errors";
 import { defineEndpoint, json } from "@/lib/api/endpoint";
+import { dealRequestView } from "@/lib/api/responses/assistant";
 import { dealRequestSchema, type DealRequest } from "@/lib/dealdesk/request";
 import { getRequest, reviseRequest, type StoredRequest } from "@/lib/dealdesk/store";
 import { summarizeRequest } from "@/lib/dealdesk/summary";
@@ -33,6 +34,7 @@ export const getDealRequest = defineEndpoint({
   name: "dealdesk.getRequest",
   method: "GET",
   path: "/api/v1/dealdesk/requests/:id",
+  output: dealRequestView,
   async run(ctx) {
     if (!reqId.safeParse(ctx.params.id).success)
       throw fail({ code: "not_found", message: "No deal request with that id." });
@@ -57,6 +59,7 @@ export const patchDealRequest = defineEndpoint({
   name: "dealdesk.reviseRequest",
   method: "PATCH",
   path: "/api/v1/dealdesk/requests/:id",
+  output: dealRequestView,
   input: z.strictObject({
     /** The version being edited, named rev like every other PATCH so a stale edit is refused the same way. */
     rev: z.number().int().min(1),

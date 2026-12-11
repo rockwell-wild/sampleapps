@@ -96,7 +96,8 @@ export const UNLOCKED_TOOLS = [
   "create_account",
   "update_account",
   "create_order",
-  // Creates a new account and order; it never touches an existing order or contract.
+  // Creates a new account and order; it never touches an existing order or contract. The discount card it
+  // may add is a pending action on that new order, so the lock then holds the order like any other card.
   "build_quote_from_request",
   "explain_line_price",
   "search_catalog",
