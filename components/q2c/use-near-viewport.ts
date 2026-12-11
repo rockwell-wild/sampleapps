@@ -14,8 +14,9 @@ export function useNearViewport<T extends Element>(margin = "300px") {
     const el = ref.current;
     if (near || !el) return;
     if (typeof IntersectionObserver === "undefined") {
-      setNear(true);
-      return;
+      // No observer to wait on: draw on the next tick.
+      const t = setTimeout(() => setNear(true), 0);
+      return () => clearTimeout(t);
     }
     const io = new IntersectionObserver(
       (entries) => {
