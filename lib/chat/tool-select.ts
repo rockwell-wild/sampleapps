@@ -118,6 +118,18 @@ export const KEYWORD_ONLY = [
   "explain_line_price",
 ];
 
+/** The only tools a paste turn offers: build the reviewed request, explain a line it priced. */
+export const PASTE_TOOLS = ["build_quote_from_request", "explain_line_price"];
+
+/**
+ * A paste turn: the visitor's new message names a reviewed deal request to build (what the paste panel
+ * sends: "Build the quote from deal request dr_xxxxxxxx version N."). It gets `PASTE_TOOLS` and the short
+ * prompt. The build makes any discount card itself, so nothing else is needed; anything else the visitor
+ * asks waits for their next message, which is selected as usual.
+ */
+export const isPasteTurn = (message: string) =>
+  /\bdr_[a-z0-9]{8}\b/.test(message) && /\b(build|quote)\b/i.test(message);
+
 /** Always available and small. */
 const CORE = ["list_records", "list_related"];
 
